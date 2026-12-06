@@ -60,7 +60,8 @@ public class GrpcTalosClient(
     }
 
     override suspend fun machineStatus(node: String?): MachineStatus {
-        val request = GetRequest(namespace = "runtime", type = "MachineStatuses.runtime.talos.dev", id = "machine-status")
+        // The resource's id is "machine" (Talos runtime.MachineStatusID), as `talosctl get machinestatus` shows.
+        val request = GetRequest(namespace = "runtime", type = "MachineStatuses.runtime.talos.dev", id = "machine")
         return unary(node, { GrpcStateClient(it).Get() }, request) { response ->
             val spec = decode(response.resource, MachineStatusSpec.ADAPTER)
             MachineStatus(

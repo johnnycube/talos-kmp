@@ -97,13 +97,13 @@ class TalosClientTest {
         )
         apid.answer(
             "/cosi.resource.State/Get",
-            GetResponse(Resource(CosiMetadata(id = "machine-status"), Spec(proto_spec = spec.encodeByteString()))),
+            GetResponse(Resource(CosiMetadata(id = "machine"), Spec(proto_spec = spec.encodeByteString()))),
         )
         val status = client().use { it.machineStatus("n1") }
 
         assertEquals(MachineStatus(MachineStage.BOOTING, false, listOf(UnmetCondition("services", "kubelet not up"))), status)
         val sent = cosi.resource.GetRequest.ADAPTER.decode(apid.requests.single().body!!.toByteArray().drop(5).toByteArray())
-        assertEquals(Triple("runtime", "MachineStatuses.runtime.talos.dev", "machine-status"), Triple(sent.namespace, sent.type, sent.id))
+        assertEquals(Triple("runtime", "MachineStatuses.runtime.talos.dev", "machine"), Triple(sent.namespace, sent.type, sent.id))
     }
 
     @Test
