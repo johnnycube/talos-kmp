@@ -62,8 +62,9 @@ JDK calls Ed25519 keys "EdDSA".
 
 ## Status
 
-Version 0.1.0, not published to a Maven repository: consume it as an included build. The API may change in any
-0.x release; `api/` in each module records it.
+Version 0.1.1, not published to a Maven repository: consume it as an included build. 0.1.1 reads the machine status
+under its real resource id (`machine`), which 0.1.0 got wrong. The API may change in any 0.x release; `api/` in each
+module records it.
 
 Tested:
 
