@@ -1,0 +1,55 @@
+// Written for talos-kmp: the subset of the COSI resource State service that this library calls.
+// The wire format (package, service, message and field numbers) matches cosi-project/runtime v1.16.3,
+// api/v1alpha1 (state.pb.go, resource.pb.go), so a server speaking the full protocol understands it.
+// Fields this library does not use are left out; protobuf skips unknown fields when decoding.
+syntax = "proto3";
+
+package cosi.resource;
+
+import "google/protobuf/timestamp.proto";
+
+service State {
+  rpc Get(GetRequest) returns (GetResponse);
+  rpc List(ListRequest) returns (stream ListResponse);
+}
+
+message GetRequest {
+  string namespace = 1;
+  string type = 2;
+  string id = 3;
+}
+
+message GetResponse {
+  Resource resource = 1;
+}
+
+message ListRequest {
+  string namespace = 1;
+  string type = 2;
+}
+
+message ListResponse {
+  Resource resource = 1;
+}
+
+message Resource {
+  Metadata metadata = 1;
+  Spec spec = 2;
+}
+
+message Metadata {
+  string namespace = 1;
+  string type = 2;
+  string id = 3;
+  string version = 4;
+  string owner = 5;
+  string phase = 6;
+  google.protobuf.Timestamp created = 7;
+  google.protobuf.Timestamp updated = 8;
+}
+
+message Spec {
+  // The resource spec, serialized with the resource type's own protobuf message.
+  bytes proto_spec = 1;
+  string yaml_spec = 2;
+}

@@ -1,0 +1,348 @@
+// Klib ABI Dump
+// Targets: [iosArm64, iosSimulatorArm64]
+// Rendering settings:
+// - Signature version: 2
+// - Show manifest properties: true
+// - Show declarations: true
+
+// Library unique name: <io.github.johnnycube:talos-kmp-client>
+final enum class io.github.johnnycube.taloskmp.client/MachineStage : kotlin/Enum<io.github.johnnycube.taloskmp.client/MachineStage> { // io.github.johnnycube.taloskmp.client/MachineStage|null[0]
+    enum entry BOOTING // io.github.johnnycube.taloskmp.client/MachineStage.BOOTING|null[0]
+    enum entry INSTALLING // io.github.johnnycube.taloskmp.client/MachineStage.INSTALLING|null[0]
+    enum entry MAINTENANCE // io.github.johnnycube.taloskmp.client/MachineStage.MAINTENANCE|null[0]
+    enum entry REBOOTING // io.github.johnnycube.taloskmp.client/MachineStage.REBOOTING|null[0]
+    enum entry RESETTING // io.github.johnnycube.taloskmp.client/MachineStage.RESETTING|null[0]
+    enum entry RUNNING // io.github.johnnycube.taloskmp.client/MachineStage.RUNNING|null[0]
+    enum entry SHUTTING_DOWN // io.github.johnnycube.taloskmp.client/MachineStage.SHUTTING_DOWN|null[0]
+    enum entry UNKNOWN // io.github.johnnycube.taloskmp.client/MachineStage.UNKNOWN|null[0]
+    enum entry UPGRADING // io.github.johnnycube.taloskmp.client/MachineStage.UPGRADING|null[0]
+
+    final val entries // io.github.johnnycube.taloskmp.client/MachineStage.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<io.github.johnnycube.taloskmp.client/MachineStage> // io.github.johnnycube.taloskmp.client/MachineStage.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): io.github.johnnycube.taloskmp.client/MachineStage // io.github.johnnycube.taloskmp.client/MachineStage.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<io.github.johnnycube.taloskmp.client/MachineStage> // io.github.johnnycube.taloskmp.client/MachineStage.values|values#static(){}[0]
+}
+
+final enum class io.github.johnnycube.taloskmp.client/MachineType : kotlin/Enum<io.github.johnnycube.taloskmp.client/MachineType> { // io.github.johnnycube.taloskmp.client/MachineType|null[0]
+    enum entry CONTROL_PLANE // io.github.johnnycube.taloskmp.client/MachineType.CONTROL_PLANE|null[0]
+    enum entry INIT // io.github.johnnycube.taloskmp.client/MachineType.INIT|null[0]
+    enum entry UNKNOWN // io.github.johnnycube.taloskmp.client/MachineType.UNKNOWN|null[0]
+    enum entry WORKER // io.github.johnnycube.taloskmp.client/MachineType.WORKER|null[0]
+
+    final val entries // io.github.johnnycube.taloskmp.client/MachineType.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<io.github.johnnycube.taloskmp.client/MachineType> // io.github.johnnycube.taloskmp.client/MachineType.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): io.github.johnnycube.taloskmp.client/MachineType // io.github.johnnycube.taloskmp.client/MachineType.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<io.github.johnnycube.taloskmp.client/MachineType> // io.github.johnnycube.taloskmp.client/MachineType.values|values#static(){}[0]
+}
+
+final enum class io.github.johnnycube.taloskmp.client/ServiceHealth : kotlin/Enum<io.github.johnnycube.taloskmp.client/ServiceHealth> { // io.github.johnnycube.taloskmp.client/ServiceHealth|null[0]
+    enum entry HEALTHY // io.github.johnnycube.taloskmp.client/ServiceHealth.HEALTHY|null[0]
+    enum entry UNHEALTHY // io.github.johnnycube.taloskmp.client/ServiceHealth.UNHEALTHY|null[0]
+    enum entry UNKNOWN // io.github.johnnycube.taloskmp.client/ServiceHealth.UNKNOWN|null[0]
+
+    final val entries // io.github.johnnycube.taloskmp.client/ServiceHealth.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<io.github.johnnycube.taloskmp.client/ServiceHealth> // io.github.johnnycube.taloskmp.client/ServiceHealth.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): io.github.johnnycube.taloskmp.client/ServiceHealth // io.github.johnnycube.taloskmp.client/ServiceHealth.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<io.github.johnnycube.taloskmp.client/ServiceHealth> // io.github.johnnycube.taloskmp.client/ServiceHealth.values|values#static(){}[0]
+}
+
+abstract interface io.github.johnnycube.taloskmp.client/TalosClient : kotlin/AutoCloseable { // io.github.johnnycube.taloskmp.client/TalosClient|null[0]
+    abstract suspend fun clusterMembers(kotlin/String? = ...): kotlin.collections/List<io.github.johnnycube.taloskmp.client/ClusterMember> // io.github.johnnycube.taloskmp.client/TalosClient.clusterMembers|clusterMembers(kotlin.String?){}[0]
+    abstract suspend fun etcdMembers(kotlin/String? = ...): kotlin.collections/List<io.github.johnnycube.taloskmp.client/EtcdMember> // io.github.johnnycube.taloskmp.client/TalosClient.etcdMembers|etcdMembers(kotlin.String?){}[0]
+    abstract suspend fun etcdStatus(kotlin/String? = ...): io.github.johnnycube.taloskmp.client/EtcdMemberStatus // io.github.johnnycube.taloskmp.client/TalosClient.etcdStatus|etcdStatus(kotlin.String?){}[0]
+    abstract suspend fun hostname(kotlin/String? = ...): kotlin/String // io.github.johnnycube.taloskmp.client/TalosClient.hostname|hostname(kotlin.String?){}[0]
+    abstract suspend fun loadAverage(kotlin/String? = ...): io.github.johnnycube.taloskmp.client/LoadAverage // io.github.johnnycube.taloskmp.client/TalosClient.loadAverage|loadAverage(kotlin.String?){}[0]
+    abstract suspend fun machineStatus(kotlin/String? = ...): io.github.johnnycube.taloskmp.client/MachineStatus // io.github.johnnycube.taloskmp.client/TalosClient.machineStatus|machineStatus(kotlin.String?){}[0]
+    abstract suspend fun memory(kotlin/String? = ...): io.github.johnnycube.taloskmp.client/MemoryUsage // io.github.johnnycube.taloskmp.client/TalosClient.memory|memory(kotlin.String?){}[0]
+    abstract suspend fun services(kotlin/String? = ...): kotlin.collections/List<io.github.johnnycube.taloskmp.client/ServiceStatus> // io.github.johnnycube.taloskmp.client/TalosClient.services|services(kotlin.String?){}[0]
+    abstract suspend fun version(kotlin/String? = ...): io.github.johnnycube.taloskmp.client/TalosVersion // io.github.johnnycube.taloskmp.client/TalosClient.version|version(kotlin.String?){}[0]
+}
+
+final class io.github.johnnycube.taloskmp.client/ClusterMember { // io.github.johnnycube.taloskmp.client/ClusterMember|null[0]
+    constructor <init>(kotlin/String, kotlin/String, io.github.johnnycube.taloskmp.client/MachineType, kotlin.collections/List<kotlin/String>, kotlin/String) // io.github.johnnycube.taloskmp.client/ClusterMember.<init>|<init>(kotlin.String;kotlin.String;io.github.johnnycube.taloskmp.client.MachineType;kotlin.collections.List<kotlin.String>;kotlin.String){}[0]
+
+    final val addresses // io.github.johnnycube.taloskmp.client/ClusterMember.addresses|{}addresses[0]
+        final fun <get-addresses>(): kotlin.collections/List<kotlin/String> // io.github.johnnycube.taloskmp.client/ClusterMember.addresses.<get-addresses>|<get-addresses>(){}[0]
+    final val hostname // io.github.johnnycube.taloskmp.client/ClusterMember.hostname|{}hostname[0]
+        final fun <get-hostname>(): kotlin/String // io.github.johnnycube.taloskmp.client/ClusterMember.hostname.<get-hostname>|<get-hostname>(){}[0]
+    final val id // io.github.johnnycube.taloskmp.client/ClusterMember.id|{}id[0]
+        final fun <get-id>(): kotlin/String // io.github.johnnycube.taloskmp.client/ClusterMember.id.<get-id>|<get-id>(){}[0]
+    final val machineType // io.github.johnnycube.taloskmp.client/ClusterMember.machineType|{}machineType[0]
+        final fun <get-machineType>(): io.github.johnnycube.taloskmp.client/MachineType // io.github.johnnycube.taloskmp.client/ClusterMember.machineType.<get-machineType>|<get-machineType>(){}[0]
+    final val operatingSystem // io.github.johnnycube.taloskmp.client/ClusterMember.operatingSystem|{}operatingSystem[0]
+        final fun <get-operatingSystem>(): kotlin/String // io.github.johnnycube.taloskmp.client/ClusterMember.operatingSystem.<get-operatingSystem>|<get-operatingSystem>(){}[0]
+
+    final fun component1(): kotlin/String // io.github.johnnycube.taloskmp.client/ClusterMember.component1|component1(){}[0]
+    final fun component2(): kotlin/String // io.github.johnnycube.taloskmp.client/ClusterMember.component2|component2(){}[0]
+    final fun component3(): io.github.johnnycube.taloskmp.client/MachineType // io.github.johnnycube.taloskmp.client/ClusterMember.component3|component3(){}[0]
+    final fun component4(): kotlin.collections/List<kotlin/String> // io.github.johnnycube.taloskmp.client/ClusterMember.component4|component4(){}[0]
+    final fun component5(): kotlin/String // io.github.johnnycube.taloskmp.client/ClusterMember.component5|component5(){}[0]
+    final fun copy(kotlin/String = ..., kotlin/String = ..., io.github.johnnycube.taloskmp.client/MachineType = ..., kotlin.collections/List<kotlin/String> = ..., kotlin/String = ...): io.github.johnnycube.taloskmp.client/ClusterMember // io.github.johnnycube.taloskmp.client/ClusterMember.copy|copy(kotlin.String;kotlin.String;io.github.johnnycube.taloskmp.client.MachineType;kotlin.collections.List<kotlin.String>;kotlin.String){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // io.github.johnnycube.taloskmp.client/ClusterMember.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // io.github.johnnycube.taloskmp.client/ClusterMember.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // io.github.johnnycube.taloskmp.client/ClusterMember.toString|toString(){}[0]
+}
+
+final class io.github.johnnycube.taloskmp.client/EtcdMember { // io.github.johnnycube.taloskmp.client/EtcdMember|null[0]
+    constructor <init>(kotlin/ULong, kotlin/String, kotlin/Boolean, kotlin.collections/List<kotlin/String>, kotlin.collections/List<kotlin/String>) // io.github.johnnycube.taloskmp.client/EtcdMember.<init>|<init>(kotlin.ULong;kotlin.String;kotlin.Boolean;kotlin.collections.List<kotlin.String>;kotlin.collections.List<kotlin.String>){}[0]
+
+    final val clientUrls // io.github.johnnycube.taloskmp.client/EtcdMember.clientUrls|{}clientUrls[0]
+        final fun <get-clientUrls>(): kotlin.collections/List<kotlin/String> // io.github.johnnycube.taloskmp.client/EtcdMember.clientUrls.<get-clientUrls>|<get-clientUrls>(){}[0]
+    final val hostname // io.github.johnnycube.taloskmp.client/EtcdMember.hostname|{}hostname[0]
+        final fun <get-hostname>(): kotlin/String // io.github.johnnycube.taloskmp.client/EtcdMember.hostname.<get-hostname>|<get-hostname>(){}[0]
+    final val id // io.github.johnnycube.taloskmp.client/EtcdMember.id|{}id[0]
+        final fun <get-id>(): kotlin/ULong // io.github.johnnycube.taloskmp.client/EtcdMember.id.<get-id>|<get-id>(){}[0]
+    final val isLearner // io.github.johnnycube.taloskmp.client/EtcdMember.isLearner|{}isLearner[0]
+        final fun <get-isLearner>(): kotlin/Boolean // io.github.johnnycube.taloskmp.client/EtcdMember.isLearner.<get-isLearner>|<get-isLearner>(){}[0]
+    final val peerUrls // io.github.johnnycube.taloskmp.client/EtcdMember.peerUrls|{}peerUrls[0]
+        final fun <get-peerUrls>(): kotlin.collections/List<kotlin/String> // io.github.johnnycube.taloskmp.client/EtcdMember.peerUrls.<get-peerUrls>|<get-peerUrls>(){}[0]
+
+    final fun component1(): kotlin/ULong // io.github.johnnycube.taloskmp.client/EtcdMember.component1|component1(){}[0]
+    final fun component2(): kotlin/String // io.github.johnnycube.taloskmp.client/EtcdMember.component2|component2(){}[0]
+    final fun component3(): kotlin/Boolean // io.github.johnnycube.taloskmp.client/EtcdMember.component3|component3(){}[0]
+    final fun component4(): kotlin.collections/List<kotlin/String> // io.github.johnnycube.taloskmp.client/EtcdMember.component4|component4(){}[0]
+    final fun component5(): kotlin.collections/List<kotlin/String> // io.github.johnnycube.taloskmp.client/EtcdMember.component5|component5(){}[0]
+    final fun copy(kotlin/ULong = ..., kotlin/String = ..., kotlin/Boolean = ..., kotlin.collections/List<kotlin/String> = ..., kotlin.collections/List<kotlin/String> = ...): io.github.johnnycube.taloskmp.client/EtcdMember // io.github.johnnycube.taloskmp.client/EtcdMember.copy|copy(kotlin.ULong;kotlin.String;kotlin.Boolean;kotlin.collections.List<kotlin.String>;kotlin.collections.List<kotlin.String>){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // io.github.johnnycube.taloskmp.client/EtcdMember.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // io.github.johnnycube.taloskmp.client/EtcdMember.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // io.github.johnnycube.taloskmp.client/EtcdMember.toString|toString(){}[0]
+}
+
+final class io.github.johnnycube.taloskmp.client/EtcdMemberStatus { // io.github.johnnycube.taloskmp.client/EtcdMemberStatus|null[0]
+    constructor <init>(kotlin/ULong, kotlin/ULong, kotlin/Long, kotlin/Long, kotlin/Long, kotlin/Long, kotlin/Boolean, kotlin.collections/List<kotlin/String>) // io.github.johnnycube.taloskmp.client/EtcdMemberStatus.<init>|<init>(kotlin.ULong;kotlin.ULong;kotlin.Long;kotlin.Long;kotlin.Long;kotlin.Long;kotlin.Boolean;kotlin.collections.List<kotlin.String>){}[0]
+
+    final val dbSizeBytes // io.github.johnnycube.taloskmp.client/EtcdMemberStatus.dbSizeBytes|{}dbSizeBytes[0]
+        final fun <get-dbSizeBytes>(): kotlin/Long // io.github.johnnycube.taloskmp.client/EtcdMemberStatus.dbSizeBytes.<get-dbSizeBytes>|<get-dbSizeBytes>(){}[0]
+    final val dbSizeInUseBytes // io.github.johnnycube.taloskmp.client/EtcdMemberStatus.dbSizeInUseBytes|{}dbSizeInUseBytes[0]
+        final fun <get-dbSizeInUseBytes>(): kotlin/Long // io.github.johnnycube.taloskmp.client/EtcdMemberStatus.dbSizeInUseBytes.<get-dbSizeInUseBytes>|<get-dbSizeInUseBytes>(){}[0]
+    final val errors // io.github.johnnycube.taloskmp.client/EtcdMemberStatus.errors|{}errors[0]
+        final fun <get-errors>(): kotlin.collections/List<kotlin/String> // io.github.johnnycube.taloskmp.client/EtcdMemberStatus.errors.<get-errors>|<get-errors>(){}[0]
+    final val isLeader // io.github.johnnycube.taloskmp.client/EtcdMemberStatus.isLeader|{}isLeader[0]
+        final fun <get-isLeader>(): kotlin/Boolean // io.github.johnnycube.taloskmp.client/EtcdMemberStatus.isLeader.<get-isLeader>|<get-isLeader>(){}[0]
+    final val isLearner // io.github.johnnycube.taloskmp.client/EtcdMemberStatus.isLearner|{}isLearner[0]
+        final fun <get-isLearner>(): kotlin/Boolean // io.github.johnnycube.taloskmp.client/EtcdMemberStatus.isLearner.<get-isLearner>|<get-isLearner>(){}[0]
+    final val leaderId // io.github.johnnycube.taloskmp.client/EtcdMemberStatus.leaderId|{}leaderId[0]
+        final fun <get-leaderId>(): kotlin/ULong // io.github.johnnycube.taloskmp.client/EtcdMemberStatus.leaderId.<get-leaderId>|<get-leaderId>(){}[0]
+    final val memberId // io.github.johnnycube.taloskmp.client/EtcdMemberStatus.memberId|{}memberId[0]
+        final fun <get-memberId>(): kotlin/ULong // io.github.johnnycube.taloskmp.client/EtcdMemberStatus.memberId.<get-memberId>|<get-memberId>(){}[0]
+    final val raftIndex // io.github.johnnycube.taloskmp.client/EtcdMemberStatus.raftIndex|{}raftIndex[0]
+        final fun <get-raftIndex>(): kotlin/Long // io.github.johnnycube.taloskmp.client/EtcdMemberStatus.raftIndex.<get-raftIndex>|<get-raftIndex>(){}[0]
+    final val raftTerm // io.github.johnnycube.taloskmp.client/EtcdMemberStatus.raftTerm|{}raftTerm[0]
+        final fun <get-raftTerm>(): kotlin/Long // io.github.johnnycube.taloskmp.client/EtcdMemberStatus.raftTerm.<get-raftTerm>|<get-raftTerm>(){}[0]
+
+    final fun component1(): kotlin/ULong // io.github.johnnycube.taloskmp.client/EtcdMemberStatus.component1|component1(){}[0]
+    final fun component2(): kotlin/ULong // io.github.johnnycube.taloskmp.client/EtcdMemberStatus.component2|component2(){}[0]
+    final fun component3(): kotlin/Long // io.github.johnnycube.taloskmp.client/EtcdMemberStatus.component3|component3(){}[0]
+    final fun component4(): kotlin/Long // io.github.johnnycube.taloskmp.client/EtcdMemberStatus.component4|component4(){}[0]
+    final fun component5(): kotlin/Long // io.github.johnnycube.taloskmp.client/EtcdMemberStatus.component5|component5(){}[0]
+    final fun component6(): kotlin/Long // io.github.johnnycube.taloskmp.client/EtcdMemberStatus.component6|component6(){}[0]
+    final fun component7(): kotlin/Boolean // io.github.johnnycube.taloskmp.client/EtcdMemberStatus.component7|component7(){}[0]
+    final fun component8(): kotlin.collections/List<kotlin/String> // io.github.johnnycube.taloskmp.client/EtcdMemberStatus.component8|component8(){}[0]
+    final fun copy(kotlin/ULong = ..., kotlin/ULong = ..., kotlin/Long = ..., kotlin/Long = ..., kotlin/Long = ..., kotlin/Long = ..., kotlin/Boolean = ..., kotlin.collections/List<kotlin/String> = ...): io.github.johnnycube.taloskmp.client/EtcdMemberStatus // io.github.johnnycube.taloskmp.client/EtcdMemberStatus.copy|copy(kotlin.ULong;kotlin.ULong;kotlin.Long;kotlin.Long;kotlin.Long;kotlin.Long;kotlin.Boolean;kotlin.collections.List<kotlin.String>){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // io.github.johnnycube.taloskmp.client/EtcdMemberStatus.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // io.github.johnnycube.taloskmp.client/EtcdMemberStatus.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // io.github.johnnycube.taloskmp.client/EtcdMemberStatus.toString|toString(){}[0]
+}
+
+final class io.github.johnnycube.taloskmp.client/GrpcTalosClient : io.github.johnnycube.taloskmp.client/TalosClient { // io.github.johnnycube.taloskmp.client/GrpcTalosClient|null[0]
+    constructor <init>(kotlin.collections/List<kotlin/Pair<io.github.johnnycube.taloskmp.client/TalosEndpoint, com.squareup.wire/GrpcClient>>, kotlin.time/Duration = ..., kotlin/Function0<kotlin/Unit> = ...) // io.github.johnnycube.taloskmp.client/GrpcTalosClient.<init>|<init>(kotlin.collections.List<kotlin.Pair<io.github.johnnycube.taloskmp.client.TalosEndpoint,com.squareup.wire.GrpcClient>>;kotlin.time.Duration;kotlin.Function0<kotlin.Unit>){}[0]
+
+    final fun close() // io.github.johnnycube.taloskmp.client/GrpcTalosClient.close|close(){}[0]
+    final suspend fun clusterMembers(kotlin/String?): kotlin.collections/List<io.github.johnnycube.taloskmp.client/ClusterMember> // io.github.johnnycube.taloskmp.client/GrpcTalosClient.clusterMembers|clusterMembers(kotlin.String?){}[0]
+    final suspend fun etcdMembers(kotlin/String?): kotlin.collections/List<io.github.johnnycube.taloskmp.client/EtcdMember> // io.github.johnnycube.taloskmp.client/GrpcTalosClient.etcdMembers|etcdMembers(kotlin.String?){}[0]
+    final suspend fun etcdStatus(kotlin/String?): io.github.johnnycube.taloskmp.client/EtcdMemberStatus // io.github.johnnycube.taloskmp.client/GrpcTalosClient.etcdStatus|etcdStatus(kotlin.String?){}[0]
+    final suspend fun hostname(kotlin/String?): kotlin/String // io.github.johnnycube.taloskmp.client/GrpcTalosClient.hostname|hostname(kotlin.String?){}[0]
+    final suspend fun loadAverage(kotlin/String?): io.github.johnnycube.taloskmp.client/LoadAverage // io.github.johnnycube.taloskmp.client/GrpcTalosClient.loadAverage|loadAverage(kotlin.String?){}[0]
+    final suspend fun machineStatus(kotlin/String?): io.github.johnnycube.taloskmp.client/MachineStatus // io.github.johnnycube.taloskmp.client/GrpcTalosClient.machineStatus|machineStatus(kotlin.String?){}[0]
+    final suspend fun memory(kotlin/String?): io.github.johnnycube.taloskmp.client/MemoryUsage // io.github.johnnycube.taloskmp.client/GrpcTalosClient.memory|memory(kotlin.String?){}[0]
+    final suspend fun services(kotlin/String?): kotlin.collections/List<io.github.johnnycube.taloskmp.client/ServiceStatus> // io.github.johnnycube.taloskmp.client/GrpcTalosClient.services|services(kotlin.String?){}[0]
+    final suspend fun version(kotlin/String?): io.github.johnnycube.taloskmp.client/TalosVersion // io.github.johnnycube.taloskmp.client/GrpcTalosClient.version|version(kotlin.String?){}[0]
+
+    final object Companion { // io.github.johnnycube.taloskmp.client/GrpcTalosClient.Companion|null[0]
+        final val DEFAULT_CALL_TIMEOUT // io.github.johnnycube.taloskmp.client/GrpcTalosClient.Companion.DEFAULT_CALL_TIMEOUT|{}DEFAULT_CALL_TIMEOUT[0]
+            final fun <get-DEFAULT_CALL_TIMEOUT>(): kotlin.time/Duration // io.github.johnnycube.taloskmp.client/GrpcTalosClient.Companion.DEFAULT_CALL_TIMEOUT.<get-DEFAULT_CALL_TIMEOUT>|<get-DEFAULT_CALL_TIMEOUT>(){}[0]
+    }
+}
+
+final class io.github.johnnycube.taloskmp.client/LoadAverage { // io.github.johnnycube.taloskmp.client/LoadAverage|null[0]
+    constructor <init>(kotlin/Double, kotlin/Double, kotlin/Double) // io.github.johnnycube.taloskmp.client/LoadAverage.<init>|<init>(kotlin.Double;kotlin.Double;kotlin.Double){}[0]
+
+    final val load1 // io.github.johnnycube.taloskmp.client/LoadAverage.load1|{}load1[0]
+        final fun <get-load1>(): kotlin/Double // io.github.johnnycube.taloskmp.client/LoadAverage.load1.<get-load1>|<get-load1>(){}[0]
+    final val load15 // io.github.johnnycube.taloskmp.client/LoadAverage.load15|{}load15[0]
+        final fun <get-load15>(): kotlin/Double // io.github.johnnycube.taloskmp.client/LoadAverage.load15.<get-load15>|<get-load15>(){}[0]
+    final val load5 // io.github.johnnycube.taloskmp.client/LoadAverage.load5|{}load5[0]
+        final fun <get-load5>(): kotlin/Double // io.github.johnnycube.taloskmp.client/LoadAverage.load5.<get-load5>|<get-load5>(){}[0]
+
+    final fun component1(): kotlin/Double // io.github.johnnycube.taloskmp.client/LoadAverage.component1|component1(){}[0]
+    final fun component2(): kotlin/Double // io.github.johnnycube.taloskmp.client/LoadAverage.component2|component2(){}[0]
+    final fun component3(): kotlin/Double // io.github.johnnycube.taloskmp.client/LoadAverage.component3|component3(){}[0]
+    final fun copy(kotlin/Double = ..., kotlin/Double = ..., kotlin/Double = ...): io.github.johnnycube.taloskmp.client/LoadAverage // io.github.johnnycube.taloskmp.client/LoadAverage.copy|copy(kotlin.Double;kotlin.Double;kotlin.Double){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // io.github.johnnycube.taloskmp.client/LoadAverage.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // io.github.johnnycube.taloskmp.client/LoadAverage.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // io.github.johnnycube.taloskmp.client/LoadAverage.toString|toString(){}[0]
+}
+
+final class io.github.johnnycube.taloskmp.client/MachineStatus { // io.github.johnnycube.taloskmp.client/MachineStatus|null[0]
+    constructor <init>(io.github.johnnycube.taloskmp.client/MachineStage, kotlin/Boolean, kotlin.collections/List<io.github.johnnycube.taloskmp.client/UnmetCondition>) // io.github.johnnycube.taloskmp.client/MachineStatus.<init>|<init>(io.github.johnnycube.taloskmp.client.MachineStage;kotlin.Boolean;kotlin.collections.List<io.github.johnnycube.taloskmp.client.UnmetCondition>){}[0]
+
+    final val ready // io.github.johnnycube.taloskmp.client/MachineStatus.ready|{}ready[0]
+        final fun <get-ready>(): kotlin/Boolean // io.github.johnnycube.taloskmp.client/MachineStatus.ready.<get-ready>|<get-ready>(){}[0]
+    final val stage // io.github.johnnycube.taloskmp.client/MachineStatus.stage|{}stage[0]
+        final fun <get-stage>(): io.github.johnnycube.taloskmp.client/MachineStage // io.github.johnnycube.taloskmp.client/MachineStatus.stage.<get-stage>|<get-stage>(){}[0]
+    final val unmetConditions // io.github.johnnycube.taloskmp.client/MachineStatus.unmetConditions|{}unmetConditions[0]
+        final fun <get-unmetConditions>(): kotlin.collections/List<io.github.johnnycube.taloskmp.client/UnmetCondition> // io.github.johnnycube.taloskmp.client/MachineStatus.unmetConditions.<get-unmetConditions>|<get-unmetConditions>(){}[0]
+
+    final fun component1(): io.github.johnnycube.taloskmp.client/MachineStage // io.github.johnnycube.taloskmp.client/MachineStatus.component1|component1(){}[0]
+    final fun component2(): kotlin/Boolean // io.github.johnnycube.taloskmp.client/MachineStatus.component2|component2(){}[0]
+    final fun component3(): kotlin.collections/List<io.github.johnnycube.taloskmp.client/UnmetCondition> // io.github.johnnycube.taloskmp.client/MachineStatus.component3|component3(){}[0]
+    final fun copy(io.github.johnnycube.taloskmp.client/MachineStage = ..., kotlin/Boolean = ..., kotlin.collections/List<io.github.johnnycube.taloskmp.client/UnmetCondition> = ...): io.github.johnnycube.taloskmp.client/MachineStatus // io.github.johnnycube.taloskmp.client/MachineStatus.copy|copy(io.github.johnnycube.taloskmp.client.MachineStage;kotlin.Boolean;kotlin.collections.List<io.github.johnnycube.taloskmp.client.UnmetCondition>){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // io.github.johnnycube.taloskmp.client/MachineStatus.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // io.github.johnnycube.taloskmp.client/MachineStatus.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // io.github.johnnycube.taloskmp.client/MachineStatus.toString|toString(){}[0]
+}
+
+final class io.github.johnnycube.taloskmp.client/MemoryUsage { // io.github.johnnycube.taloskmp.client/MemoryUsage|null[0]
+    constructor <init>(kotlin/Long, kotlin/Long, kotlin/Long) // io.github.johnnycube.taloskmp.client/MemoryUsage.<init>|<init>(kotlin.Long;kotlin.Long;kotlin.Long){}[0]
+
+    final val availableBytes // io.github.johnnycube.taloskmp.client/MemoryUsage.availableBytes|{}availableBytes[0]
+        final fun <get-availableBytes>(): kotlin/Long // io.github.johnnycube.taloskmp.client/MemoryUsage.availableBytes.<get-availableBytes>|<get-availableBytes>(){}[0]
+    final val freeBytes // io.github.johnnycube.taloskmp.client/MemoryUsage.freeBytes|{}freeBytes[0]
+        final fun <get-freeBytes>(): kotlin/Long // io.github.johnnycube.taloskmp.client/MemoryUsage.freeBytes.<get-freeBytes>|<get-freeBytes>(){}[0]
+    final val totalBytes // io.github.johnnycube.taloskmp.client/MemoryUsage.totalBytes|{}totalBytes[0]
+        final fun <get-totalBytes>(): kotlin/Long // io.github.johnnycube.taloskmp.client/MemoryUsage.totalBytes.<get-totalBytes>|<get-totalBytes>(){}[0]
+    final val usedFraction // io.github.johnnycube.taloskmp.client/MemoryUsage.usedFraction|{}usedFraction[0]
+        final fun <get-usedFraction>(): kotlin/Double // io.github.johnnycube.taloskmp.client/MemoryUsage.usedFraction.<get-usedFraction>|<get-usedFraction>(){}[0]
+
+    final fun component1(): kotlin/Long // io.github.johnnycube.taloskmp.client/MemoryUsage.component1|component1(){}[0]
+    final fun component2(): kotlin/Long // io.github.johnnycube.taloskmp.client/MemoryUsage.component2|component2(){}[0]
+    final fun component3(): kotlin/Long // io.github.johnnycube.taloskmp.client/MemoryUsage.component3|component3(){}[0]
+    final fun copy(kotlin/Long = ..., kotlin/Long = ..., kotlin/Long = ...): io.github.johnnycube.taloskmp.client/MemoryUsage // io.github.johnnycube.taloskmp.client/MemoryUsage.copy|copy(kotlin.Long;kotlin.Long;kotlin.Long){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // io.github.johnnycube.taloskmp.client/MemoryUsage.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // io.github.johnnycube.taloskmp.client/MemoryUsage.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // io.github.johnnycube.taloskmp.client/MemoryUsage.toString|toString(){}[0]
+}
+
+final class io.github.johnnycube.taloskmp.client/ServiceStatus { // io.github.johnnycube.taloskmp.client/ServiceStatus|null[0]
+    constructor <init>(kotlin/String, kotlin/String, io.github.johnnycube.taloskmp.client/ServiceHealth, kotlin/String, kotlin.time/Instant?) // io.github.johnnycube.taloskmp.client/ServiceStatus.<init>|<init>(kotlin.String;kotlin.String;io.github.johnnycube.taloskmp.client.ServiceHealth;kotlin.String;kotlin.time.Instant?){}[0]
+
+    final val health // io.github.johnnycube.taloskmp.client/ServiceStatus.health|{}health[0]
+        final fun <get-health>(): io.github.johnnycube.taloskmp.client/ServiceHealth // io.github.johnnycube.taloskmp.client/ServiceStatus.health.<get-health>|<get-health>(){}[0]
+    final val healthMessage // io.github.johnnycube.taloskmp.client/ServiceStatus.healthMessage|{}healthMessage[0]
+        final fun <get-healthMessage>(): kotlin/String // io.github.johnnycube.taloskmp.client/ServiceStatus.healthMessage.<get-healthMessage>|<get-healthMessage>(){}[0]
+    final val id // io.github.johnnycube.taloskmp.client/ServiceStatus.id|{}id[0]
+        final fun <get-id>(): kotlin/String // io.github.johnnycube.taloskmp.client/ServiceStatus.id.<get-id>|<get-id>(){}[0]
+    final val lastHealthChange // io.github.johnnycube.taloskmp.client/ServiceStatus.lastHealthChange|{}lastHealthChange[0]
+        final fun <get-lastHealthChange>(): kotlin.time/Instant? // io.github.johnnycube.taloskmp.client/ServiceStatus.lastHealthChange.<get-lastHealthChange>|<get-lastHealthChange>(){}[0]
+    final val state // io.github.johnnycube.taloskmp.client/ServiceStatus.state|{}state[0]
+        final fun <get-state>(): kotlin/String // io.github.johnnycube.taloskmp.client/ServiceStatus.state.<get-state>|<get-state>(){}[0]
+
+    final fun component1(): kotlin/String // io.github.johnnycube.taloskmp.client/ServiceStatus.component1|component1(){}[0]
+    final fun component2(): kotlin/String // io.github.johnnycube.taloskmp.client/ServiceStatus.component2|component2(){}[0]
+    final fun component3(): io.github.johnnycube.taloskmp.client/ServiceHealth // io.github.johnnycube.taloskmp.client/ServiceStatus.component3|component3(){}[0]
+    final fun component4(): kotlin/String // io.github.johnnycube.taloskmp.client/ServiceStatus.component4|component4(){}[0]
+    final fun component5(): kotlin.time/Instant? // io.github.johnnycube.taloskmp.client/ServiceStatus.component5|component5(){}[0]
+    final fun copy(kotlin/String = ..., kotlin/String = ..., io.github.johnnycube.taloskmp.client/ServiceHealth = ..., kotlin/String = ..., kotlin.time/Instant? = ...): io.github.johnnycube.taloskmp.client/ServiceStatus // io.github.johnnycube.taloskmp.client/ServiceStatus.copy|copy(kotlin.String;kotlin.String;io.github.johnnycube.taloskmp.client.ServiceHealth;kotlin.String;kotlin.time.Instant?){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // io.github.johnnycube.taloskmp.client/ServiceStatus.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // io.github.johnnycube.taloskmp.client/ServiceStatus.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // io.github.johnnycube.taloskmp.client/ServiceStatus.toString|toString(){}[0]
+}
+
+final class io.github.johnnycube.taloskmp.client/TalosEndpoint { // io.github.johnnycube.taloskmp.client/TalosEndpoint|null[0]
+    constructor <init>(kotlin/String, kotlin/Int = ...) // io.github.johnnycube.taloskmp.client/TalosEndpoint.<init>|<init>(kotlin.String;kotlin.Int){}[0]
+
+    final val baseUrl // io.github.johnnycube.taloskmp.client/TalosEndpoint.baseUrl|{}baseUrl[0]
+        final fun <get-baseUrl>(): kotlin/String // io.github.johnnycube.taloskmp.client/TalosEndpoint.baseUrl.<get-baseUrl>|<get-baseUrl>(){}[0]
+    final val host // io.github.johnnycube.taloskmp.client/TalosEndpoint.host|{}host[0]
+        final fun <get-host>(): kotlin/String // io.github.johnnycube.taloskmp.client/TalosEndpoint.host.<get-host>|<get-host>(){}[0]
+    final val port // io.github.johnnycube.taloskmp.client/TalosEndpoint.port|{}port[0]
+        final fun <get-port>(): kotlin/Int // io.github.johnnycube.taloskmp.client/TalosEndpoint.port.<get-port>|<get-port>(){}[0]
+
+    final fun equals(kotlin/Any?): kotlin/Boolean // io.github.johnnycube.taloskmp.client/TalosEndpoint.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // io.github.johnnycube.taloskmp.client/TalosEndpoint.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // io.github.johnnycube.taloskmp.client/TalosEndpoint.toString|toString(){}[0]
+
+    final object Companion { // io.github.johnnycube.taloskmp.client/TalosEndpoint.Companion|null[0]
+        final const val DEFAULT_PORT // io.github.johnnycube.taloskmp.client/TalosEndpoint.Companion.DEFAULT_PORT|{}DEFAULT_PORT[0]
+            final fun <get-DEFAULT_PORT>(): kotlin/Int // io.github.johnnycube.taloskmp.client/TalosEndpoint.Companion.DEFAULT_PORT.<get-DEFAULT_PORT>|<get-DEFAULT_PORT>(){}[0]
+
+        final fun parse(kotlin/String): io.github.johnnycube.taloskmp.client/TalosEndpoint // io.github.johnnycube.taloskmp.client/TalosEndpoint.Companion.parse|parse(kotlin.String){}[0]
+    }
+}
+
+final class io.github.johnnycube.taloskmp.client/TalosVersion { // io.github.johnnycube.taloskmp.client/TalosVersion|null[0]
+    constructor <init>(kotlin/String, kotlin/String, kotlin/String, kotlin/String, kotlin/String) // io.github.johnnycube.taloskmp.client/TalosVersion.<init>|<init>(kotlin.String;kotlin.String;kotlin.String;kotlin.String;kotlin.String){}[0]
+
+    final val arch // io.github.johnnycube.taloskmp.client/TalosVersion.arch|{}arch[0]
+        final fun <get-arch>(): kotlin/String // io.github.johnnycube.taloskmp.client/TalosVersion.arch.<get-arch>|<get-arch>(){}[0]
+    final val os // io.github.johnnycube.taloskmp.client/TalosVersion.os|{}os[0]
+        final fun <get-os>(): kotlin/String // io.github.johnnycube.taloskmp.client/TalosVersion.os.<get-os>|<get-os>(){}[0]
+    final val platform // io.github.johnnycube.taloskmp.client/TalosVersion.platform|{}platform[0]
+        final fun <get-platform>(): kotlin/String // io.github.johnnycube.taloskmp.client/TalosVersion.platform.<get-platform>|<get-platform>(){}[0]
+    final val sha // io.github.johnnycube.taloskmp.client/TalosVersion.sha|{}sha[0]
+        final fun <get-sha>(): kotlin/String // io.github.johnnycube.taloskmp.client/TalosVersion.sha.<get-sha>|<get-sha>(){}[0]
+    final val tag // io.github.johnnycube.taloskmp.client/TalosVersion.tag|{}tag[0]
+        final fun <get-tag>(): kotlin/String // io.github.johnnycube.taloskmp.client/TalosVersion.tag.<get-tag>|<get-tag>(){}[0]
+
+    final fun component1(): kotlin/String // io.github.johnnycube.taloskmp.client/TalosVersion.component1|component1(){}[0]
+    final fun component2(): kotlin/String // io.github.johnnycube.taloskmp.client/TalosVersion.component2|component2(){}[0]
+    final fun component3(): kotlin/String // io.github.johnnycube.taloskmp.client/TalosVersion.component3|component3(){}[0]
+    final fun component4(): kotlin/String // io.github.johnnycube.taloskmp.client/TalosVersion.component4|component4(){}[0]
+    final fun component5(): kotlin/String // io.github.johnnycube.taloskmp.client/TalosVersion.component5|component5(){}[0]
+    final fun copy(kotlin/String = ..., kotlin/String = ..., kotlin/String = ..., kotlin/String = ..., kotlin/String = ...): io.github.johnnycube.taloskmp.client/TalosVersion // io.github.johnnycube.taloskmp.client/TalosVersion.copy|copy(kotlin.String;kotlin.String;kotlin.String;kotlin.String;kotlin.String){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // io.github.johnnycube.taloskmp.client/TalosVersion.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // io.github.johnnycube.taloskmp.client/TalosVersion.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // io.github.johnnycube.taloskmp.client/TalosVersion.toString|toString(){}[0]
+}
+
+final class io.github.johnnycube.taloskmp.client/UnmetCondition { // io.github.johnnycube.taloskmp.client/UnmetCondition|null[0]
+    constructor <init>(kotlin/String, kotlin/String) // io.github.johnnycube.taloskmp.client/UnmetCondition.<init>|<init>(kotlin.String;kotlin.String){}[0]
+
+    final val name // io.github.johnnycube.taloskmp.client/UnmetCondition.name|{}name[0]
+        final fun <get-name>(): kotlin/String // io.github.johnnycube.taloskmp.client/UnmetCondition.name.<get-name>|<get-name>(){}[0]
+    final val reason // io.github.johnnycube.taloskmp.client/UnmetCondition.reason|{}reason[0]
+        final fun <get-reason>(): kotlin/String // io.github.johnnycube.taloskmp.client/UnmetCondition.reason.<get-reason>|<get-reason>(){}[0]
+
+    final fun component1(): kotlin/String // io.github.johnnycube.taloskmp.client/UnmetCondition.component1|component1(){}[0]
+    final fun component2(): kotlin/String // io.github.johnnycube.taloskmp.client/UnmetCondition.component2|component2(){}[0]
+    final fun copy(kotlin/String = ..., kotlin/String = ...): io.github.johnnycube.taloskmp.client/UnmetCondition // io.github.johnnycube.taloskmp.client/UnmetCondition.copy|copy(kotlin.String;kotlin.String){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // io.github.johnnycube.taloskmp.client/UnmetCondition.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // io.github.johnnycube.taloskmp.client/UnmetCondition.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // io.github.johnnycube.taloskmp.client/UnmetCondition.toString|toString(){}[0]
+}
+
+sealed class io.github.johnnycube.taloskmp.client/TalosException : kotlin/Exception { // io.github.johnnycube.taloskmp.client/TalosException|null[0]
+    final class DeadlineExceeded : io.github.johnnycube.taloskmp.client/TalosException { // io.github.johnnycube.taloskmp.client/TalosException.DeadlineExceeded|null[0]
+        constructor <init>(kotlin/String) // io.github.johnnycube.taloskmp.client/TalosException.DeadlineExceeded.<init>|<init>(kotlin.String){}[0]
+    }
+
+    final class Failed : io.github.johnnycube.taloskmp.client/TalosException { // io.github.johnnycube.taloskmp.client/TalosException.Failed|null[0]
+        constructor <init>(kotlin/String, kotlin/String) // io.github.johnnycube.taloskmp.client/TalosException.Failed.<init>|<init>(kotlin.String;kotlin.String){}[0]
+
+        final val status // io.github.johnnycube.taloskmp.client/TalosException.Failed.status|{}status[0]
+            final fun <get-status>(): kotlin/String // io.github.johnnycube.taloskmp.client/TalosException.Failed.status.<get-status>|<get-status>(){}[0]
+    }
+
+    final class NotFound : io.github.johnnycube.taloskmp.client/TalosException { // io.github.johnnycube.taloskmp.client/TalosException.NotFound|null[0]
+        constructor <init>(kotlin/String) // io.github.johnnycube.taloskmp.client/TalosException.NotFound.<init>|<init>(kotlin.String){}[0]
+    }
+
+    final class PermissionDenied : io.github.johnnycube.taloskmp.client/TalosException { // io.github.johnnycube.taloskmp.client/TalosException.PermissionDenied|null[0]
+        constructor <init>(kotlin/String) // io.github.johnnycube.taloskmp.client/TalosException.PermissionDenied.<init>|<init>(kotlin.String){}[0]
+    }
+
+    final class Protocol : io.github.johnnycube.taloskmp.client/TalosException { // io.github.johnnycube.taloskmp.client/TalosException.Protocol|null[0]
+        constructor <init>(kotlin/String, kotlin/Throwable? = ...) // io.github.johnnycube.taloskmp.client/TalosException.Protocol.<init>|<init>(kotlin.String;kotlin.Throwable?){}[0]
+    }
+
+    final class Unauthenticated : io.github.johnnycube.taloskmp.client/TalosException { // io.github.johnnycube.taloskmp.client/TalosException.Unauthenticated|null[0]
+        constructor <init>(kotlin/String) // io.github.johnnycube.taloskmp.client/TalosException.Unauthenticated.<init>|<init>(kotlin.String){}[0]
+    }
+
+    final class Unavailable : io.github.johnnycube.taloskmp.client/TalosException { // io.github.johnnycube.taloskmp.client/TalosException.Unavailable|null[0]
+        constructor <init>(kotlin/String, kotlin/Throwable? = ...) // io.github.johnnycube.taloskmp.client/TalosException.Unavailable.<init>|<init>(kotlin.String;kotlin.Throwable?){}[0]
+    }
+}

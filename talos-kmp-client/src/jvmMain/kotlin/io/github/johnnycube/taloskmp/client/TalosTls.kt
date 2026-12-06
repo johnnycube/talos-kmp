@@ -1,0 +1,131 @@
+package io.github.johnnycube.taloskmp.client
+
+import org.bouncycastle.asn1.pkcs.PrivateKeyInfo
+import org.bouncycastle.cert.X509CertificateHolder
+import org.bouncycastle.jcajce.util.DefaultJcaJceHelper
+import org.bouncycastle.jcajce.util.JcaJceHelper
+import org.bouncycastle.jcajce.util.ProviderJcaJceHelper
+import org.bouncycastle.jce.provider.BouncyCastleProvider
+import org.bouncycastle.jsse.provider.BouncyCastleJsseProvider
+import org.bouncycastle.openssl.PEMKeyPair
+import org.bouncycastle.openssl.PEMParser
+import org.bouncycastle.tls.crypto.impl.jcajce.JcaTlsCryptoProvider
+import java.io.StringReader
+import java.security.KeyStore
+import java.security.PrivateKey
+import java.security.SecureRandom
+import java.security.cert.CertificateFactory
+import java.security.cert.X509Certificate
+import java.security.spec.PKCS8EncodedKeySpec
+import javax.net.ssl.KeyManager
+import javax.net.ssl.SSLContext
+import javax.net.ssl.SSLSocketFactory
+import javax.net.ssl.TrustManagerFactory
+import javax.net.ssl.X509TrustManager
+
+/**
+ * TLS for the Talos API: TLS 1.3 through Bouncy Castle's JSSE, which offers Ed25519 (Talos servers sign with it;
+ * Android's platform TLS does not offer it). The server must chain to the given Talos CA and nothing else.
+ *
+ * Which provider does the crypto depends on the identity:
+ * - [TalosIdentity.Pem] (and no identity): Bouncy Castle's provider does everything. The key is software anyway,
+ *   and Bouncy Castle's TLS signs only with its own Ed25519 key class, not the JDK's.
+ * - [TalosIdentity.KeyManager]: the platform providers, so a key held in the Android Keystore or on a token signs
+ *   through the provider that owns it. Needs platform Ed25519 and X25519 for the server's signature and the key
+ *   exchange (desktop JDKs, Android 13 and later); without them Bouncy Castle does everything, and only software
+ *   keys work. Hardware keys are ECDSA or RSA: an Ed25519 key belongs in a [TalosIdentity.Pem].
+ */
+internal class TalosTls(caPem: String, identity: TalosIdentity?) {
+    private val bouncyCastle: BouncyCastleProvider? =
+        if (identity is TalosIdentity.KeyManager && platformHasEdwardsCurves()) null else BouncyCastleProvider()
+    private val helper: JcaJceHelper = bouncyCastle?.let(::ProviderJcaJceHelper) ?: DefaultJcaJceHelper()
+    private val jsse = BouncyCastleJsseProvider(
+        false,
+        JcaTlsCryptoProvider().let { crypto -> bouncyCastle?.let(crypto::setProvider) ?: crypto },
+    )
+
+    /**
+     * Certificates always come from Bouncy Castle's parser. Its JSSE matches a certificate to a signature scheme by
+     * the public key's algorithm name, and the JDK names Ed25519 keys "EdDSA": a JDK-parsed Talos client
+     * certificate would silently not be offered. Certificates are public; private keys stay with their provider.
+     */
+    private val certificateFactory: CertificateFactory = CertificateFactory.getInstance("X.509", BouncyCastleProvider())
+
+    val trustManager: X509TrustManager
+    val socketFactory: SSLSocketFactory
+
+    init {
+        val anchors = parseCertificates(caPem)
+        if (anchors.isEmpty()) throw IllegalArgumentException("the Talos CA has no certificate")
+        val store = KeyStore.getInstance("PKCS12").apply { load(null, null) }
+        anchors.forEachIndexed { index, certificate -> store.setCertificateEntry("talos-ca-$index", certificate) }
+        val trustFactory = TrustManagerFactory.getInstance("PKIX", jsse).apply { init(store) }
+        trustManager = trustFactory.trustManagers.filterIsInstance<X509TrustManager>().single()
+        val keyManagers: Array<KeyManager>? = when (identity) {
+            null -> null
+            is TalosIdentity.KeyManager -> arrayOf(BouncyCastleChainKeyManager(identity.keyManager, ::reparse))
+            is TalosIdentity.Pem -> {
+                val chain = parseCertificates(identity.certificatePem)
+                if (chain.isEmpty()) throw IllegalArgumentException("the client certificate PEM has no certificate")
+                arrayOf(SingleKeyManager(parsePrivateKey(identity.privateKeyPem), chain.toTypedArray()))
+            }
+        }
+        val context = SSLContext.getInstance("TLSv1.3", jsse)
+        context.init(keyManagers, arrayOf(trustManager), SecureRandom())
+        socketFactory = context.socketFactory
+    }
+
+    private fun reparse(certificate: X509Certificate): X509Certificate =
+        certificateFactory.generateCertificate(certificate.encoded.inputStream()) as X509Certificate
+
+    private fun parseCertificates(pem: String): List<X509Certificate> {
+        val factory = certificateFactory
+        val result = mutableListOf<X509Certificate>()
+        PEMParser(StringReader(pem)).use { parser ->
+            while (true) {
+                val item = parser.readObject() ?: break
+                if (item is X509CertificateHolder) {
+                    result += factory.generateCertificate(item.encoded.inputStream()) as X509Certificate
+                }
+            }
+        }
+        return result
+    }
+
+    private fun parsePrivateKey(pem: String): PrivateKey {
+        // Go's crypto/x509 writes Ed25519 keys as PKCS#8 under the label "ED25519 PRIVATE KEY", which PEMParser
+        // does not know. The content is plain PKCS#8.
+        val normalized = pem.replace("-----BEGIN ED25519 PRIVATE KEY-----", "-----BEGIN PRIVATE KEY-----")
+            .replace("-----END ED25519 PRIVATE KEY-----", "-----END PRIVATE KEY-----")
+        val info: PrivateKeyInfo = try {
+            PEMParser(StringReader(normalized)).use { parser ->
+                when (val item = parser.readObject()) {
+                    is PrivateKeyInfo -> item
+                    is PEMKeyPair -> item.privateKeyInfo
+                    else -> null
+                }
+            }
+        } catch (_: Exception) {
+            null
+        } ?: throw IllegalArgumentException("the client key is not a supported unencrypted PEM private key")
+        val algorithm = when (val oid = info.privateKeyAlgorithm.algorithm.id) {
+            "1.3.101.112" -> "Ed25519"
+            "1.2.840.10045.2.1" -> "EC"
+            "1.2.840.113549.1.1.1" -> "RSA"
+            else -> throw IllegalArgumentException("unsupported client key algorithm $oid")
+        }
+        return helper.createKeyFactory(algorithm).generatePrivate(PKCS8EncodedKeySpec(info.encoded))
+    }
+
+    companion object {
+        /** Whether the platform providers offer what a TLS 1.3 handshake with Talos needs besides the cipher. */
+        fun platformHasEdwardsCurves(): Boolean = try {
+            java.security.Signature.getInstance("Ed25519")
+            javax.crypto.KeyAgreement.getInstance("X25519")
+            java.security.KeyFactory.getInstance("Ed25519")
+            true
+        } catch (_: java.security.NoSuchAlgorithmException) {
+            false
+        }
+    }
+}

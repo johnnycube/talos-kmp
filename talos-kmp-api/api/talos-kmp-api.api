@@ -1,0 +1,952 @@
+public final class com/google/rpc/Status : com/squareup/wire/Message {
+	public static final field ADAPTER Lcom/squareup/wire/ProtoAdapter;
+	public static final field Companion Lcom/google/rpc/Status$Companion;
+	public fun <init> ()V
+	public fun <init> (ILjava/lang/String;Ljava/util/List;Lokio/ByteString;)V
+	public synthetic fun <init> (ILjava/lang/String;Ljava/util/List;Lokio/ByteString;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun copy (ILjava/lang/String;Ljava/util/List;Lokio/ByteString;)Lcom/google/rpc/Status;
+	public static synthetic fun copy$default (Lcom/google/rpc/Status;ILjava/lang/String;Ljava/util/List;Lokio/ByteString;ILjava/lang/Object;)Lcom/google/rpc/Status;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCode ()I
+	public final fun getDetails ()Ljava/util/List;
+	public final fun getMessage ()Ljava/lang/String;
+	public fun hashCode ()I
+	public synthetic fun newBuilder ()Lcom/squareup/wire/Message$Builder;
+	public synthetic fun newBuilder ()Ljava/lang/Void;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/google/rpc/Status$Companion {
+}
+
+public final class cosi/resource/GetRequest : com/squareup/wire/Message {
+	public static final field ADAPTER Lcom/squareup/wire/ProtoAdapter;
+	public static final field Companion Lcosi/resource/GetRequest$Companion;
+	public fun <init> ()V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lokio/ByteString;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lokio/ByteString;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lokio/ByteString;)Lcosi/resource/GetRequest;
+	public static synthetic fun copy$default (Lcosi/resource/GetRequest;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lokio/ByteString;ILjava/lang/Object;)Lcosi/resource/GetRequest;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getId ()Ljava/lang/String;
+	public final fun getNamespace ()Ljava/lang/String;
+	public final fun getType ()Ljava/lang/String;
+	public fun hashCode ()I
+	public synthetic fun newBuilder ()Lcom/squareup/wire/Message$Builder;
+	public synthetic fun newBuilder ()Ljava/lang/Void;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class cosi/resource/GetRequest$Companion {
+}
+
+public final class cosi/resource/GetResponse : com/squareup/wire/Message {
+	public static final field ADAPTER Lcom/squareup/wire/ProtoAdapter;
+	public static final field Companion Lcosi/resource/GetResponse$Companion;
+	public fun <init> ()V
+	public fun <init> (Lcosi/resource/Resource;Lokio/ByteString;)V
+	public synthetic fun <init> (Lcosi/resource/Resource;Lokio/ByteString;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun copy (Lcosi/resource/Resource;Lokio/ByteString;)Lcosi/resource/GetResponse;
+	public static synthetic fun copy$default (Lcosi/resource/GetResponse;Lcosi/resource/Resource;Lokio/ByteString;ILjava/lang/Object;)Lcosi/resource/GetResponse;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getResource ()Lcosi/resource/Resource;
+	public fun hashCode ()I
+	public synthetic fun newBuilder ()Lcom/squareup/wire/Message$Builder;
+	public synthetic fun newBuilder ()Ljava/lang/Void;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class cosi/resource/GetResponse$Companion {
+}
+
+public final class cosi/resource/GrpcStateClient : cosi/resource/StateClient {
+	public fun <init> (Lcom/squareup/wire/GrpcClient;)V
+	public fun Get ()Lcom/squareup/wire/GrpcCall;
+	public fun List ()Lcom/squareup/wire/GrpcStreamingCall;
+}
+
+public final class cosi/resource/ListRequest : com/squareup/wire/Message {
+	public static final field ADAPTER Lcom/squareup/wire/ProtoAdapter;
+	public static final field Companion Lcosi/resource/ListRequest$Companion;
+	public fun <init> ()V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Lokio/ByteString;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Lokio/ByteString;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Lokio/ByteString;)Lcosi/resource/ListRequest;
+	public static synthetic fun copy$default (Lcosi/resource/ListRequest;Ljava/lang/String;Ljava/lang/String;Lokio/ByteString;ILjava/lang/Object;)Lcosi/resource/ListRequest;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getNamespace ()Ljava/lang/String;
+	public final fun getType ()Ljava/lang/String;
+	public fun hashCode ()I
+	public synthetic fun newBuilder ()Lcom/squareup/wire/Message$Builder;
+	public synthetic fun newBuilder ()Ljava/lang/Void;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class cosi/resource/ListRequest$Companion {
+}
+
+public final class cosi/resource/ListResponse : com/squareup/wire/Message {
+	public static final field ADAPTER Lcom/squareup/wire/ProtoAdapter;
+	public static final field Companion Lcosi/resource/ListResponse$Companion;
+	public fun <init> ()V
+	public fun <init> (Lcosi/resource/Resource;Lokio/ByteString;)V
+	public synthetic fun <init> (Lcosi/resource/Resource;Lokio/ByteString;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun copy (Lcosi/resource/Resource;Lokio/ByteString;)Lcosi/resource/ListResponse;
+	public static synthetic fun copy$default (Lcosi/resource/ListResponse;Lcosi/resource/Resource;Lokio/ByteString;ILjava/lang/Object;)Lcosi/resource/ListResponse;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getResource ()Lcosi/resource/Resource;
+	public fun hashCode ()I
+	public synthetic fun newBuilder ()Lcom/squareup/wire/Message$Builder;
+	public synthetic fun newBuilder ()Ljava/lang/Void;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class cosi/resource/ListResponse$Companion {
+}
+
+public final class cosi/resource/Metadata : com/squareup/wire/Message {
+	public static final field ADAPTER Lcom/squareup/wire/ProtoAdapter;
+	public static final field Companion Lcosi/resource/Metadata$Companion;
+	public fun <init> ()V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/time/Instant;Ljava/time/Instant;Lokio/ByteString;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/time/Instant;Ljava/time/Instant;Lokio/ByteString;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/time/Instant;Ljava/time/Instant;Lokio/ByteString;)Lcosi/resource/Metadata;
+	public static synthetic fun copy$default (Lcosi/resource/Metadata;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/time/Instant;Ljava/time/Instant;Lokio/ByteString;ILjava/lang/Object;)Lcosi/resource/Metadata;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCreated ()Ljava/time/Instant;
+	public final fun getId ()Ljava/lang/String;
+	public final fun getNamespace ()Ljava/lang/String;
+	public final fun getOwner ()Ljava/lang/String;
+	public final fun getPhase ()Ljava/lang/String;
+	public final fun getType ()Ljava/lang/String;
+	public final fun getUpdated ()Ljava/time/Instant;
+	public final fun getVersion ()Ljava/lang/String;
+	public fun hashCode ()I
+	public synthetic fun newBuilder ()Lcom/squareup/wire/Message$Builder;
+	public synthetic fun newBuilder ()Ljava/lang/Void;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class cosi/resource/Metadata$Companion {
+}
+
+public final class cosi/resource/Resource : com/squareup/wire/Message {
+	public static final field ADAPTER Lcom/squareup/wire/ProtoAdapter;
+	public static final field Companion Lcosi/resource/Resource$Companion;
+	public fun <init> ()V
+	public fun <init> (Lcosi/resource/Metadata;Lcosi/resource/Spec;Lokio/ByteString;)V
+	public synthetic fun <init> (Lcosi/resource/Metadata;Lcosi/resource/Spec;Lokio/ByteString;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun copy (Lcosi/resource/Metadata;Lcosi/resource/Spec;Lokio/ByteString;)Lcosi/resource/Resource;
+	public static synthetic fun copy$default (Lcosi/resource/Resource;Lcosi/resource/Metadata;Lcosi/resource/Spec;Lokio/ByteString;ILjava/lang/Object;)Lcosi/resource/Resource;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getMetadata ()Lcosi/resource/Metadata;
+	public final fun getSpec ()Lcosi/resource/Spec;
+	public fun hashCode ()I
+	public synthetic fun newBuilder ()Lcom/squareup/wire/Message$Builder;
+	public synthetic fun newBuilder ()Ljava/lang/Void;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class cosi/resource/Resource$Companion {
+}
+
+public final class cosi/resource/Spec : com/squareup/wire/Message {
+	public static final field ADAPTER Lcom/squareup/wire/ProtoAdapter;
+	public static final field Companion Lcosi/resource/Spec$Companion;
+	public fun <init> ()V
+	public fun <init> (Lokio/ByteString;Ljava/lang/String;Lokio/ByteString;)V
+	public synthetic fun <init> (Lokio/ByteString;Ljava/lang/String;Lokio/ByteString;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun copy (Lokio/ByteString;Ljava/lang/String;Lokio/ByteString;)Lcosi/resource/Spec;
+	public static synthetic fun copy$default (Lcosi/resource/Spec;Lokio/ByteString;Ljava/lang/String;Lokio/ByteString;ILjava/lang/Object;)Lcosi/resource/Spec;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getProto_spec ()Lokio/ByteString;
+	public final fun getYaml_spec ()Ljava/lang/String;
+	public fun hashCode ()I
+	public synthetic fun newBuilder ()Lcom/squareup/wire/Message$Builder;
+	public synthetic fun newBuilder ()Ljava/lang/Void;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class cosi/resource/Spec$Companion {
+}
+
+public abstract interface class cosi/resource/StateClient : com/squareup/wire/Service {
+	public abstract fun Get ()Lcom/squareup/wire/GrpcCall;
+	public abstract fun List ()Lcom/squareup/wire/GrpcStreamingCall;
+}
+
+public final class dev/talos/api/common/Metadata : com/squareup/wire/Message {
+	public static final field ADAPTER Lcom/squareup/wire/ProtoAdapter;
+	public static final field Companion Ldev/talos/api/common/Metadata$Companion;
+	public fun <init> ()V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Lcom/google/rpc/Status;Lokio/ByteString;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Lcom/google/rpc/Status;Lokio/ByteString;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Lcom/google/rpc/Status;Lokio/ByteString;)Ldev/talos/api/common/Metadata;
+	public static synthetic fun copy$default (Ldev/talos/api/common/Metadata;Ljava/lang/String;Ljava/lang/String;Lcom/google/rpc/Status;Lokio/ByteString;ILjava/lang/Object;)Ldev/talos/api/common/Metadata;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getError ()Ljava/lang/String;
+	public final fun getHostname ()Ljava/lang/String;
+	public final fun getStatus ()Lcom/google/rpc/Status;
+	public fun hashCode ()I
+	public synthetic fun newBuilder ()Lcom/squareup/wire/Message$Builder;
+	public synthetic fun newBuilder ()Ljava/lang/Void;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/talos/api/common/Metadata$Companion {
+}
+
+public final class dev/talos/api/common/NetIP : com/squareup/wire/Message {
+	public static final field ADAPTER Lcom/squareup/wire/ProtoAdapter;
+	public static final field Companion Ldev/talos/api/common/NetIP$Companion;
+	public fun <init> ()V
+	public fun <init> (Lokio/ByteString;Lokio/ByteString;)V
+	public synthetic fun <init> (Lokio/ByteString;Lokio/ByteString;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun copy (Lokio/ByteString;Lokio/ByteString;)Ldev/talos/api/common/NetIP;
+	public static synthetic fun copy$default (Ldev/talos/api/common/NetIP;Lokio/ByteString;Lokio/ByteString;ILjava/lang/Object;)Ldev/talos/api/common/NetIP;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getIp ()Lokio/ByteString;
+	public fun hashCode ()I
+	public synthetic fun newBuilder ()Lcom/squareup/wire/Message$Builder;
+	public synthetic fun newBuilder ()Ljava/lang/Void;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/talos/api/common/NetIP$Companion {
+}
+
+public abstract interface annotation class dev/talos/api/common/RemoveDeprecatedFieldOption : java/lang/annotation/Annotation {
+	public abstract fun value ()Ljava/lang/String;
+}
+
+public abstract interface annotation class dev/talos/api/common/RemoveDeprecatedMessageOption : java/lang/annotation/Annotation {
+	public abstract fun value ()Ljava/lang/String;
+}
+
+public final class dev/talos/api/machine/EtcdMember : com/squareup/wire/Message {
+	public static final field ADAPTER Lcom/squareup/wire/ProtoAdapter;
+	public static final field Companion Ldev/talos/api/machine/EtcdMember$Companion;
+	public fun <init> ()V
+	public fun <init> (JLjava/lang/String;Ljava/util/List;Ljava/util/List;ZLokio/ByteString;)V
+	public synthetic fun <init> (JLjava/lang/String;Ljava/util/List;Ljava/util/List;ZLokio/ByteString;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun copy (JLjava/lang/String;Ljava/util/List;Ljava/util/List;ZLokio/ByteString;)Ldev/talos/api/machine/EtcdMember;
+	public static synthetic fun copy$default (Ldev/talos/api/machine/EtcdMember;JLjava/lang/String;Ljava/util/List;Ljava/util/List;ZLokio/ByteString;ILjava/lang/Object;)Ldev/talos/api/machine/EtcdMember;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getClient_urls ()Ljava/util/List;
+	public final fun getHostname ()Ljava/lang/String;
+	public final fun getId ()J
+	public final fun getPeer_urls ()Ljava/util/List;
+	public fun hashCode ()I
+	public final fun is_learner ()Z
+	public synthetic fun newBuilder ()Lcom/squareup/wire/Message$Builder;
+	public synthetic fun newBuilder ()Ljava/lang/Void;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/talos/api/machine/EtcdMember$Companion {
+}
+
+public final class dev/talos/api/machine/EtcdMemberListRequest : com/squareup/wire/Message {
+	public static final field ADAPTER Lcom/squareup/wire/ProtoAdapter;
+	public static final field Companion Ldev/talos/api/machine/EtcdMemberListRequest$Companion;
+	public fun <init> ()V
+	public fun <init> (ZLokio/ByteString;)V
+	public synthetic fun <init> (ZLokio/ByteString;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun copy (ZLokio/ByteString;)Ldev/talos/api/machine/EtcdMemberListRequest;
+	public static synthetic fun copy$default (Ldev/talos/api/machine/EtcdMemberListRequest;ZLokio/ByteString;ILjava/lang/Object;)Ldev/talos/api/machine/EtcdMemberListRequest;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getQuery_local ()Z
+	public fun hashCode ()I
+	public synthetic fun newBuilder ()Lcom/squareup/wire/Message$Builder;
+	public synthetic fun newBuilder ()Ljava/lang/Void;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/talos/api/machine/EtcdMemberListRequest$Companion {
+}
+
+public final class dev/talos/api/machine/EtcdMemberListResponse : com/squareup/wire/Message {
+	public static final field ADAPTER Lcom/squareup/wire/ProtoAdapter;
+	public static final field Companion Ldev/talos/api/machine/EtcdMemberListResponse$Companion;
+	public fun <init> ()V
+	public fun <init> (Ljava/util/List;Lokio/ByteString;)V
+	public synthetic fun <init> (Ljava/util/List;Lokio/ByteString;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun copy (Ljava/util/List;Lokio/ByteString;)Ldev/talos/api/machine/EtcdMemberListResponse;
+	public static synthetic fun copy$default (Ldev/talos/api/machine/EtcdMemberListResponse;Ljava/util/List;Lokio/ByteString;ILjava/lang/Object;)Ldev/talos/api/machine/EtcdMemberListResponse;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getMessages ()Ljava/util/List;
+	public fun hashCode ()I
+	public synthetic fun newBuilder ()Lcom/squareup/wire/Message$Builder;
+	public synthetic fun newBuilder ()Ljava/lang/Void;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/talos/api/machine/EtcdMemberListResponse$Companion {
+}
+
+public final class dev/talos/api/machine/EtcdMemberStatus : com/squareup/wire/Message {
+	public static final field ADAPTER Lcom/squareup/wire/ProtoAdapter;
+	public static final field Companion Ldev/talos/api/machine/EtcdMemberStatus$Companion;
+	public fun <init> ()V
+	public fun <init> (Ljava/lang/String;JLjava/lang/String;JJJJJJLjava/util/List;ZLokio/ByteString;)V
+	public synthetic fun <init> (Ljava/lang/String;JLjava/lang/String;JJJJJJLjava/util/List;ZLokio/ByteString;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun copy (Ljava/lang/String;JLjava/lang/String;JJJJJJLjava/util/List;ZLokio/ByteString;)Ldev/talos/api/machine/EtcdMemberStatus;
+	public static synthetic fun copy$default (Ldev/talos/api/machine/EtcdMemberStatus;Ljava/lang/String;JLjava/lang/String;JJJJJJLjava/util/List;ZLokio/ByteString;ILjava/lang/Object;)Ldev/talos/api/machine/EtcdMemberStatus;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDb_size ()J
+	public final fun getDb_size_in_use ()J
+	public final fun getErrors ()Ljava/util/List;
+	public final fun getLeader ()J
+	public final fun getMember_id ()J
+	public final fun getProtocol_version ()Ljava/lang/String;
+	public final fun getRaft_applied_index ()J
+	public final fun getRaft_index ()J
+	public final fun getRaft_term ()J
+	public final fun getStorage_version ()Ljava/lang/String;
+	public fun hashCode ()I
+	public final fun is_learner ()Z
+	public synthetic fun newBuilder ()Lcom/squareup/wire/Message$Builder;
+	public synthetic fun newBuilder ()Ljava/lang/Void;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/talos/api/machine/EtcdMemberStatus$Companion {
+}
+
+public final class dev/talos/api/machine/EtcdMembers : com/squareup/wire/Message {
+	public static final field ADAPTER Lcom/squareup/wire/ProtoAdapter;
+	public static final field Companion Ldev/talos/api/machine/EtcdMembers$Companion;
+	public fun <init> ()V
+	public fun <init> (Ldev/talos/api/common/Metadata;Ljava/util/List;Ljava/util/List;Lokio/ByteString;)V
+	public synthetic fun <init> (Ldev/talos/api/common/Metadata;Ljava/util/List;Ljava/util/List;Lokio/ByteString;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun copy (Ldev/talos/api/common/Metadata;Ljava/util/List;Ljava/util/List;Lokio/ByteString;)Ldev/talos/api/machine/EtcdMembers;
+	public static synthetic fun copy$default (Ldev/talos/api/machine/EtcdMembers;Ldev/talos/api/common/Metadata;Ljava/util/List;Ljava/util/List;Lokio/ByteString;ILjava/lang/Object;)Ldev/talos/api/machine/EtcdMembers;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getLegacy_members ()Ljava/util/List;
+	public final fun getMembers ()Ljava/util/List;
+	public final fun getMetadata ()Ldev/talos/api/common/Metadata;
+	public fun hashCode ()I
+	public synthetic fun newBuilder ()Lcom/squareup/wire/Message$Builder;
+	public synthetic fun newBuilder ()Ljava/lang/Void;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/talos/api/machine/EtcdMembers$Companion {
+}
+
+public final class dev/talos/api/machine/EtcdStatus : com/squareup/wire/Message {
+	public static final field ADAPTER Lcom/squareup/wire/ProtoAdapter;
+	public static final field Companion Ldev/talos/api/machine/EtcdStatus$Companion;
+	public fun <init> ()V
+	public fun <init> (Ldev/talos/api/common/Metadata;Ldev/talos/api/machine/EtcdMemberStatus;Lokio/ByteString;)V
+	public synthetic fun <init> (Ldev/talos/api/common/Metadata;Ldev/talos/api/machine/EtcdMemberStatus;Lokio/ByteString;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun copy (Ldev/talos/api/common/Metadata;Ldev/talos/api/machine/EtcdMemberStatus;Lokio/ByteString;)Ldev/talos/api/machine/EtcdStatus;
+	public static synthetic fun copy$default (Ldev/talos/api/machine/EtcdStatus;Ldev/talos/api/common/Metadata;Ldev/talos/api/machine/EtcdMemberStatus;Lokio/ByteString;ILjava/lang/Object;)Ldev/talos/api/machine/EtcdStatus;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getMember_status ()Ldev/talos/api/machine/EtcdMemberStatus;
+	public final fun getMetadata ()Ldev/talos/api/common/Metadata;
+	public fun hashCode ()I
+	public synthetic fun newBuilder ()Lcom/squareup/wire/Message$Builder;
+	public synthetic fun newBuilder ()Ljava/lang/Void;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/talos/api/machine/EtcdStatus$Companion {
+}
+
+public final class dev/talos/api/machine/EtcdStatusResponse : com/squareup/wire/Message {
+	public static final field ADAPTER Lcom/squareup/wire/ProtoAdapter;
+	public static final field Companion Ldev/talos/api/machine/EtcdStatusResponse$Companion;
+	public fun <init> ()V
+	public fun <init> (Ljava/util/List;Lokio/ByteString;)V
+	public synthetic fun <init> (Ljava/util/List;Lokio/ByteString;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun copy (Ljava/util/List;Lokio/ByteString;)Ldev/talos/api/machine/EtcdStatusResponse;
+	public static synthetic fun copy$default (Ldev/talos/api/machine/EtcdStatusResponse;Ljava/util/List;Lokio/ByteString;ILjava/lang/Object;)Ldev/talos/api/machine/EtcdStatusResponse;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getMessages ()Ljava/util/List;
+	public fun hashCode ()I
+	public synthetic fun newBuilder ()Lcom/squareup/wire/Message$Builder;
+	public synthetic fun newBuilder ()Ljava/lang/Void;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/talos/api/machine/EtcdStatusResponse$Companion {
+}
+
+public final class dev/talos/api/machine/FeaturesInfo : com/squareup/wire/Message {
+	public static final field ADAPTER Lcom/squareup/wire/ProtoAdapter;
+	public static final field Companion Ldev/talos/api/machine/FeaturesInfo$Companion;
+	public fun <init> ()V
+	public fun <init> (ZLokio/ByteString;)V
+	public synthetic fun <init> (ZLokio/ByteString;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun copy (ZLokio/ByteString;)Ldev/talos/api/machine/FeaturesInfo;
+	public static synthetic fun copy$default (Ldev/talos/api/machine/FeaturesInfo;ZLokio/ByteString;ILjava/lang/Object;)Ldev/talos/api/machine/FeaturesInfo;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getRbac ()Z
+	public fun hashCode ()I
+	public synthetic fun newBuilder ()Lcom/squareup/wire/Message$Builder;
+	public synthetic fun newBuilder ()Ljava/lang/Void;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/talos/api/machine/FeaturesInfo$Companion {
+}
+
+public final class dev/talos/api/machine/GrpcMachineServiceClient : dev/talos/api/machine/MachineServiceClient {
+	public fun <init> (Lcom/squareup/wire/GrpcClient;)V
+	public fun EtcdMemberList ()Lcom/squareup/wire/GrpcCall;
+	public fun EtcdStatus ()Lcom/squareup/wire/GrpcCall;
+	public fun Hostname ()Lcom/squareup/wire/GrpcCall;
+	public fun LoadAvg ()Lcom/squareup/wire/GrpcCall;
+	public fun Memory ()Lcom/squareup/wire/GrpcCall;
+	public fun ServiceList ()Lcom/squareup/wire/GrpcCall;
+	public fun Version ()Lcom/squareup/wire/GrpcCall;
+}
+
+public final class dev/talos/api/machine/Hostname : com/squareup/wire/Message {
+	public static final field ADAPTER Lcom/squareup/wire/ProtoAdapter;
+	public static final field Companion Ldev/talos/api/machine/Hostname$Companion;
+	public fun <init> ()V
+	public fun <init> (Ldev/talos/api/common/Metadata;Ljava/lang/String;Lokio/ByteString;)V
+	public synthetic fun <init> (Ldev/talos/api/common/Metadata;Ljava/lang/String;Lokio/ByteString;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun copy (Ldev/talos/api/common/Metadata;Ljava/lang/String;Lokio/ByteString;)Ldev/talos/api/machine/Hostname;
+	public static synthetic fun copy$default (Ldev/talos/api/machine/Hostname;Ldev/talos/api/common/Metadata;Ljava/lang/String;Lokio/ByteString;ILjava/lang/Object;)Ldev/talos/api/machine/Hostname;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getHostname ()Ljava/lang/String;
+	public final fun getMetadata ()Ldev/talos/api/common/Metadata;
+	public fun hashCode ()I
+	public synthetic fun newBuilder ()Lcom/squareup/wire/Message$Builder;
+	public synthetic fun newBuilder ()Ljava/lang/Void;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/talos/api/machine/Hostname$Companion {
+}
+
+public final class dev/talos/api/machine/HostnameResponse : com/squareup/wire/Message {
+	public static final field ADAPTER Lcom/squareup/wire/ProtoAdapter;
+	public static final field Companion Ldev/talos/api/machine/HostnameResponse$Companion;
+	public fun <init> ()V
+	public fun <init> (Ljava/util/List;Lokio/ByteString;)V
+	public synthetic fun <init> (Ljava/util/List;Lokio/ByteString;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun copy (Ljava/util/List;Lokio/ByteString;)Ldev/talos/api/machine/HostnameResponse;
+	public static synthetic fun copy$default (Ldev/talos/api/machine/HostnameResponse;Ljava/util/List;Lokio/ByteString;ILjava/lang/Object;)Ldev/talos/api/machine/HostnameResponse;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getMessages ()Ljava/util/List;
+	public fun hashCode ()I
+	public synthetic fun newBuilder ()Lcom/squareup/wire/Message$Builder;
+	public synthetic fun newBuilder ()Ljava/lang/Void;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/talos/api/machine/HostnameResponse$Companion {
+}
+
+public final class dev/talos/api/machine/LoadAvg : com/squareup/wire/Message {
+	public static final field ADAPTER Lcom/squareup/wire/ProtoAdapter;
+	public static final field Companion Ldev/talos/api/machine/LoadAvg$Companion;
+	public fun <init> ()V
+	public fun <init> (Ldev/talos/api/common/Metadata;DDDLokio/ByteString;)V
+	public synthetic fun <init> (Ldev/talos/api/common/Metadata;DDDLokio/ByteString;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun copy (Ldev/talos/api/common/Metadata;DDDLokio/ByteString;)Ldev/talos/api/machine/LoadAvg;
+	public static synthetic fun copy$default (Ldev/talos/api/machine/LoadAvg;Ldev/talos/api/common/Metadata;DDDLokio/ByteString;ILjava/lang/Object;)Ldev/talos/api/machine/LoadAvg;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getLoad1 ()D
+	public final fun getLoad15 ()D
+	public final fun getLoad5 ()D
+	public final fun getMetadata ()Ldev/talos/api/common/Metadata;
+	public fun hashCode ()I
+	public synthetic fun newBuilder ()Lcom/squareup/wire/Message$Builder;
+	public synthetic fun newBuilder ()Ljava/lang/Void;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/talos/api/machine/LoadAvg$Companion {
+}
+
+public final class dev/talos/api/machine/LoadAvgResponse : com/squareup/wire/Message {
+	public static final field ADAPTER Lcom/squareup/wire/ProtoAdapter;
+	public static final field Companion Ldev/talos/api/machine/LoadAvgResponse$Companion;
+	public fun <init> ()V
+	public fun <init> (Ljava/util/List;Lokio/ByteString;)V
+	public synthetic fun <init> (Ljava/util/List;Lokio/ByteString;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun copy (Ljava/util/List;Lokio/ByteString;)Ldev/talos/api/machine/LoadAvgResponse;
+	public static synthetic fun copy$default (Ldev/talos/api/machine/LoadAvgResponse;Ljava/util/List;Lokio/ByteString;ILjava/lang/Object;)Ldev/talos/api/machine/LoadAvgResponse;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getMessages ()Ljava/util/List;
+	public fun hashCode ()I
+	public synthetic fun newBuilder ()Lcom/squareup/wire/Message$Builder;
+	public synthetic fun newBuilder ()Ljava/lang/Void;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/talos/api/machine/LoadAvgResponse$Companion {
+}
+
+public abstract interface class dev/talos/api/machine/MachineServiceClient : com/squareup/wire/Service {
+	public abstract fun EtcdMemberList ()Lcom/squareup/wire/GrpcCall;
+	public abstract fun EtcdStatus ()Lcom/squareup/wire/GrpcCall;
+	public abstract fun Hostname ()Lcom/squareup/wire/GrpcCall;
+	public abstract fun LoadAvg ()Lcom/squareup/wire/GrpcCall;
+	public abstract fun Memory ()Lcom/squareup/wire/GrpcCall;
+	public abstract fun ServiceList ()Lcom/squareup/wire/GrpcCall;
+	public abstract fun Version ()Lcom/squareup/wire/GrpcCall;
+}
+
+public final class dev/talos/api/machine/MemInfo : com/squareup/wire/Message {
+	public static final field ADAPTER Lcom/squareup/wire/ProtoAdapter;
+	public static final field Companion Ldev/talos/api/machine/MemInfo$Companion;
+	public fun <init> ()V
+	public fun <init> (JJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJLokio/ByteString;)V
+	public synthetic fun <init> (JJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJLokio/ByteString;IILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun copy (JJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJLokio/ByteString;)Ldev/talos/api/machine/MemInfo;
+	public static synthetic fun copy$default (Ldev/talos/api/machine/MemInfo;JJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJLokio/ByteString;IILjava/lang/Object;)Ldev/talos/api/machine/MemInfo;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getActive ()J
+	public final fun getActiveanon ()J
+	public final fun getActivefile ()J
+	public final fun getAnonhugepages ()J
+	public final fun getAnonpages ()J
+	public final fun getBounce ()J
+	public final fun getBuffers ()J
+	public final fun getCached ()J
+	public final fun getCmafree ()J
+	public final fun getCmatotal ()J
+	public final fun getCommitlimit ()J
+	public final fun getCommittedas ()J
+	public final fun getDirectmap1g ()J
+	public final fun getDirectmap2m ()J
+	public final fun getDirectmap4k ()J
+	public final fun getDirty ()J
+	public final fun getHardwarecorrupted ()J
+	public final fun getHugepagesfree ()J
+	public final fun getHugepagesize ()J
+	public final fun getHugepagesrsvd ()J
+	public final fun getHugepagessurp ()J
+	public final fun getHugepagestotal ()J
+	public final fun getInactive ()J
+	public final fun getInactiveanon ()J
+	public final fun getInactivefile ()J
+	public final fun getKernelstack ()J
+	public final fun getMapped ()J
+	public final fun getMemavailable ()J
+	public final fun getMemfree ()J
+	public final fun getMemtotal ()J
+	public final fun getMlocked ()J
+	public final fun getNfsunstable ()J
+	public final fun getPagetables ()J
+	public final fun getShmem ()J
+	public final fun getShmemhugepages ()J
+	public final fun getShmempmdmapped ()J
+	public final fun getSlab ()J
+	public final fun getSreclaimable ()J
+	public final fun getSunreclaim ()J
+	public final fun getSwapcached ()J
+	public final fun getSwapfree ()J
+	public final fun getSwaptotal ()J
+	public final fun getUnevictable ()J
+	public final fun getVmallocchunk ()J
+	public final fun getVmalloctotal ()J
+	public final fun getVmallocused ()J
+	public final fun getWriteback ()J
+	public final fun getWritebacktmp ()J
+	public fun hashCode ()I
+	public synthetic fun newBuilder ()Lcom/squareup/wire/Message$Builder;
+	public synthetic fun newBuilder ()Ljava/lang/Void;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/talos/api/machine/MemInfo$Companion {
+}
+
+public final class dev/talos/api/machine/Memory : com/squareup/wire/Message {
+	public static final field ADAPTER Lcom/squareup/wire/ProtoAdapter;
+	public static final field Companion Ldev/talos/api/machine/Memory$Companion;
+	public fun <init> ()V
+	public fun <init> (Ldev/talos/api/common/Metadata;Ldev/talos/api/machine/MemInfo;Lokio/ByteString;)V
+	public synthetic fun <init> (Ldev/talos/api/common/Metadata;Ldev/talos/api/machine/MemInfo;Lokio/ByteString;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun copy (Ldev/talos/api/common/Metadata;Ldev/talos/api/machine/MemInfo;Lokio/ByteString;)Ldev/talos/api/machine/Memory;
+	public static synthetic fun copy$default (Ldev/talos/api/machine/Memory;Ldev/talos/api/common/Metadata;Ldev/talos/api/machine/MemInfo;Lokio/ByteString;ILjava/lang/Object;)Ldev/talos/api/machine/Memory;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getMeminfo ()Ldev/talos/api/machine/MemInfo;
+	public final fun getMetadata ()Ldev/talos/api/common/Metadata;
+	public fun hashCode ()I
+	public synthetic fun newBuilder ()Lcom/squareup/wire/Message$Builder;
+	public synthetic fun newBuilder ()Ljava/lang/Void;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/talos/api/machine/Memory$Companion {
+}
+
+public final class dev/talos/api/machine/MemoryResponse : com/squareup/wire/Message {
+	public static final field ADAPTER Lcom/squareup/wire/ProtoAdapter;
+	public static final field Companion Ldev/talos/api/machine/MemoryResponse$Companion;
+	public fun <init> ()V
+	public fun <init> (Ljava/util/List;Lokio/ByteString;)V
+	public synthetic fun <init> (Ljava/util/List;Lokio/ByteString;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun copy (Ljava/util/List;Lokio/ByteString;)Ldev/talos/api/machine/MemoryResponse;
+	public static synthetic fun copy$default (Ldev/talos/api/machine/MemoryResponse;Ljava/util/List;Lokio/ByteString;ILjava/lang/Object;)Ldev/talos/api/machine/MemoryResponse;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getMessages ()Ljava/util/List;
+	public fun hashCode ()I
+	public synthetic fun newBuilder ()Lcom/squareup/wire/Message$Builder;
+	public synthetic fun newBuilder ()Ljava/lang/Void;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/talos/api/machine/MemoryResponse$Companion {
+}
+
+public final class dev/talos/api/machine/PlatformInfo : com/squareup/wire/Message {
+	public static final field ADAPTER Lcom/squareup/wire/ProtoAdapter;
+	public static final field Companion Ldev/talos/api/machine/PlatformInfo$Companion;
+	public fun <init> ()V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Lokio/ByteString;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Lokio/ByteString;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Lokio/ByteString;)Ldev/talos/api/machine/PlatformInfo;
+	public static synthetic fun copy$default (Ldev/talos/api/machine/PlatformInfo;Ljava/lang/String;Ljava/lang/String;Lokio/ByteString;ILjava/lang/Object;)Ldev/talos/api/machine/PlatformInfo;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getMode ()Ljava/lang/String;
+	public final fun getName ()Ljava/lang/String;
+	public fun hashCode ()I
+	public synthetic fun newBuilder ()Lcom/squareup/wire/Message$Builder;
+	public synthetic fun newBuilder ()Ljava/lang/Void;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/talos/api/machine/PlatformInfo$Companion {
+}
+
+public final class dev/talos/api/machine/ServiceEvent : com/squareup/wire/Message {
+	public static final field ADAPTER Lcom/squareup/wire/ProtoAdapter;
+	public static final field Companion Ldev/talos/api/machine/ServiceEvent$Companion;
+	public fun <init> ()V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/time/Instant;Lokio/ByteString;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/time/Instant;Lokio/ByteString;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/time/Instant;Lokio/ByteString;)Ldev/talos/api/machine/ServiceEvent;
+	public static synthetic fun copy$default (Ldev/talos/api/machine/ServiceEvent;Ljava/lang/String;Ljava/lang/String;Ljava/time/Instant;Lokio/ByteString;ILjava/lang/Object;)Ldev/talos/api/machine/ServiceEvent;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getMsg ()Ljava/lang/String;
+	public final fun getState ()Ljava/lang/String;
+	public final fun getTs ()Ljava/time/Instant;
+	public fun hashCode ()I
+	public synthetic fun newBuilder ()Lcom/squareup/wire/Message$Builder;
+	public synthetic fun newBuilder ()Ljava/lang/Void;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/talos/api/machine/ServiceEvent$Companion {
+}
+
+public final class dev/talos/api/machine/ServiceEvents : com/squareup/wire/Message {
+	public static final field ADAPTER Lcom/squareup/wire/ProtoAdapter;
+	public static final field Companion Ldev/talos/api/machine/ServiceEvents$Companion;
+	public fun <init> ()V
+	public fun <init> (Ljava/util/List;Lokio/ByteString;)V
+	public synthetic fun <init> (Ljava/util/List;Lokio/ByteString;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun copy (Ljava/util/List;Lokio/ByteString;)Ldev/talos/api/machine/ServiceEvents;
+	public static synthetic fun copy$default (Ldev/talos/api/machine/ServiceEvents;Ljava/util/List;Lokio/ByteString;ILjava/lang/Object;)Ldev/talos/api/machine/ServiceEvents;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getEvents ()Ljava/util/List;
+	public fun hashCode ()I
+	public synthetic fun newBuilder ()Lcom/squareup/wire/Message$Builder;
+	public synthetic fun newBuilder ()Ljava/lang/Void;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/talos/api/machine/ServiceEvents$Companion {
+}
+
+public final class dev/talos/api/machine/ServiceHealth : com/squareup/wire/Message {
+	public static final field ADAPTER Lcom/squareup/wire/ProtoAdapter;
+	public static final field Companion Ldev/talos/api/machine/ServiceHealth$Companion;
+	public fun <init> ()V
+	public fun <init> (ZZLjava/lang/String;Ljava/time/Instant;Lokio/ByteString;)V
+	public synthetic fun <init> (ZZLjava/lang/String;Ljava/time/Instant;Lokio/ByteString;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun copy (ZZLjava/lang/String;Ljava/time/Instant;Lokio/ByteString;)Ldev/talos/api/machine/ServiceHealth;
+	public static synthetic fun copy$default (Ldev/talos/api/machine/ServiceHealth;ZZLjava/lang/String;Ljava/time/Instant;Lokio/ByteString;ILjava/lang/Object;)Ldev/talos/api/machine/ServiceHealth;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getHealthy ()Z
+	public final fun getLast_change ()Ljava/time/Instant;
+	public final fun getLast_message ()Ljava/lang/String;
+	public final fun getUnknown ()Z
+	public fun hashCode ()I
+	public synthetic fun newBuilder ()Lcom/squareup/wire/Message$Builder;
+	public synthetic fun newBuilder ()Ljava/lang/Void;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/talos/api/machine/ServiceHealth$Companion {
+}
+
+public final class dev/talos/api/machine/ServiceInfo : com/squareup/wire/Message {
+	public static final field ADAPTER Lcom/squareup/wire/ProtoAdapter;
+	public static final field Companion Ldev/talos/api/machine/ServiceInfo$Companion;
+	public fun <init> ()V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ldev/talos/api/machine/ServiceEvents;Ldev/talos/api/machine/ServiceHealth;Lokio/ByteString;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ldev/talos/api/machine/ServiceEvents;Ldev/talos/api/machine/ServiceHealth;Lokio/ByteString;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ldev/talos/api/machine/ServiceEvents;Ldev/talos/api/machine/ServiceHealth;Lokio/ByteString;)Ldev/talos/api/machine/ServiceInfo;
+	public static synthetic fun copy$default (Ldev/talos/api/machine/ServiceInfo;Ljava/lang/String;Ljava/lang/String;Ldev/talos/api/machine/ServiceEvents;Ldev/talos/api/machine/ServiceHealth;Lokio/ByteString;ILjava/lang/Object;)Ldev/talos/api/machine/ServiceInfo;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getEvents ()Ldev/talos/api/machine/ServiceEvents;
+	public final fun getHealth ()Ldev/talos/api/machine/ServiceHealth;
+	public final fun getId ()Ljava/lang/String;
+	public final fun getState ()Ljava/lang/String;
+	public fun hashCode ()I
+	public synthetic fun newBuilder ()Lcom/squareup/wire/Message$Builder;
+	public synthetic fun newBuilder ()Ljava/lang/Void;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/talos/api/machine/ServiceInfo$Companion {
+}
+
+public final class dev/talos/api/machine/ServiceList : com/squareup/wire/Message {
+	public static final field ADAPTER Lcom/squareup/wire/ProtoAdapter;
+	public static final field Companion Ldev/talos/api/machine/ServiceList$Companion;
+	public fun <init> ()V
+	public fun <init> (Ldev/talos/api/common/Metadata;Ljava/util/List;Lokio/ByteString;)V
+	public synthetic fun <init> (Ldev/talos/api/common/Metadata;Ljava/util/List;Lokio/ByteString;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun copy (Ldev/talos/api/common/Metadata;Ljava/util/List;Lokio/ByteString;)Ldev/talos/api/machine/ServiceList;
+	public static synthetic fun copy$default (Ldev/talos/api/machine/ServiceList;Ldev/talos/api/common/Metadata;Ljava/util/List;Lokio/ByteString;ILjava/lang/Object;)Ldev/talos/api/machine/ServiceList;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getMetadata ()Ldev/talos/api/common/Metadata;
+	public final fun getServices ()Ljava/util/List;
+	public fun hashCode ()I
+	public synthetic fun newBuilder ()Lcom/squareup/wire/Message$Builder;
+	public synthetic fun newBuilder ()Ljava/lang/Void;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/talos/api/machine/ServiceList$Companion {
+}
+
+public final class dev/talos/api/machine/ServiceListResponse : com/squareup/wire/Message {
+	public static final field ADAPTER Lcom/squareup/wire/ProtoAdapter;
+	public static final field Companion Ldev/talos/api/machine/ServiceListResponse$Companion;
+	public fun <init> ()V
+	public fun <init> (Ljava/util/List;Lokio/ByteString;)V
+	public synthetic fun <init> (Ljava/util/List;Lokio/ByteString;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun copy (Ljava/util/List;Lokio/ByteString;)Ldev/talos/api/machine/ServiceListResponse;
+	public static synthetic fun copy$default (Ldev/talos/api/machine/ServiceListResponse;Ljava/util/List;Lokio/ByteString;ILjava/lang/Object;)Ldev/talos/api/machine/ServiceListResponse;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getMessages ()Ljava/util/List;
+	public fun hashCode ()I
+	public synthetic fun newBuilder ()Lcom/squareup/wire/Message$Builder;
+	public synthetic fun newBuilder ()Ljava/lang/Void;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/talos/api/machine/ServiceListResponse$Companion {
+}
+
+public final class dev/talos/api/machine/Version : com/squareup/wire/Message {
+	public static final field ADAPTER Lcom/squareup/wire/ProtoAdapter;
+	public static final field Companion Ldev/talos/api/machine/Version$Companion;
+	public fun <init> ()V
+	public fun <init> (Ldev/talos/api/common/Metadata;Ldev/talos/api/machine/VersionInfo;Ldev/talos/api/machine/PlatformInfo;Ldev/talos/api/machine/FeaturesInfo;Lokio/ByteString;)V
+	public synthetic fun <init> (Ldev/talos/api/common/Metadata;Ldev/talos/api/machine/VersionInfo;Ldev/talos/api/machine/PlatformInfo;Ldev/talos/api/machine/FeaturesInfo;Lokio/ByteString;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun copy (Ldev/talos/api/common/Metadata;Ldev/talos/api/machine/VersionInfo;Ldev/talos/api/machine/PlatformInfo;Ldev/talos/api/machine/FeaturesInfo;Lokio/ByteString;)Ldev/talos/api/machine/Version;
+	public static synthetic fun copy$default (Ldev/talos/api/machine/Version;Ldev/talos/api/common/Metadata;Ldev/talos/api/machine/VersionInfo;Ldev/talos/api/machine/PlatformInfo;Ldev/talos/api/machine/FeaturesInfo;Lokio/ByteString;ILjava/lang/Object;)Ldev/talos/api/machine/Version;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getFeatures ()Ldev/talos/api/machine/FeaturesInfo;
+	public final fun getMetadata ()Ldev/talos/api/common/Metadata;
+	public final fun getPlatform ()Ldev/talos/api/machine/PlatformInfo;
+	public final fun getVersion ()Ldev/talos/api/machine/VersionInfo;
+	public fun hashCode ()I
+	public synthetic fun newBuilder ()Lcom/squareup/wire/Message$Builder;
+	public synthetic fun newBuilder ()Ljava/lang/Void;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/talos/api/machine/Version$Companion {
+}
+
+public final class dev/talos/api/machine/VersionInfo : com/squareup/wire/Message {
+	public static final field ADAPTER Lcom/squareup/wire/ProtoAdapter;
+	public static final field Companion Ldev/talos/api/machine/VersionInfo$Companion;
+	public fun <init> ()V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lokio/ByteString;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lokio/ByteString;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lokio/ByteString;)Ldev/talos/api/machine/VersionInfo;
+	public static synthetic fun copy$default (Ldev/talos/api/machine/VersionInfo;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lokio/ByteString;ILjava/lang/Object;)Ldev/talos/api/machine/VersionInfo;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getArch ()Ljava/lang/String;
+	public final fun getBuilt ()Ljava/lang/String;
+	public final fun getGo_version ()Ljava/lang/String;
+	public final fun getOs ()Ljava/lang/String;
+	public final fun getSha ()Ljava/lang/String;
+	public final fun getTag ()Ljava/lang/String;
+	public fun hashCode ()I
+	public synthetic fun newBuilder ()Lcom/squareup/wire/Message$Builder;
+	public synthetic fun newBuilder ()Ljava/lang/Void;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/talos/api/machine/VersionInfo$Companion {
+}
+
+public final class dev/talos/api/machine/VersionResponse : com/squareup/wire/Message {
+	public static final field ADAPTER Lcom/squareup/wire/ProtoAdapter;
+	public static final field Companion Ldev/talos/api/machine/VersionResponse$Companion;
+	public fun <init> ()V
+	public fun <init> (Ljava/util/List;Lokio/ByteString;)V
+	public synthetic fun <init> (Ljava/util/List;Lokio/ByteString;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun copy (Ljava/util/List;Lokio/ByteString;)Ldev/talos/api/machine/VersionResponse;
+	public static synthetic fun copy$default (Ldev/talos/api/machine/VersionResponse;Ljava/util/List;Lokio/ByteString;ILjava/lang/Object;)Ldev/talos/api/machine/VersionResponse;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getMessages ()Ljava/util/List;
+	public fun hashCode ()I
+	public synthetic fun newBuilder ()Lcom/squareup/wire/Message$Builder;
+	public synthetic fun newBuilder ()Ljava/lang/Void;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/talos/api/machine/VersionResponse$Companion {
+}
+
+public final class dev/talos/api/resource/definitions/cluster/ControlPlane : com/squareup/wire/Message {
+	public static final field ADAPTER Lcom/squareup/wire/ProtoAdapter;
+	public static final field Companion Ldev/talos/api/resource/definitions/cluster/ControlPlane$Companion;
+	public fun <init> ()V
+	public fun <init> (JLokio/ByteString;)V
+	public synthetic fun <init> (JLokio/ByteString;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun copy (JLokio/ByteString;)Ldev/talos/api/resource/definitions/cluster/ControlPlane;
+	public static synthetic fun copy$default (Ldev/talos/api/resource/definitions/cluster/ControlPlane;JLokio/ByteString;ILjava/lang/Object;)Ldev/talos/api/resource/definitions/cluster/ControlPlane;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getApi_server_port ()J
+	public fun hashCode ()I
+	public synthetic fun newBuilder ()Lcom/squareup/wire/Message$Builder;
+	public synthetic fun newBuilder ()Ljava/lang/Void;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/talos/api/resource/definitions/cluster/ControlPlane$Companion {
+}
+
+public final class dev/talos/api/resource/definitions/cluster/MemberSpec : com/squareup/wire/Message {
+	public static final field ADAPTER Lcom/squareup/wire/ProtoAdapter;
+	public static final field Companion Ldev/talos/api/resource/definitions/cluster/MemberSpec$Companion;
+	public fun <init> ()V
+	public fun <init> (Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Ldev/talos/api/resource/definitions/enums/MachineType;Ljava/lang/String;Ldev/talos/api/resource/definitions/cluster/ControlPlane;Lokio/ByteString;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Ldev/talos/api/resource/definitions/enums/MachineType;Ljava/lang/String;Ldev/talos/api/resource/definitions/cluster/ControlPlane;Lokio/ByteString;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun copy (Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Ldev/talos/api/resource/definitions/enums/MachineType;Ljava/lang/String;Ldev/talos/api/resource/definitions/cluster/ControlPlane;Lokio/ByteString;)Ldev/talos/api/resource/definitions/cluster/MemberSpec;
+	public static synthetic fun copy$default (Ldev/talos/api/resource/definitions/cluster/MemberSpec;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Ldev/talos/api/resource/definitions/enums/MachineType;Ljava/lang/String;Ldev/talos/api/resource/definitions/cluster/ControlPlane;Lokio/ByteString;ILjava/lang/Object;)Ldev/talos/api/resource/definitions/cluster/MemberSpec;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAddresses ()Ljava/util/List;
+	public final fun getControl_plane ()Ldev/talos/api/resource/definitions/cluster/ControlPlane;
+	public final fun getHostname ()Ljava/lang/String;
+	public final fun getMachine_type ()Ldev/talos/api/resource/definitions/enums/MachineType;
+	public final fun getNode_id ()Ljava/lang/String;
+	public final fun getOperating_system ()Ljava/lang/String;
+	public fun hashCode ()I
+	public synthetic fun newBuilder ()Lcom/squareup/wire/Message$Builder;
+	public synthetic fun newBuilder ()Ljava/lang/Void;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/talos/api/resource/definitions/cluster/MemberSpec$Companion {
+}
+
+public final class dev/talos/api/resource/definitions/enums/MachineType : java/lang/Enum, com/squareup/wire/WireEnum {
+	public static final field ADAPTER Lcom/squareup/wire/ProtoAdapter;
+	public static final field Companion Ldev/talos/api/resource/definitions/enums/MachineType$Companion;
+	public static final field TYPE_CONTROL_PLANE Ldev/talos/api/resource/definitions/enums/MachineType;
+	public static final field TYPE_INIT Ldev/talos/api/resource/definitions/enums/MachineType;
+	public static final field TYPE_UNKNOWN Ldev/talos/api/resource/definitions/enums/MachineType;
+	public static final field TYPE_WORKER Ldev/talos/api/resource/definitions/enums/MachineType;
+	public static final fun fromValue (I)Ldev/talos/api/resource/definitions/enums/MachineType;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public fun getValue ()I
+	public static fun valueOf (Ljava/lang/String;)Ldev/talos/api/resource/definitions/enums/MachineType;
+	public static fun values ()[Ldev/talos/api/resource/definitions/enums/MachineType;
+}
+
+public final class dev/talos/api/resource/definitions/enums/MachineType$Companion {
+	public final fun fromValue (I)Ldev/talos/api/resource/definitions/enums/MachineType;
+}
+
+public final class dev/talos/api/resource/definitions/enums/RuntimeMachineStage : java/lang/Enum, com/squareup/wire/WireEnum {
+	public static final field ADAPTER Lcom/squareup/wire/ProtoAdapter;
+	public static final field Companion Ldev/talos/api/resource/definitions/enums/RuntimeMachineStage$Companion;
+	public static final field MACHINE_STAGE_BOOTING Ldev/talos/api/resource/definitions/enums/RuntimeMachineStage;
+	public static final field MACHINE_STAGE_INSTALLING Ldev/talos/api/resource/definitions/enums/RuntimeMachineStage;
+	public static final field MACHINE_STAGE_MAINTENANCE Ldev/talos/api/resource/definitions/enums/RuntimeMachineStage;
+	public static final field MACHINE_STAGE_REBOOTING Ldev/talos/api/resource/definitions/enums/RuntimeMachineStage;
+	public static final field MACHINE_STAGE_RESETTING Ldev/talos/api/resource/definitions/enums/RuntimeMachineStage;
+	public static final field MACHINE_STAGE_RUNNING Ldev/talos/api/resource/definitions/enums/RuntimeMachineStage;
+	public static final field MACHINE_STAGE_SHUTTING_DOWN Ldev/talos/api/resource/definitions/enums/RuntimeMachineStage;
+	public static final field MACHINE_STAGE_UNKNOWN Ldev/talos/api/resource/definitions/enums/RuntimeMachineStage;
+	public static final field MACHINE_STAGE_UPGRADING Ldev/talos/api/resource/definitions/enums/RuntimeMachineStage;
+	public static final fun fromValue (I)Ldev/talos/api/resource/definitions/enums/RuntimeMachineStage;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public fun getValue ()I
+	public static fun valueOf (Ljava/lang/String;)Ldev/talos/api/resource/definitions/enums/RuntimeMachineStage;
+	public static fun values ()[Ldev/talos/api/resource/definitions/enums/RuntimeMachineStage;
+}
+
+public final class dev/talos/api/resource/definitions/enums/RuntimeMachineStage$Companion {
+	public final fun fromValue (I)Ldev/talos/api/resource/definitions/enums/RuntimeMachineStage;
+}
+
+public final class dev/talos/api/resource/definitions/runtime/MachineStatusSpec : com/squareup/wire/Message {
+	public static final field ADAPTER Lcom/squareup/wire/ProtoAdapter;
+	public static final field Companion Ldev/talos/api/resource/definitions/runtime/MachineStatusSpec$Companion;
+	public fun <init> ()V
+	public fun <init> (Ldev/talos/api/resource/definitions/enums/RuntimeMachineStage;Ldev/talos/api/resource/definitions/runtime/MachineStatusStatus;Lokio/ByteString;)V
+	public synthetic fun <init> (Ldev/talos/api/resource/definitions/enums/RuntimeMachineStage;Ldev/talos/api/resource/definitions/runtime/MachineStatusStatus;Lokio/ByteString;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun copy (Ldev/talos/api/resource/definitions/enums/RuntimeMachineStage;Ldev/talos/api/resource/definitions/runtime/MachineStatusStatus;Lokio/ByteString;)Ldev/talos/api/resource/definitions/runtime/MachineStatusSpec;
+	public static synthetic fun copy$default (Ldev/talos/api/resource/definitions/runtime/MachineStatusSpec;Ldev/talos/api/resource/definitions/enums/RuntimeMachineStage;Ldev/talos/api/resource/definitions/runtime/MachineStatusStatus;Lokio/ByteString;ILjava/lang/Object;)Ldev/talos/api/resource/definitions/runtime/MachineStatusSpec;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getStage ()Ldev/talos/api/resource/definitions/enums/RuntimeMachineStage;
+	public final fun getStatus ()Ldev/talos/api/resource/definitions/runtime/MachineStatusStatus;
+	public fun hashCode ()I
+	public synthetic fun newBuilder ()Lcom/squareup/wire/Message$Builder;
+	public synthetic fun newBuilder ()Ljava/lang/Void;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/talos/api/resource/definitions/runtime/MachineStatusSpec$Companion {
+}
+
+public final class dev/talos/api/resource/definitions/runtime/MachineStatusStatus : com/squareup/wire/Message {
+	public static final field ADAPTER Lcom/squareup/wire/ProtoAdapter;
+	public static final field Companion Ldev/talos/api/resource/definitions/runtime/MachineStatusStatus$Companion;
+	public fun <init> ()V
+	public fun <init> (ZLjava/util/List;Lokio/ByteString;)V
+	public synthetic fun <init> (ZLjava/util/List;Lokio/ByteString;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun copy (ZLjava/util/List;Lokio/ByteString;)Ldev/talos/api/resource/definitions/runtime/MachineStatusStatus;
+	public static synthetic fun copy$default (Ldev/talos/api/resource/definitions/runtime/MachineStatusStatus;ZLjava/util/List;Lokio/ByteString;ILjava/lang/Object;)Ldev/talos/api/resource/definitions/runtime/MachineStatusStatus;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getReady ()Z
+	public final fun getUnmet_conditions ()Ljava/util/List;
+	public fun hashCode ()I
+	public synthetic fun newBuilder ()Lcom/squareup/wire/Message$Builder;
+	public synthetic fun newBuilder ()Ljava/lang/Void;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/talos/api/resource/definitions/runtime/MachineStatusStatus$Companion {
+}
+
+public final class dev/talos/api/resource/definitions/runtime/UnmetCondition : com/squareup/wire/Message {
+	public static final field ADAPTER Lcom/squareup/wire/ProtoAdapter;
+	public static final field Companion Ldev/talos/api/resource/definitions/runtime/UnmetCondition$Companion;
+	public fun <init> ()V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Lokio/ByteString;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Lokio/ByteString;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Lokio/ByteString;)Ldev/talos/api/resource/definitions/runtime/UnmetCondition;
+	public static synthetic fun copy$default (Ldev/talos/api/resource/definitions/runtime/UnmetCondition;Ljava/lang/String;Ljava/lang/String;Lokio/ByteString;ILjava/lang/Object;)Ldev/talos/api/resource/definitions/runtime/UnmetCondition;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getName ()Ljava/lang/String;
+	public final fun getReason ()Ljava/lang/String;
+	public fun hashCode ()I
+	public synthetic fun newBuilder ()Lcom/squareup/wire/Message$Builder;
+	public synthetic fun newBuilder ()Ljava/lang/Void;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/talos/api/resource/definitions/runtime/UnmetCondition$Companion {
+}
+
