@@ -76,7 +76,7 @@ public class TalosTransport(
  *   long as it takes, one that is not followed for [callTimeout] at most, then it fails with
  *   [TalosException.DeadlineExceeded]. The limit is there because a stream may hold a thread of its transport for
  *   as long as it runs (it does with OkHttp), and a client is not meant to hold hundreds of them.
- * @param onClose called by [close] after the log streams were told to end.
+ * @param onClose called by the first [close] after the log streams were told to end; a further close does nothing.
  */
 public class GrpcTalosClient(
     transports: List<TalosTransport>,
@@ -241,8 +241,8 @@ public class GrpcTalosClient(
         lines(node, follow, limits, { GrpcMachineServiceClient(it).Dmesg() }, DmesgRequest(follow = follow, tail = tail))
 
     override fun close() {
-        closed.complete()
-        onClose()
+        // Once: a second close finds the job complete.
+        if (closed.complete()) onClose()
     }
 
     // ---- calls ------------------------------------------------------------------------------------------------

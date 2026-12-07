@@ -295,6 +295,16 @@ class TalosClientTest {
     }
 
     @Test
+    fun `a client closed twice closes its transport once`() {
+        var closes = 0
+        val grpc = com.squareup.wire.GrpcClient.Builder().client(okhttp3.OkHttpClient()).baseUrl("https://127.0.0.1:1").build()
+        val talos = GrpcTalosClient(listOf(TalosEndpoint("127.0.0.1", 1) to grpc)) { closes++ }
+        talos.close()
+        talos.close()
+        assertEquals(1, closes)
+    }
+
+    @Test
     fun `a talosconfig context builds a working client`() = runBlocking<Unit> {
         fun b64(text: String) = Base64.getEncoder().encodeToString(text.toByteArray())
         val yaml = """
