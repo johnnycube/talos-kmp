@@ -132,7 +132,7 @@ What the library asks of a Talos machine. Since when Talos has each call or reso
 
 | What | Used by | Notes |
 | --- | --- | --- |
-| apid on port 50000: gRPC over HTTP/2, mutual TLS 1.3, server certificates signed with Ed25519, the `node` metadata | Every call | The transport runs on Bouncy Castle's JSSE. Since `main` after 0.1.1 the client offers TLS 1.3 alone, with `TLS_AES_128_GCM_SHA256`, `TLS_AES_256_GCM_SHA384` and `TLS_CHACHA20_POLY1305_SHA256` (the TLS 1.3 suites of Go's TLS); 0.1.0 and 0.1.1 also offered TLS 1.2. A server without TLS 1.3 fails with `TalosException.TlsVersionUnsupported`. A Talos version that changed the port, the TLS version or the routing by `node` would break every call |
+| apid on port 50000: gRPC over HTTP/2, mutual TLS 1.3, server certificates signed with Ed25519, the `node` metadata | Every call | The transport runs on Bouncy Castle's JSSE. Since `main` after 0.1.1 the client offers TLS 1.3 alone, with `TLS_AES_128_GCM_SHA256`, `TLS_AES_256_GCM_SHA384` and `TLS_CHACHA20_POLY1305_SHA256` (the TLS 1.3 suites of Go's TLS); 0.1.0 and 0.1.1 also offered TLS 1.2. A server without TLS 1.3 fails with `TalosException.TlsVersionUnsupported`. apid of Talos v1.14.7 speaks TLS 1.3 and refuses TLS 1.2 with a `protocol_version` alert (`openssl s_client` against a throwaway docker cluster, 7 December 2026); 1.12 and 1.13 were not checked (?). A Talos version that changed the port, the TLS version or the routing by `node` would break every call |
 | `machine.MachineService/Version` | `version` | |
 | `machine.MachineService/Hostname` | `hostname` | |
 | `machine.MachineService/ServiceList` | `services` | |
