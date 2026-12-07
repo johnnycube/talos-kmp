@@ -45,8 +45,8 @@ public object TalosClients {
     ): TalosClient = create(endpoints, caPem, identity, callTimeout, connectTimeout, maxLogStreams, KEEPALIVE)
 
     /**
-     * [create] with another interval for the keepalive pings, null for none, and a look at the connections: what the
-     * tests need.
+     * [create] with another interval for the keepalive pings, null for none, another time before a socket that did
+     * not close is closed outright, and a look at the connections: what the tests need.
      */
     internal fun create(
         endpoints: List<TalosEndpoint>,
@@ -56,11 +56,12 @@ public object TalosClients {
         connectTimeout: Duration,
         maxLogStreams: Int,
         keepalive: Duration?,
+        closeGrace: Duration = ClientSockets.CLOSE_GRACE,
         inspect: (ConnectionPool, ClientSockets) -> Unit = { _, _ -> },
     ): TalosClient {
         require(endpoints.isNotEmpty()) { "at least one Talos endpoint is required" }
         val tls = TalosTls(caPem, identity)
-        val sockets = ClientSockets(tls.socketFactory, handshakeTimeout = connectTimeout)
+        val sockets = ClientSockets(tls.socketFactory, handshakeTimeout = connectTimeout, closeGrace = closeGrace)
         val http = OkHttpClient.Builder()
             .sslSocketFactory(sockets, tls.trustManager)
             // TLS 1.3 only, as the sockets already are: OkHttp's default spec would also allow TLS 1.2.

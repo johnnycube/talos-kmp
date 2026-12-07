@@ -13,6 +13,7 @@ import javax.net.ssl.SSLSocket
 import javax.net.ssl.SSLSocketFactory
 import kotlin.concurrent.thread
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * The TLS socket factory of one client: it leaves TLS 1.3 alone ([TalosTls.restrict]), bounds the handshake and ends
@@ -44,16 +45,20 @@ import kotlin.time.Duration
  * HTTP/2 connection the way it closes every failed one, all from that one thread and in this order: a GOAWAY frame
  * (with PROTOCOL_ERROR, which OkHttp sends for every connection whose read failed), its writer closed, the TLS socket
  * closed, which sends the close_notify and closes the socket underneath. A handshake that still runs fails instead;
- * Bouncy Castle may log that one. A socket that is still open after [CLOSE_GRACE_MILLIS] is closed outright.
+ * Bouncy Castle may log that one. A socket that is still open after [closeGrace] is closed outright.
  *
  * OkHttp also gives up connections by itself, from another thread than the reader's: a ping without an answer, a
  * write that failed. Its TLS close then has to go through as well, which is why the wrapper never shuts the output
  * down ([EndableSocket.shutdownOutput]) and ends the reads when the socket is closed.
  *
- * Only the overload that layers TLS over a connected socket does all this: it is the only one OkHttp calls.
- * Everything else is the wrapped factory's.
+ * Only the overload that layers TLS over a connected socket is there: it is the only one OkHttp calls. The others
+ * refuse.
  */
-internal class ClientSockets(private val delegate: SSLSocketFactory, handshakeTimeout: Duration) : SSLSocketFactory() {
+internal class ClientSockets(
+    private val delegate: SSLSocketFactory,
+    handshakeTimeout: Duration,
+    private val closeGrace: Duration = CLOSE_GRACE,
+) : SSLSocketFactory() {
     private val timeoutMillis = handshakeTimeout.inWholeMilliseconds.coerceIn(1, Int.MAX_VALUE.toLong()).toInt()
     private val open = ConcurrentHashMap.newKeySet<EndableSocket>()
 
@@ -79,7 +84,7 @@ internal class ClientSockets(private val delegate: SSLSocketFactory, handshakeTi
     /**
      * Ends every connection, see the class. Returns at once; the connections close within moments, and the calls on
      * them fail as on any connection that breaks. [settle] is asked again until it says that everything is let go of,
-     * once every socket is closed, for at most [CLOSE_GRACE_MILLIS].
+     * once every socket is closed, for at most [closeGrace].
      */
     fun close(settle: () -> Boolean = { true }) {
         closed = true
@@ -87,7 +92,7 @@ internal class ClientSockets(private val delegate: SSLSocketFactory, handshakeTi
         ending.forEach(EndableSocket::end)
         if (ending.isEmpty() && settle()) return
         thread(isDaemon = true, name = "talos-kmp close") {
-            val deadline = System.nanoTime() + CLOSE_GRACE_MILLIS * 1_000_000
+            val deadline = System.nanoTime() + closeGrace.inWholeNanoseconds
             while (System.nanoTime() < deadline) {
                 if (ending.all { it.isClosed } && settle()) return@thread
                 Thread.sleep(10)
@@ -107,19 +112,21 @@ internal class ClientSockets(private val delegate: SSLSocketFactory, handshakeTi
 
     override fun getSupportedCipherSuites(): Array<String> = delegate.supportedCipherSuites
 
-    override fun createSocket(host: String?, port: Int): Socket = delegate.createSocket(host, port)
+    // The overloads that connect a socket themselves: OkHttp never calls them, and a socket from them would be
+    // neither restricted to TLS 1.3 nor ended by close.
+    override fun createSocket(host: String?, port: Int): Socket = throw UnsupportedOperationException()
 
     override fun createSocket(host: String?, port: Int, localHost: InetAddress?, localPort: Int): Socket =
-        delegate.createSocket(host, port, localHost, localPort)
+        throw UnsupportedOperationException()
 
-    override fun createSocket(host: InetAddress?, port: Int): Socket = delegate.createSocket(host, port)
+    override fun createSocket(host: InetAddress?, port: Int): Socket = throw UnsupportedOperationException()
 
     override fun createSocket(address: InetAddress?, port: Int, localAddress: InetAddress?, localPort: Int): Socket =
-        delegate.createSocket(address, port, localAddress, localPort)
+        throw UnsupportedOperationException()
 
-    private companion object {
+    companion object {
         /** How long a connection may take to close after [close], before its socket is closed outright. */
-        const val CLOSE_GRACE_MILLIS = 2000L
+        val CLOSE_GRACE: Duration = 2.seconds
     }
 }
 

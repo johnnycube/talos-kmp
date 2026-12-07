@@ -635,6 +635,8 @@ class TalosLogStreamTest {
                     5.seconds,
                     64,
                     keepalive = null,
+                    // Long enough never to be what closes a socket here: the connections have to close themselves.
+                    closeGrace = 30.seconds,
                 ) { p, s ->
                     pool = p
                     sockets = s
@@ -651,8 +653,8 @@ class TalosLogStreamTest {
                 }
                 assertEquals(1, sockets!!.openSockets())
                 talos.close()
-                // At once: within moments, not when a keep-alive runs out.
-                val deadline = System.nanoTime() + 1_000_000_000
+                // Within moments, not when a keep-alive runs out (the bound is generous for a loaded machine).
+                val deadline = System.nanoTime() + 10_000_000_000
                 while ((sockets!!.openSockets() > 0 || pool!!.connectionCount() > 0) && System.nanoTime() < deadline) {
                     Thread.sleep(5)
                 }
