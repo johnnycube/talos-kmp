@@ -405,6 +405,29 @@ class TalosLogStreamTest {
     }
 
     @Test
+    fun `closing the client closes its connections`() = runBlocking<Unit> {
+        val streams = apid.stream("/machine.MachineService/Logs")
+        apid.answer("/machine.MachineService/Version", version)
+        repeat(12) { round ->
+            val talos = client()
+            assertEquals("v1", talos.version().tag)
+            // Closed with a followed stream running, with one that waits for its first message, and idle.
+            val running = if (round % 3 != 2) collect(talos.logs("kubelet", follow = true)) else null
+            if (running != null) {
+                val stream = streams.next()
+                if (round % 3 == 0) {
+                    stream.send(data("line\n"))
+                    assertEquals("line", running.first.next().text)
+                }
+            }
+            talos.close()
+            running?.second?.await()
+        }
+        // The server sees every connection go, at once and not when a keep-alive runs out.
+        assertTrue(apid.awaitNoConnections(), "${apid.openConnections()} connections stayed open")
+    }
+
+    @Test
     fun `log ids are listed sorted`() = runBlocking<Unit> {
         apid.answer(
             "/machine.MachineService/LogsContainers",

@@ -5,8 +5,10 @@ import io.github.johnnycube.taloskmp.config.TalosContext
 import okhttp3.Dispatcher
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
+import java.io.IOException
 import java.net.InetAddress
 import java.net.Socket
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import javax.net.ssl.SSLSocketFactory
 import kotlin.time.Duration
@@ -32,8 +34,9 @@ public object TalosClients {
     ): TalosClient {
         require(endpoints.isNotEmpty()) { "at least one Talos endpoint is required" }
         val tls = TalosTls(caPem, identity)
+        val sockets = ClientSockets(tls.socketFactory, handshakeTimeout = connectTimeout)
         val http = OkHttpClient.Builder()
-            .sslSocketFactory(HandshakeTimeout(tls.socketFactory, connectTimeout), tls.trustManager)
+            .sslSocketFactory(sockets, tls.trustManager)
             // gRPC needs HTTP/2; OkHttp requires HTTP/1.1 in the list, ALPN picks h2 with Talos.
             .protocols(listOf(Protocol.HTTP_2, Protocol.HTTP_1_1))
             .connectTimeout(connectTimeout.toJavaDuration())
@@ -62,6 +65,7 @@ public object TalosClients {
         fun grpc(client: OkHttpClient, endpoint: TalosEndpoint) =
             GrpcClient.Builder().client(client).baseUrl(endpoint.baseUrl).minMessageToCompress(Long.MAX_VALUE).build()
         return GrpcTalosClient(endpoints.map { it to grpc(http, it) }, callTimeout, endpoints.map { grpc(streamHttp, it) }) {
+            sockets.close()
             http.dispatcher.executorService.shutdown()
             streamDispatcher.executorService.shutdown()
             http.connectionPool.evictAll()
@@ -88,21 +92,54 @@ public object TalosClients {
 }
 
 /**
- * Bounds the TLS handshake by the connect timeout. OkHttp reads the handshake under the read timeout of the call
- * that opens the connection. A followed log stream has none: an endpoint that accepts the connection and then stays
- * silent would hold the stream forever. Every other call has the call timeout, which is also its deadline: the
- * deadline would end the call first, and it would never move on to the next endpoint. OkHttp clears the socket
- * timeout again once HTTP/2 runs, where timeouts are per stream.
+ * The TLS socket factory of one client: it bounds the handshake and closes the client's connections when the client
+ * is closed.
  *
- * Only the overload that layers TLS over a connected socket sets the timeout: it is the only one OkHttp calls.
+ * The handshake has the connect timeout. OkHttp reads it under the read timeout of the call that opens the
+ * connection. A followed log stream has none: an endpoint that accepts the connection and then stays silent would
+ * hold the stream forever. Every other call has the call timeout, which is also its deadline: the deadline would end
+ * the call first, and it would never move on to the next endpoint. OkHttp clears the socket timeout again once
+ * HTTP/2 runs, where timeouts are per stream.
+ *
+ * Closing: OkHttp's pool closes only connections nothing uses (`evictAll`), and a call that was just cancelled still
+ * holds its connection for a moment, so that connection would stay open until the pool's keep-alive runs out, five
+ * minutes later. Every connection of the client is TLS over a socket that came through here, so the sockets are
+ * known, and it is the socket underneath that is closed: closing the TLS socket while the cancelled call still
+ * writes its reset was seen to leave the connection open now and then.
+ *
+ * Only the overload that layers TLS over a connected socket does all this: it is the only one OkHttp calls.
  * Everything else is the wrapped factory's.
  */
-private class HandshakeTimeout(private val delegate: SSLSocketFactory, timeout: Duration) : SSLSocketFactory() {
-    private val timeoutMillis = timeout.inWholeMilliseconds.coerceIn(1, Int.MAX_VALUE.toLong()).toInt()
+private class ClientSockets(private val delegate: SSLSocketFactory, handshakeTimeout: Duration) : SSLSocketFactory() {
+    private val timeoutMillis = handshakeTimeout.inWholeMilliseconds.coerceIn(1, Int.MAX_VALUE.toLong()).toInt()
+    private val open = ConcurrentHashMap.newKeySet<Socket>()
+
+    @Volatile
+    private var closed = false
 
     override fun createSocket(socket: Socket, host: String?, port: Int, autoClose: Boolean): Socket {
+        open.removeIf { it.isClosed }
+        open += socket
+        // After the socket is known: a close that runs now either finds it or has set the flag.
+        if (closed) {
+            socket.close()
+            throw IOException("the client is closed")
+        }
         socket.soTimeout = timeoutMillis
         return delegate.createSocket(socket, host, port, autoClose)
+    }
+
+    /** Closes every connection. The calls on them fail as on any connection that breaks. */
+    fun close() {
+        closed = true
+        for (socket in open) {
+            try {
+                socket.close()
+            } catch (_: IOException) {
+                // Nothing to do about a socket that does not close.
+            }
+        }
+        open.clear()
     }
 
     override fun getDefaultCipherSuites(): Array<String> = delegate.defaultCipherSuites
