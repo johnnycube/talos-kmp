@@ -18,6 +18,7 @@ public sealed class TalosException(message: String, cause: Throwable? = null) : 
      * this is the failure of one of them (a [TlsVersionUnsupported] if there is one, otherwise the last), and those
      * of the others are its suppressed exceptions.
      */
+    @SubclassOptInRequired(TalosExceptionSubclass::class)
     public open class Unavailable(message: String, cause: Throwable? = null) : TalosException(message, cause)
 
     /**
@@ -30,6 +31,7 @@ public sealed class TalosException(message: String, cause: Throwable? = null) : 
      * it moves the call on to the next endpoint; when every endpoint fails and one of them was this, this is the
      * failure, with those of the other endpoints as suppressed exceptions.
      */
+    @OptIn(TalosExceptionSubclass::class)
     public class TlsVersionUnsupported(message: String, cause: Throwable? = null) : Unavailable(message, cause)
 
     /** The server did not accept the client certificate. */
@@ -50,6 +52,14 @@ public sealed class TalosException(message: String, cause: Throwable? = null) : 
     /** The server answered with something this library cannot decode. */
     public class Protocol(message: String, cause: Throwable? = null) : TalosException(message, cause)
 }
+
+/**
+ * Subclassing [TalosException.Unavailable], which is open only for this library's own kinds of it: the marker is
+ * internal, so no one else can opt in.
+ */
+@RequiresOptIn(level = RequiresOptIn.Level.ERROR)
+@Retention(AnnotationRetention.BINARY)
+internal annotation class TalosExceptionSubclass
 
 /**
  * A transport's word for a TLS handshake the server refused for its version (TLS 1.3 is the only one offered); the
