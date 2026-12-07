@@ -5,12 +5,14 @@ name: Compatibility
 # docs/COMPATIBILITY.md shows the same and says how to read a result. Each minor uploads its result file and test
 # reports as the artifact compatibility-<minor>; the job "Summary" prints one row per minor. Nothing is committed.
 #
-# Not on pull requests: a run takes about 10 minutes per minor on three runners. ci.yml runs the build on every pull
-# request; this workflow runs weekly, on pushes to main that change the library, and by hand.
+# Not on pull requests: a run takes about 10 minutes per minor on three runners (an estimate until the first run).
+# ci.yml runs the build on every pull request; this workflow runs weekly, on pushes to main that change the library,
+# and by hand.
 
 on:
   schedule:
-    # Mondays, 04:41 UTC. A schedule runs on the default branch.
+    # Mondays, 04:41 UTC. A schedule runs on the default branch. GitHub disables
+    # it in a public repository after 60 days without activity.
     - cron: '41 4 * * 1'
   push:
     branches: [main]

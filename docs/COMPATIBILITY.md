@@ -22,10 +22,11 @@ A cell has one of three states:
 
 No cell is "tested": no live run has been recorded with its server version so far.
 
-The three numbered columns are the three newest Talos minors: the window talos-kmp tests, decided by the owner on
-7 December 2026. Older versions are outside the tested range; nothing is promised for them. 1.14 is the newest
-minor this repository has met: the vendored protocol files and `talosctl` on the development machine are v1.14.7.
-Whether a newer minor exists was not checked.
+The three numbered columns are the three newest Talos minors: the window talos-kmp tests, decided by the owner on 7
+December 2026. Older versions are outside the tested range; nothing is promised for them. 1.14 is the newest minor
+this repository has met: the vendored protocol files and `talosctl` on the development machine are v1.14.7. On 7
+December 2026 it is also the newest Talos minor released (release tags of the upstream repository); the workflow
+warns when a newer one appears.
 
 1.12 and 1.13 are "expected (?)" because since when Talos has each call and resource type below was not looked up.
 
@@ -56,7 +57,9 @@ which minor.
 
 It runs every Monday on `main`, on every push to `main` that changes the library, its build or the test setup, and by
 hand ("Run workflow", with an optional branch, tag or commit). Not on pull requests: one run takes about 10 minutes
-on three runners at once.
+on three runners at once, an estimate from the steps run by hand until the first run on GitHub. GitHub disables a
+scheduled workflow of a public repository after 60 days without activity in it; a push or "Enable workflow" turns
+it back on.
 
 Talos documents docker clusters on GitHub-hosted `ubuntu-24.04` runners ("GitHub Actions" under local platforms, for
 v1.14): the runner has docker, and the workflow loads the `br_netfilter` module the pod network needs. The community
