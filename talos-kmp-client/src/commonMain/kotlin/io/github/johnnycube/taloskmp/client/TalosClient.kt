@@ -17,25 +17,42 @@ import kotlinx.coroutines.flow.Flow
  *   character. The flow splits at line feeds and decodes each line whole; bytes that are not UTF-8 become U+FFFD,
  *   a carriage return before the line feed is removed. With `follow` a line is delivered when its line feed has
  *   arrived; when the stream ends, what is left is the last line.
- * - Bounded. A line longer than [LogLimits.maxLineBytes] is cut and marked [LogLine.truncated]. The stream is read
- *   at the node's pace whatever the collector does, and at most [LogLimits.maxBufferedBytes] wait for the
- *   collector: when it is slower, the oldest waiting lines are dropped and the next line says how many
- *   ([LogLine.skippedBefore]). The collector is never the reason the node stops sending, and a paused collector
- *   costs the buffer, not more.
+ * - Bounded, in bytes of UTF-8 as the node sent them. A line longer than [LogLimits.maxLineBytes] is cut and marked
+ *   [LogLine.truncated]. The stream is read at the node's pace whatever the collector does, and at most
+ *   [LogLimits.maxBufferedBytes] wait for the collector: when it is slower, the oldest waiting lines are dropped
+ *   and the next line says how many ([LogLine.skippedBefore]). The collector is never the reason the node stops
+ *   sending, and a paused collector costs the buffer, not more.
+ * - That also holds without `follow`. A node sends what it keeps of a log within a fraction of a second, so a
+ *   collector that does work per line (a UI that renders each one) loses lines of a log it only wanted to read.
+ *   To read without a gap, collect off the UI thread, hand the lines on in batches, and make
+ *   [LogLimits.maxBufferedBytes] as large as what is asked for (`tailLines` times the length of a line plus 64
+ *   bytes). A gap is never silent: [LogLine.skippedBefore] says so.
  * - One node. A stream comes from one node, like every call; to follow several nodes, collect one flow per node.
  * - Failures end the flow with a [TalosException], after the lines read before it: [TalosException.PermissionDenied]
  *   and the like as for every call, [TalosException.Failed] with status `UNKNOWN` for a log the node does not
  *   have, [TalosException.Unavailable] when no endpoint can be reached or the connection breaks. As long as no
- *   line has arrived, an unreachable endpoint moves on to the next one; after that a broken stream is a failure.
- * - No reconnecting. A followed stream ends only by cancellation, by [close] or with a failure; a node that shuts
- *   down fails it ([TalosException.Unavailable] for a service log, [TalosException.Failed] for the kernel log).
- *   The consumer decides whether and when to collect again, and what to ask for then: the last lines again
- *   (`tailLines`) or only new ones (`tailLines = 0`). Talos has no "since" and lines carry no id, so a new
- *   collection either repeats lines or misses those written in between.
- * - No deadline with `follow`: a log may be quiet for hours. A connection that dies without a word (a phone that
- *   changed networks) is then not noticed: the consumer cancels and collects again when it learns of it. Without
- *   `follow` the node has to keep sending: a pause longer than the call timeout is
- *   [TalosException.DeadlineExceeded].
+ *   message has arrived, an endpoint that cannot be reached moves on to the next one. So does a stream that breaks
+ *   before its first message: a node sends nothing, not even response headers, until it has a line, so the two look
+ *   the same, and nothing is repeated by asking the next endpoint. After the first message a broken stream is a
+ *   failure.
+ * - No reconnecting. A followed stream ends by cancellation, by [close] or with a failure; a node that shuts down
+ *   fails it ([TalosException.Unavailable] for a service log, [TalosException.Failed] for the kernel log). A node
+ *   may also end the call without an error, and the flow then completes: treat that like a break. The consumer
+ *   decides whether and when to collect again, and what to ask for then: the last lines again (`tailLines`) or
+ *   only new ones (`tailLines = 0`). Talos has no "since" and lines carry no id, so a new collection either
+ *   repeats lines or misses those written in between.
+ * - No deadline with `follow`: a log may be quiet for hours. Without `follow` the node has to keep sending: a pause
+ *   longer than the call timeout is [TalosException.DeadlineExceeded].
+ * - A connection can die without a word: a phone changes networks, a NAT or a firewall forgets a connection that
+ *   was quiet for too long, a node loses power. Nothing arrives then, and a quiet followed stream looks the same
+ *   as before. The JVM client (`TalosClients`) pings its connections every six minutes and fails the streams of
+ *   one that does not answer with [TalosException.Unavailable], so a dead connection is noticed within about
+ *   12 minutes; more frequent pings are not possible, Talos resets a connection that pings more often than every
+ *   five minutes. A consumer that has to know sooner watches its own calls: when one of its regular calls
+ *   ([version], [machineStatus]) fails, or succeeds again after a gap, it cancels the stream and collects again.
+ * - A client runs a limited number of streams at a time (64 unless it was built otherwise). A further one waits
+ *   for a place without sending anything: a followed one for as long as it takes, one without `follow` for the call
+ *   timeout, then it is [TalosException.DeadlineExceeded]. Cancelling a collector that waits returns at once.
  */
 public interface TalosClient : AutoCloseable {
     /** The Talos release of the node (`talosctl version`). */

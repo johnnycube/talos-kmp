@@ -34,7 +34,8 @@ Targets: JVM (also used by Android), iOS (`iosArm64`, `iosSimulatorArm64`, compi
 
 Read calls only, for now. Every call targets one node (the `node` gRPC metadata, like `talosctl -n`); null asks
 the endpoint itself. Endpoints are tried in order and the one that answered is remembered; only an unreachable
-endpoint (connection or TLS failure) moves on to the next, a gRPC error is the answer.
+endpoint (connection or TLS failure) moves on to the next, a gRPC error is the answer. Wire sets no maximum size for a
+gRPC message: an answer is read into memory whole, for every call.
 
 ## Log streams
 
@@ -50,13 +51,23 @@ which closes the call; without it the flow completes at the end of what the node
 
 - Talos sends a log in chunks that end anywhere. The flow delivers whole lines, decoded as UTF-8; a line longer than
   16 KiB is cut and marked `truncated`.
-- The stream is read at the node's pace, whatever the collector does. At most 1 MiB waits for a slow collector; beyond
-  that the oldest waiting lines are dropped and the next line says how many (`skippedBefore`). `LogLimits` changes
-  both bounds.
-- The library does not reconnect. A stream that breaks ends the flow with a `TalosException`; the consumer collects
-  again and chooses `tailLines` for the overlap. Talos has no "since" and lines carry no id.
-- A followed stream has no deadline, because a log may be quiet for hours. A connection that dies silently is not
-  noticed: cancel and collect again when the network changes.
+- The stream is read at the node's pace, whatever the collector does. At most 4 MiB of text (UTF-8 bytes as sent; on
+  the heap up to about double for text that is not Latin-1) wait for a slow collector; beyond that the oldest waiting
+  lines are dropped and the next line says how many (`skippedBefore`). `LogLimits` changes both bounds.
+- That also holds without `follow`: a node sends its megabyte of a log within a fraction of a second, and a collector
+  that works on every line loses lines. To read a log without a gap, collect off the UI thread, hand the lines on in
+  batches, and size `LogLimits.maxBufferedBytes` to the tail asked for.
+- The library does not reconnect. A stream that breaks ends the flow with a `TalosException`, a node may also just end
+  it; the consumer collects again and chooses `tailLines` for the overlap. Talos has no "since" and lines carry no
+  id. Only a stream that has delivered nothing yet moves on to the next endpoint by itself.
+- A followed stream has no deadline, because a log may be quiet for hours.
+- A connection can die without a word: a phone changes networks, a NAT or firewall forgets an idle connection, a
+  node loses power. The client pings its connections every six minutes (Talos resets a connection that pings more
+  often than every five), so a dead connection fails its streams within about 12 minutes. To know sooner, watch your
+  own calls: when a regular call (`version`, `machineStatus`) fails, or succeeds again after a gap, cancel the
+  stream and collect again.
+- A client runs up to 64 log streams at a time (`maxLogStreams` of `TalosClients.create`); a further one waits for a
+  place. Streams share the connection of the other calls and never hold them up.
 
 The KDoc of `TalosClient` has the details.
 
@@ -97,13 +108,15 @@ Tested:
 
 - JVM: config parsing; the client against a local HTTP/2 gRPC server with an Ed25519 CA and required client
   certificates (unary and streaming calls, the `node` metadata, failover, deadlines, gRPC errors, a server outside
-  the CA, a client from another CA, a platform-held ECDSA key); log streams against the same server (chunks cut
-  inside a line and inside a character, an ending, a failing and a breaking stream, cancellation, a stalled
-  collector, a quiet stream beyond the call timeout).
+  the CA, a client from another CA, a platform-held ECDSA key, an endpoint that is silent in TLS, the connections
+  closed with the client); log streams against the same server (chunks cut inside a line and inside a character, an
+  ending, a failing and a breaking stream, cancellation, a stalled collector, a quiet stream beyond the call
+  timeout, the limit of streams, more than that many streams given up one after the other).
 - Android emulator (API 37), by hand: Bouncy Castle's JSSE completes TLS 1.3 with h2 against a Talos v1.14.7 node, where
   the platform TLS fails.
 - Live: `LiveTalosTest` runs every call against every node of a real cluster and follows the kubelet and the kernel
-  log of a control plane node when `TALOS_KMP_IT_TALOSCONFIG` names a talosconfig; skipped otherwise, so CI skips it.
+  log of a control plane node when `TALOS_KMP_IT_TALOSCONFIG` names a talosconfig; reported as skipped otherwise, so
+  CI skips it.
 - iOS: compiled. There is no iOS transport yet (Wire's gRPC client has no HTTP/2 engine there): `GrpcTalosClient`
   works with a `GrpcClient` the consumer provides.
 

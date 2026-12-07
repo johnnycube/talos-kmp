@@ -67,6 +67,10 @@ public class TalosTransport(
  * The platform factories (`TalosClients` on the JVM) build the [GrpcClient]s with the TLS setup; this class is the
  * protocol logic, so it is also usable with a [GrpcClient] a consumer builds itself.
  *
+ * Wire sets no maximum size for a gRPC message, and neither does this class: an answer is read into memory whole,
+ * whatever its size. The endpoint is trusted by its CA; nothing here protects against one that sends too much in
+ * one message. (A log comes in messages of at most 1024 bytes and its lines are bounded, see [LogLimits].)
+ *
  * @param callTimeout the deadline of every call but a followed log stream.
  * @param maxLogStreams how many log streams run at a time. A further one waits for a place: a followed one for as
  *   long as it takes, one that is not followed for [callTimeout] at most, then it fails with

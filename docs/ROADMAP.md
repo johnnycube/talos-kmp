@@ -76,4 +76,13 @@ The reports go to `docs/reviews/`.
 ## Open
 
 - **Which Talos role each write call needs.**
+- **Who may implement `TalosClient`.** It is an interface, so a consumer can implement it for its tests, and every
+  method added later breaks that implementation. Either the interface is closed to consumers and the library ships a
+  fake, or additions to it are breaking changes after 1.0.
+- **Data classes in the public models.** `LogLine` and the other models are data classes: `copy` and `componentN`
+  are part of the ABI, so a property added later is a breaking change.
+- **A mode of the log streams that waits for the collector.** A stream drops its oldest lines when the collector is
+  slow, also when it is not followed, because a stalled HTTP/2 stream stalls its connection. A read without gaps of
+  a log that is not followed needs either a large buffer (today) or a mode with backpressure and a connection of
+  its own.
 - **The test matrix:** tool, workflow and what a run records, see `docs/COMPATIBILITY.md`, "Plan".

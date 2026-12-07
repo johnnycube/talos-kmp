@@ -63,6 +63,9 @@ What the library asks of a Talos machine. Since when Talos has each call or reso
 | `machine.MachineService/EtcdStatus` | `etcdStatus` | Control plane nodes only |
 | `cosi.resource.State/Get` through apid | `machineStatus` | The `Get` and `List` subset of the COSI `State` service, written against `cosi-project/runtime` v1.16.3 |
 | `cosi.resource.State/List` through apid | `clusterMembers` | A server stream, read to its end |
+| `machine.MachineService/Logs` | `logs` | A server stream of chunks; with `follow` it stays open. Asked with namespace `system` and the containerd driver. The library relies on `tail_lines`: negative for everything, 0 for no old line |
+| `machine.MachineService/Dmesg` | `dmesg` | A server stream, with `follow` and `tail` |
+| `machine.MachineService/LogsContainers` | `logIds` | |
 | Resource type `MachineStatuses.runtime.talos.dev`, namespace `runtime`, id `machine` | `machineStatus` | Decoded as `MachineStatusSpec`: stage, ready, unmet conditions |
 | Resource type `Members.cluster.talos.dev`, namespace `cluster` | `clusterMembers` | Decoded as `MemberSpec`. Needs cluster discovery to be on |
 | Roles in the client certificate | Every call | Talos decides per call which role may make it. poctos's live test ran with an `os:reader` talosconfig; which of the calls above a given Talos minor allows to `os:reader` is for the test matrix to record |
@@ -100,10 +103,10 @@ Its own implementation step, planned as the one after the step in work (followed
   They get their own test with an `os:operator` and an `os:admin` talosconfig, and the run records which role each
   call needs.
 - **Fixtures:** none. The cluster is the fixture; the etcd calls run on the control plane node.
-- **The test has to change first.** `LiveTalosTest` is one test for all calls, and it returns without doing
-  anything when `TALOS_KMP_IT_TALOSCONFIG` is not set, which JUnit counts as passed. For the matrix it is split
-  into one test per call, skips with an assumption outside the matrix, and fails inside the matrix when the
-  variable is missing.
+- **The test has to change first.** `LiveTalosTest` is two tests, one for the unary and list calls and one for the
+  log streams. Since 0.2.0 both skip with an assumption when `TALOS_KMP_IT_TALOSCONFIG` is not set, so a run
+  without a cluster is reported as skipped and not as passed. For the matrix it is split into one test per call
+  and fails inside the matrix when the variable is missing.
 - **What a run records,** one file per minor: the library commit, the `talosctl` version, the Talos tag every node
   reports through `Version` (not the image tag), and per test passed, failed or skipped. The files are kept as
   workflow artifacts.
