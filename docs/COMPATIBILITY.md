@@ -6,39 +6,42 @@ A cell has one of three states:
 
 | State | Meaning |
 | --- | --- |
-| **tested** | A live test of that library version ran against a cluster of that Talos minor and passed. A run that did not pass in full says what failed |
-| **expected** | No test ran. The API calls and resource types that library version uses exist in that Talos minor, see "What decides compatibility" |
-| **not supported** | Outside the range the library stands for. It may work; nobody checks it and no fix is promised |
+| **tested** | A live test of that library version ran against a cluster of that Talos minor and passed, and the run is recorded: library commit, server version, result per test |
+| **expected** | No recorded test. The API calls and resource types that library version uses exist in that Talos minor, see "What decides compatibility" |
+| **not supported** | Older than the tested range. It may work; nobody checks it and nothing is promised |
 
 (?) marks a statement that is not confirmed. The test matrix of the plan settles it.
 
 ## Matrix
 
-| talos-kmp | older (window not decided) | 1.12 | 1.13 | 1.14 |
+| talos-kmp | older | 1.12 | 1.13 | 1.14 |
 | --- | --- | --- | --- | --- |
-| 0.1.0 | not supported (proposed) | expected (?) | expected (?) | **tested**, one call failed (1) |
-| 0.1.1 | not supported (proposed) | expected (?) | expected (?) | **tested** (2) |
-| next (`main`) | not supported (proposed) | expected (?) | expected (?) | expected |
+| 0.1.0 | not supported | expected (?) | expected (?) | expected (1) |
+| 0.1.1 | not supported | expected (?) | expected (?) | expected (2) |
+| next (`main`) | not supported | expected (?) | expected (?) | expected |
 
-The three numbered columns are the three newest Talos minors, the window the policy below proposes. The window is
-not decided, and with it neither is the first column. 1.14 is the newest minor this repository has met: the vendored
-protocol files and `talosctl` on the development machine are v1.14.7. Whether a newer minor exists was not checked.
+No cell is "tested": no live run has been recorded with its server version so far.
+
+The three numbered columns are the three newest Talos minors: the window talos-kmp tests, decided by the owner on
+7 December 2026. Older versions are outside the tested range; nothing is promised for them. 1.14 is the newest
+minor this repository has met: the vendored protocol files and `talosctl` on the development machine are v1.14.7.
+Whether a newer minor exists was not checked.
 
 1.12 and 1.13 are "expected (?)" because since when Talos has each call and resource type below was not looked up.
 
-1. 0.1.0 on 1.14: tested, one call failed: `machineStatus`, fixed in 0.1.1. `LiveTalosTest` (`talos-kmp-client`,
-   `jvmTest`) ran against a throwaway docker cluster. It runs every call of the client against every node that
-   discovery lists. Commit 6dca216 records that `machineStatus` was answered `NotFound` on every node, because
+1. 0.1.0 on 1.14: `LiveTalosTest` (`talos-kmp-client`, `jvmTest`) ran by hand against a throwaway docker cluster,
+   and one call failed: `machineStatus`, fixed in 0.1.1. The test runs every call of the client against every node
+   that discovery lists. Commit 6dca216 records that `machineStatus` was answered `NotFound` on every node, because
    0.1.0 asked for the resource under the wrong id. Use 0.1.1.
-2. 0.1.1 on 1.14: the same test against a throwaway docker cluster, passing (commit 6dca216, before the tag).
+2. 0.1.1 on 1.14: the same test passed by hand against a throwaway docker cluster (commit 6dca216, before the tag).
    poctos records its own gateway test on talos-kmp 0.1.1 against a throwaway docker cluster with one control plane
    and one worker and an `os:reader` talosconfig (the maintainer's task list, P1-3).
 
-Both runs were made by hand, and no log is kept. The Talos version of those clusters is not recorded. 1.14 is taken
-from three facts: `talosctl cluster create` starts the image of its own version unless told otherwise, and
-`talosctl` on that machine is v1.14.7; the README records a check by hand on the Android emulator against "a Talos
-v1.14.7 node"; the protocol files are vendored from v1.14.7. The test matrix replaces this with a recorded version
-per run.
+Neither cell is "tested": both runs were made by hand, no log is kept, and the Talos version of those clusters was
+not recorded. That they ran on 1.14 is taken from three facts: `talosctl cluster create` starts the image of its
+own version unless told otherwise, and `talosctl` on that machine is v1.14.7; the README records a check by hand on
+the Android emulator against "a Talos v1.14.7 node"; the protocol files are vendored from v1.14.7. The test matrix
+replaces this with a recorded version per run.
 
 CI does not set `TALOS_KMP_IT_TALOSCONFIG`, so it does not run the live test (`.github/workflows/ci.yml`).
 
@@ -74,8 +77,8 @@ server is a case the test matrix has to show.
 
 ## Plan
 
-Everything in this section is PROPOSED. The owner decides the support policy; the rest is the plan for an
-implementation step and changes with what that step finds.
+The support policy in part 3 is decided. Parts 1 and 2 are PROPOSED: they are the plan for an implementation step
+and change with what that step finds.
 
 ### 1. A version test matrix
 
@@ -122,10 +125,10 @@ Its own implementation step, planned as the one after the step in work (followed
 
 ### 3. Support policy
 
-PROPOSED, the owner still decides:
+Decided by the owner on 7 December 2026:
 
 - talos-kmp tests the three newest Talos minors.
-- A Talos version is dropped only in a minor release of the library, with a note, never in a patch release.
-- From 1.0 on the tested range is part of the compatibility promise.
+- A Talos version is dropped only in a minor release of the library.
+- The supported range is part of the 1.0 promise.
 
 Until step 1 is done, read "expected" as "not yet tested".

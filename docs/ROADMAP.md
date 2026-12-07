@@ -10,8 +10,15 @@ app's roadmap is `../poctos/docs/ROADMAP.md`, its tasks are in the maintainer's 
 | Followed streams: logs and dmesg | The client reads a server stream to its end, capped; there is no logs and no dmesg call | Calls that follow a stream until the caller cancels |
 | Resource get and list | Two fixed resources: the machine status and the cluster members | Get and list of a resource type the caller names, as `talosctl get` does |
 | Write calls: reboot, shutdown, upgrade | None; the rule is read calls only until a consumer needs writes | One method per call, never a generic "call anything" (`CONTRIBUTING.md`). `machine.MachineService/Upgrade` is deprecated in the vendored v1.14.7 files, with removal announced for v1.18 and the `LifecycleService` as replacement; the upgrade call has to account for that |
-| Tested against the supported Talos minors (window not decided) | `LiveTalosTest`, by hand, against one docker cluster | The live test against one cluster per supported Talos minor, in CI. Proposed scope, see `docs/COMPATIBILITY.md`, "Plan" |
+| Tested against the three newest Talos minors | `LiveTalosTest`, by hand, against one docker cluster | The live test against a cluster of each of the three newest Talos minors, in CI. The window is decided; tool and workflow are proposed, see `docs/COMPATIBILITY.md`, "Plan" |
 | Frozen API | Explicit API mode, `api/` dumps and `checkKotlinAbi`; the API may change in any 0.x release | The freeze: from 1.0 a breaking change needs a new major version |
+| Publication to Maven Central | Not published; consumers use a composite (included) build | Published with 1.0, not earlier |
+
+Decided by the owner on 7 December 2026:
+
+- The library is published to Maven Central with its 1.0, not earlier. Until then consumers use a composite
+  (included) build.
+- The repository becomes public with poctos 0.2.0, after a history audit.
 
 ## After 1.0
 
@@ -34,14 +41,17 @@ app's roadmap is `../poctos/docs/ROADMAP.md`, its tasks are in the maintainer's 
 ## Talos versions
 
 `docs/COMPATIBILITY.md` has the matrix of library versions and Talos minors, the calls and resource types that
-decide it, and the plan. All of the plan is proposed:
+decide it, the support policy and the plan.
+
+Decided by the owner on 7 December 2026: talos-kmp tests the three newest Talos minors. A Talos version is dropped
+only in a minor release of the library, and the supported range is part of the 1.0 promise.
+
+Proposed, as the plan for the test matrix:
 
 - A version test matrix as the implementation step after followed streams: the live test against one throwaway
   cluster per supported Talos minor, in a workflow that runs on a schedule and for the commit of every tag.
 - The matrix in `docs/COMPATIBILITY.md` is generated from the recorded results, rows of released versions are
   frozen, and every release's notes state the tested range.
-- The support policy: the three newest Talos minors are tested, a version is dropped only in a minor release, and
-  from 1.0 on the range is part of the compatibility promise.
 
 ## The gate for 1.0
 
@@ -59,10 +69,11 @@ The reports go to `docs/reviews/`.
 ### Exit criteria (proposed with the roadmap)
 
 - Every item of "What 1.0 needs" has its acceptance test green in CI.
-- The live test passes on every supported Talos minor.
+- The live test passes on each of the three newest Talos minors.
 - Every finding of the reviews is decided by the owner: fixed, or accepted with a reason.
 - The API is frozen, and talos-kmp is at 1.0 before poctos is.
 
 ## Open
 
-- **The support window:** which Talos minors count as supported.
+- **Which Talos role each write call needs.**
+- **The test matrix:** tool, workflow and what a run records, see `docs/COMPATIBILITY.md`, "Plan".
