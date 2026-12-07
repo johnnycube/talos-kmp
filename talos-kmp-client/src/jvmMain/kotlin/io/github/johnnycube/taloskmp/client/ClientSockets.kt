@@ -46,6 +46,10 @@ import kotlin.time.Duration
  * closed, which sends the close_notify and closes the socket underneath. A handshake that still runs fails instead;
  * Bouncy Castle may log that one. A socket that is still open after [CLOSE_GRACE_MILLIS] is closed outright.
  *
+ * OkHttp also gives up connections by itself, from another thread than the reader's: a ping without an answer, a
+ * write that failed. Its TLS close then has to go through as well, which is why the wrapper never shuts the output
+ * down ([EndableSocket.shutdownOutput]) and ends the reads when the socket is closed.
+ *
  * Only the overload that layers TLS over a connected socket does all this: it is the only one OkHttp calls.
  * Everything else is the wrapped factory's.
  */
@@ -238,17 +242,23 @@ internal class EndableSocket(private val socket: Socket) : Socket() {
 
     override fun getReuseAddress(): Boolean = socket.reuseAddress
 
-    override fun close() = socket.close()
+    /** Ends the reads first: a read that the close fails is the end of the connection, not a broken one. */
+    override fun close() {
+        ended = true
+        socket.close()
+    }
 
     override fun shutdownInput() = socket.shutdownInput()
 
     /**
-     * Once ended, nothing: OkHttp shuts the output down before it closes the TLS socket, and the close_notify that the
-     * close sends would then fail, and with it the close (Bouncy Castle closes the socket only after the alert).
+     * Nothing, ever. OkHttp shuts the output down when it closes an HTTP/2 connection (its writer's sink), and then
+     * closes the TLS socket. Shut down here, the output would end TCP without a close_notify, the close_notify of that
+     * close would fail, and with it the close itself: Bouncy Castle closes the socket only after the alert. The
+     * socket and OkHttp's reader thread would stay until TCP gave up, and the reader would then log a warning. That
+     * happens to every connection OkHttp gives up from another thread than the reader's, for example when a ping goes
+     * unanswered. The TLS close that follows ends the output.
      */
-    override fun shutdownOutput() {
-        if (!ended) socket.shutdownOutput()
-    }
+    override fun shutdownOutput() = Unit
 
     override fun isConnected(): Boolean = socket.isConnected
 

@@ -498,6 +498,32 @@ class TalosLogStreamTest {
     }
 
     @Test
+    fun `a connection the pings give up on is closed without a word in the log`() = runBlocking<Unit> {
+        apid.answer("/machine.MachineService/Version", version)
+        JulCapture().use { log ->
+            SilentPath(apid.endpoint.port).use { path ->
+                var sockets: ClientSockets? = null
+                val endpoints = listOf(TalosEndpoint("127.0.0.1", path.port))
+                TalosClients.create(endpoints, TestPki.pem(pki.ca), identity, 5.seconds, 5.seconds, 64, keepalive = 1.seconds) { _, s ->
+                    sockets = s
+                }.use { talos ->
+                    assertEquals("v1", talos.version().tag)
+                    assertEquals(1, sockets!!.openSockets())
+
+                    // The peer freezes: OkHttp's pinger gives the connection up after a ping without an answer, from
+                    // its own thread, not the reader's. The socket must go with it, not when TCP gives up.
+                    path.swallow()
+                    val deadline = System.nanoTime() + 8_000_000_000
+                    while (sockets!!.openSockets() > 0 && System.nanoTime() < deadline) delay(20)
+                    assertEquals(0, sockets!!.openSockets(), "the socket of the connection given up is closed")
+                    delay(300)
+                    assertEquals(emptyList(), log.atLeast(Level.WARNING))
+                }
+            }
+        }
+    }
+
+    @Test
     fun `a connection that died without a word ends a followed stream`() = runBlocking<Unit> {
         val streams = apid.stream("/machine.MachineService/Logs")
         SilentPath(apid.endpoint.port).use { path ->
