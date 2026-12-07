@@ -80,6 +80,9 @@ Tested:
 
 Not there yet: write calls (reboot, upgrade, apply-config), streaming logs and events, `nodes` fan-out in one call.
 
+What 1.0 needs is in [docs/ROADMAP.md](docs/ROADMAP.md). Which Talos versions each release was tested against is in
+[docs/COMPATIBILITY.md](docs/COMPATIBILITY.md).
+
 ## Security
 
 Report vulnerabilities privately, see [SECURITY.md](SECURITY.md).
