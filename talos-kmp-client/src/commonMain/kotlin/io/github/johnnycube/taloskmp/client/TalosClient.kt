@@ -66,8 +66,8 @@ public interface TalosClient : AutoCloseable {
     public suspend fun clusterMembers(node: String? = null): List<ClusterMember>
 
     /**
-     * The ids of the logs [node] keeps, sorted: what [logs] takes in [LogNamespace.SYSTEM]. Not the same list as
-     * [services]: `controller-runtime` or `dns-resolve-cache` are logs but not services.
+     * The ids of the logs [node] keeps, sorted: what [logs] takes. Not the same list as [services]:
+     * `controller-runtime` or `dns-resolve-cache` are logs but not services.
      */
     public suspend fun logIds(node: String? = null): List<String>
 
@@ -86,7 +86,6 @@ public interface TalosClient : AutoCloseable {
         node: String? = null,
         follow: Boolean = false,
         tailLines: Int? = null,
-        namespace: LogNamespace = LogNamespace.SYSTEM,
         limits: LogLimits = LogLimits.DEFAULT,
     ): Flow<LogLine>
 

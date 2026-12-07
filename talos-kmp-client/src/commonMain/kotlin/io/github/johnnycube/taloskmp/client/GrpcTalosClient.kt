@@ -202,7 +202,11 @@ public class GrpcTalosClient(
             single(response.messages, node) { it.metadata }.ids.sorted()
         }
 
-    override fun logs(
+    override fun logs(id: String, node: String?, follow: Boolean, tailLines: Int?, limits: LogLimits): Flow<LogLine> =
+        logs(id, node, follow, tailLines, LogNamespace.SYSTEM, limits)
+
+    /** [logs] of any [namespace]. */
+    internal fun logs(
         id: String,
         node: String?,
         follow: Boolean,

@@ -133,7 +133,17 @@ class TalosLogStreamTest {
         val streams = apid.stream("/machine.MachineService/Logs")
         client().use { talos ->
             val id = "kube-system/kube-apiserver-cp-01:kube-apiserver:e4209f4dad74"
-            val all = async(Dispatchers.Default) { talos.logs(id, tailLines = 0, namespace = LogNamespace.KUBERNETES).toList() }
+            // Not in the public API yet, see docs/ROADMAP.md.
+            val all = async(Dispatchers.Default) {
+                (talos as GrpcTalosClient).logs(
+                    id,
+                    null,
+                    follow = false,
+                    tailLines = 0,
+                    LogNamespace.KUBERNETES,
+                    LogLimits.DEFAULT,
+                ).toList()
+            }
             streams.next().end()
             assertEquals(emptyList(), all.await())
             assertEquals(

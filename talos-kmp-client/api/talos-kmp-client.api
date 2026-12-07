@@ -77,7 +77,7 @@ public final class io/github/johnnycube/taloskmp/client/GrpcTalosClient : io/git
 	public fun hostname (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun loadAverage (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun logIds (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public fun logs (Ljava/lang/String;Ljava/lang/String;ZLjava/lang/Integer;Lio/github/johnnycube/taloskmp/client/LogNamespace;Lio/github/johnnycube/taloskmp/client/LogLimits;)Lkotlinx/coroutines/flow/Flow;
+	public fun logs (Ljava/lang/String;Ljava/lang/String;ZLjava/lang/Integer;Lio/github/johnnycube/taloskmp/client/LogLimits;)Lkotlinx/coroutines/flow/Flow;
 	public fun machineStatus (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun memory (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun services (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -107,8 +107,6 @@ public final class io/github/johnnycube/taloskmp/client/LogLimits {
 	public static final field Companion Lio/github/johnnycube/taloskmp/client/LogLimits$Companion;
 	public static final field DEFAULT_MAX_BUFFERED_BYTES I
 	public static final field DEFAULT_MAX_LINE_BYTES I
-	public static final field LINE_OVERHEAD_BYTES I
-	public static final field MIN_LINE_BYTES I
 	public fun <init> ()V
 	public fun <init> (II)V
 	public synthetic fun <init> (IIILkotlin/jvm/internal/DefaultConstructorMarker;)V
@@ -137,14 +135,6 @@ public final class io/github/johnnycube/taloskmp/client/LogLine {
 	public final fun getTruncated ()Z
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
-}
-
-public final class io/github/johnnycube/taloskmp/client/LogNamespace : java/lang/Enum {
-	public static final field KUBERNETES Lio/github/johnnycube/taloskmp/client/LogNamespace;
-	public static final field SYSTEM Lio/github/johnnycube/taloskmp/client/LogNamespace;
-	public static fun getEntries ()Lkotlin/enums/EnumEntries;
-	public static fun valueOf (Ljava/lang/String;)Lio/github/johnnycube/taloskmp/client/LogNamespace;
-	public static fun values ()[Lio/github/johnnycube/taloskmp/client/LogNamespace;
 }
 
 public final class io/github/johnnycube/taloskmp/client/MachineStage : java/lang/Enum {
@@ -246,8 +236,8 @@ public abstract interface class io/github/johnnycube/taloskmp/client/TalosClient
 	public static synthetic fun loadAverage$default (Lio/github/johnnycube/taloskmp/client/TalosClient;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public abstract fun logIds (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun logIds$default (Lio/github/johnnycube/taloskmp/client/TalosClient;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
-	public abstract fun logs (Ljava/lang/String;Ljava/lang/String;ZLjava/lang/Integer;Lio/github/johnnycube/taloskmp/client/LogNamespace;Lio/github/johnnycube/taloskmp/client/LogLimits;)Lkotlinx/coroutines/flow/Flow;
-	public static synthetic fun logs$default (Lio/github/johnnycube/taloskmp/client/TalosClient;Ljava/lang/String;Ljava/lang/String;ZLjava/lang/Integer;Lio/github/johnnycube/taloskmp/client/LogNamespace;Lio/github/johnnycube/taloskmp/client/LogLimits;ILjava/lang/Object;)Lkotlinx/coroutines/flow/Flow;
+	public abstract fun logs (Ljava/lang/String;Ljava/lang/String;ZLjava/lang/Integer;Lio/github/johnnycube/taloskmp/client/LogLimits;)Lkotlinx/coroutines/flow/Flow;
+	public static synthetic fun logs$default (Lio/github/johnnycube/taloskmp/client/TalosClient;Ljava/lang/String;Ljava/lang/String;ZLjava/lang/Integer;Lio/github/johnnycube/taloskmp/client/LogLimits;ILjava/lang/Object;)Lkotlinx/coroutines/flow/Flow;
 	public abstract fun machineStatus (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun machineStatus$default (Lio/github/johnnycube/taloskmp/client/TalosClient;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public abstract fun memory (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -266,7 +256,7 @@ public final class io/github/johnnycube/taloskmp/client/TalosClient$DefaultImpls
 	public static synthetic fun hostname$default (Lio/github/johnnycube/taloskmp/client/TalosClient;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public static synthetic fun loadAverage$default (Lio/github/johnnycube/taloskmp/client/TalosClient;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public static synthetic fun logIds$default (Lio/github/johnnycube/taloskmp/client/TalosClient;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
-	public static synthetic fun logs$default (Lio/github/johnnycube/taloskmp/client/TalosClient;Ljava/lang/String;Ljava/lang/String;ZLjava/lang/Integer;Lio/github/johnnycube/taloskmp/client/LogNamespace;Lio/github/johnnycube/taloskmp/client/LogLimits;ILjava/lang/Object;)Lkotlinx/coroutines/flow/Flow;
+	public static synthetic fun logs$default (Lio/github/johnnycube/taloskmp/client/TalosClient;Ljava/lang/String;Ljava/lang/String;ZLjava/lang/Integer;Lio/github/johnnycube/taloskmp/client/LogLimits;ILjava/lang/Object;)Lkotlinx/coroutines/flow/Flow;
 	public static synthetic fun machineStatus$default (Lio/github/johnnycube/taloskmp/client/TalosClient;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public static synthetic fun memory$default (Lio/github/johnnycube/taloskmp/client/TalosClient;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public static synthetic fun services$default (Lio/github/johnnycube/taloskmp/client/TalosClient;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;

@@ -57,8 +57,6 @@ which closes the call; without it the flow completes at the end of what the node
   again and chooses `tailLines` for the overlap. Talos has no "since" and lines carry no id.
 - A followed stream has no deadline, because a log may be quiet for hours. A connection that dies silently is not
   noticed: cancel and collect again when the network changes.
-- `LogNamespace.KUBERNETES` reads a Kubernetes container's log through the node, by the container id
-  `talosctl containers --namespace cri` shows.
 
 The KDoc of `TalosClient` has the details.
 
@@ -109,8 +107,8 @@ Tested:
 - iOS: compiled. There is no iOS transport yet (Wire's gRPC client has no HTTP/2 engine there): `GrpcTalosClient`
   works with a `GrpcClient` the consumer provides.
 
-Not there yet: write calls (reboot, upgrade, apply-config), the event stream, listing containers, `nodes` fan-out in
-one call.
+Not there yet: write calls (reboot, upgrade, apply-config), the event stream, the logs of Kubernetes containers and
+listing them, `nodes` fan-out in one call.
 
 What 1.0 needs is in [docs/ROADMAP.md](docs/ROADMAP.md). Which Talos versions each release was tested against is in
 [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md).

@@ -17,8 +17,11 @@ public data class LogLine(
     public val skippedBefore: Int = 0,
 )
 
-/** Where a log lives on a node, what `talosctl logs --namespace` selects. */
-public enum class LogNamespace {
+/**
+ * Where a log lives on a node, what `talosctl logs --namespace` selects. Not public yet: it comes back together with
+ * a call that lists the containers, see docs/ROADMAP.md.
+ */
+internal enum class LogNamespace {
     /**
      * Logs Talos keeps itself: the services (`kubelet`, `etcd`, `apid`, ...) and a few more (`controller-runtime`,
      * `dns-resolve-cache`, ...). [TalosClient.logIds] lists them.
@@ -28,8 +31,7 @@ public enum class LogNamespace {
     /**
      * Logs of Kubernetes containers, read on the node through the CRI (`talosctl logs --namespace cri`), which
      * works when the Kubernetes API does not. The id is the container's as `talosctl containers --namespace cri`
-     * shows it, `namespace/pod:container:id`; this client does not list them yet. A line is as the CRI wrote it:
-     * `time stream tag text`.
+     * shows it, `namespace/pod:container:id`. A line is as the CRI wrote it: `time stream tag text`.
      */
     KUBERNETES,
 }
@@ -72,10 +74,10 @@ public class LogLimits(
         public const val DEFAULT_MAX_BUFFERED_BYTES: Int = 4 * 1024 * 1024
 
         /** What a waiting line counts on top of its text, so that a flood of empty lines is bounded too. */
-        public const val LINE_OVERHEAD_BYTES: Int = 64
+        internal const val LINE_OVERHEAD_BYTES: Int = 64
 
         /** The smallest [maxLineBytes]: room for one UTF-8 character. */
-        public const val MIN_LINE_BYTES: Int = 4
+        internal const val MIN_LINE_BYTES: Int = 4
 
         /** The largest [maxLineBytes]. A line is held whole while it is read. */
         internal const val MAX_LINE_BYTES: Int = 1024 * 1024

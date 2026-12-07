@@ -7,7 +7,7 @@ app's roadmap is `../poctos/docs/ROADMAP.md`, its tasks are in the maintainer's 
 
 | Item | State today | Open |
 | --- | --- | --- |
-| Followed streams: logs and dmesg | The client reads a server stream to its end, capped; there is no logs and no dmesg call | Calls that follow a stream until the caller cancels |
+| Followed streams: logs and dmesg | `logs`, `dmesg` and `logIds` since 0.2.0: flows of lines that follow until the collector is cancelled, for the logs a node keeps itself (services and the kernel) | Logs of Kubernetes containers, held back: the plumbing is there (`LogNamespace`, internal), but nothing lists the container ids and talosctl has a third namespace by now. It becomes public together with a `containers(node)` call when poctos needs container logs |
 | Resource get and list | Two fixed resources: the machine status and the cluster members | Get and list of a resource type the caller names, as `talosctl get` does |
 | Write calls: reboot, shutdown, upgrade | None; the rule is read calls only until a consumer needs writes | One method per call, never a generic "call anything" (`CONTRIBUTING.md`). `machine.MachineService/Upgrade` is deprecated in the vendored v1.14.7 files, with removal announced for v1.18 and the `LifecycleService` as replacement; the upgrade call has to account for that |
 | Tested against the three newest Talos minors | `LiveTalosTest`, by hand, against one docker cluster | The live test against a cluster of each of the three newest Talos minors, in CI. The window is decided; tool and workflow are proposed, see `docs/COMPATIBILITY.md`, "Plan" |
