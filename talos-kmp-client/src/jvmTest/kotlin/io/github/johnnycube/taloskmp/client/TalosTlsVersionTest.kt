@@ -56,8 +56,8 @@ class TalosTlsVersionTest {
             assertFailsWith<TalosException.Unavailable> { client(TalosEndpoint("127.0.0.1", server.localPort)).use { it.version() } }
             val offer = ClientHello.parse(hello.get(5, TimeUnit.SECONDS))
             assertEquals(listOf(0x0304), offer.versions, "supported_versions")
-            assertTrue(offer.cipherSuites.isNotEmpty())
-            assertTrue(offer.cipherSuites.all { it in TLS_13_SUITES }, "cipher suites: ${offer.cipherSuites.map { "%04x".format(it) }}")
+            // TLS_AES_128_GCM_SHA256, TLS_AES_256_GCM_SHA384, TLS_CHACHA20_POLY1305_SHA256 (RFC 8446, B.4): Go's.
+            assertEquals(listOf(0x1301, 0x1302, 0x1303), offer.cipherSuites, "cipher suites")
         }
     }
 
@@ -202,8 +202,5 @@ class TalosTlsVersionTest {
 
     private companion object {
         const val SUPPORTED_VERSIONS = 43
-
-        /** TLS_AES_128_GCM_SHA256 to TLS_AES_128_CCM_8_SHA256 (RFC 8446, B.4). */
-        val TLS_13_SUITES = 0x1301..0x1305
     }
 }
