@@ -27,6 +27,8 @@ import dev.talos.api.resource.definitions.enums.RuntimeMachineStage
 import dev.talos.api.resource.definitions.runtime.MachineStatusSpec
 import dev.talos.api.resource.definitions.runtime.MachineStatusStatus
 import io.github.johnnycube.taloskmp.config.Talosconfig
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import mockwebserver3.MockResponse
 import okio.ByteString.Companion.toByteString
@@ -247,6 +249,24 @@ class TalosClientTest {
         }
         val talos = TalosClients.create(listOf(apid.endpoint), TestPki.pem(pki.ca), identity, callTimeout = 300.milliseconds)
         assertFailsWith<TalosException.DeadlineExceeded> { talos.use { it.version() } }
+    }
+
+    @Test
+    fun `a list that does not end in time is DeadlineExceeded and its call is closed`() = runBlocking<Unit> {
+        val streams = apid.stream("/cosi.resource.State/List")
+        val talos = TalosClients.create(listOf(apid.endpoint), TestPki.pem(pki.ca), identity, callTimeout = 1.seconds)
+        talos.use {
+            val members = async(Dispatchers.Default) { runCatching { talos.clusterMembers() } }
+            val stream = streams.next()
+            // The server keeps sending, so only the deadline of the call ends it.
+            val member = ListResponse(Resource(CosiMetadata(id = "n"), Spec(proto_spec = MemberSpec(hostname = "n").encodeByteString())))
+            val sender = async(Dispatchers.IO) {
+                repeat(100) { if (stream.awaitClientGone(seconds = 0) || !stream.send(member)) return@async else Thread.sleep(50) }
+            }
+            assertFailsWith<TalosException.DeadlineExceeded> { members.await().getOrThrow() }
+            assertTrue(stream.awaitClientGone(), "the client reset the stream it gave up")
+            sender.await()
+        }
     }
 
     @Test

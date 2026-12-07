@@ -5,9 +5,12 @@ import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import mockwebserver3.RecordedRequest
+import mockwebserver3.SocketHandler
 import okhttp3.Headers.Companion.headersOf
 import okhttp3.Protocol
 import okio.Buffer
+import okio.IOException
+import okio.buffer
 import org.bouncycastle.jsse.provider.BouncyCastleJsseProvider
 import java.net.Socket
 import java.security.KeyStore
@@ -16,6 +19,9 @@ import java.security.PrivateKey
 import java.security.SecureRandom
 import java.security.cert.X509Certificate
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
 import javax.net.ssl.SSLContext
 import javax.net.ssl.SSLEngine
 import javax.net.ssl.TrustManagerFactory
@@ -64,6 +70,33 @@ internal class FakeApid(pki: TestPki, clientCa: TestPki = pki) : AutoCloseable {
 
     fun answer(method: String, vararg messages: Message<*, *>) = on(method) { ok(*messages) }
 
+    /**
+     * Answers [method] with a stream the test drives. Every call gets its own [FakeStream], in the order of the
+     * calls; [status] and [message] are the trailers each sends when it ends. apid sends the response headers of a
+     * stream with its first message: [headersDelayMillis] holds them back like that.
+     */
+    fun stream(method: String, status: Int = 0, message: String? = null, headersDelayMillis: Long = 0): FakeStreams {
+        val streams = FakeStreams()
+        on(method) {
+            val trailers = if (message ==
+                null
+            ) {
+                headersOf("grpc-status", "$status")
+            } else {
+                headersOf("grpc-status", "$status", "grpc-message", message)
+            }
+            MockResponse.Builder()
+                .addHeader("content-type", "application/grpc")
+                .socketHandler(streams.open())
+                // A response without a body says "Content-Length: 0"; this one has a body of unknown length.
+                .removeHeader("Content-Length")
+                .headersDelay(headersDelayMillis, TimeUnit.MILLISECONDS)
+                .trailers(trailers)
+                .build()
+        }
+        return streams
+    }
+
     override fun close() = server.close()
 
     private class ServerKeyManager(
@@ -104,5 +137,93 @@ internal class FakeApid(pki: TestPki, clientCa: TestPki = pki) : AutoCloseable {
             .body(Buffer())
             .trailers(headersOf("grpc-status", code.toString(), "grpc-message", message))
             .build()
+    }
+}
+
+/** The streams of one method, in the order the calls arrived. */
+internal class FakeStreams {
+    private val opened = LinkedBlockingQueue<FakeStream>()
+
+    fun open(): FakeStream = FakeStream().also { opened += it }
+
+    /** The stream of the next call, waiting for the call to arrive. */
+    fun next(): FakeStream = checkNotNull(opened.poll(10, TimeUnit.SECONDS)) { "no call arrived" }
+}
+
+/**
+ * One response stream, as apid keeps one open for a followed log: the response headers are out, messages go out when
+ * the test says so, and the test sees the client leave (it resets the HTTP/2 stream when its call is cancelled).
+ */
+internal class FakeStream : SocketHandler {
+    private sealed interface Step {
+        class Send(val frames: Buffer, val written: CountDownLatch) : Step
+
+        data object End : Step
+
+        data object Break : Step
+    }
+
+    private val steps = LinkedBlockingQueue<Step>()
+    private val clientGone = CountDownLatch(1)
+
+    @Volatile
+    private var over = false
+
+    /** Sends the messages in one write and returns when the server has written them. False when it could not. */
+    fun send(vararg messages: Message<*, *>): Boolean {
+        val frames = Buffer()
+        for (message in messages) {
+            val bytes = message.encode()
+            frames.writeByte(0).writeInt(bytes.size).write(bytes)
+        }
+        val written = CountDownLatch(1)
+        steps += Step.Send(frames, written)
+        repeat(500) {
+            if (written.await(20, TimeUnit.MILLISECONDS)) return true
+            if (over) return false
+        }
+        return false
+    }
+
+    /** Ends the stream with its trailers. */
+    fun end() {
+        steps += Step.End
+    }
+
+    /** Resets the stream without trailers, as a connection that breaks does. */
+    fun breakOff() {
+        steps += Step.Break
+    }
+
+    /** Whether the client reset the stream within [seconds]. */
+    fun awaitClientGone(seconds: Long = 5): Boolean = clientGone.await(seconds, TimeUnit.SECONDS)
+
+    override fun handle(socket: okio.Socket) {
+        val sink = socket.sink.buffer()
+        try {
+            while (true) {
+                when (val step = steps.poll(20, TimeUnit.MILLISECONDS)) {
+                    // Flushing fails once the client has reset the stream.
+                    null -> sink.flush()
+                    is Step.Send -> {
+                        sink.write(step.frames, step.frames.size)
+                        sink.flush()
+                        step.written.countDown()
+                    }
+                    Step.End -> {
+                        sink.close()
+                        return
+                    }
+                    Step.Break -> {
+                        socket.cancel()
+                        return
+                    }
+                }
+            }
+        } catch (_: IOException) {
+            clientGone.countDown()
+        } finally {
+            over = true
+        }
     }
 }

@@ -180,17 +180,23 @@ public class GrpcTalosClient(
         grpcCall.requestMetadata = metadata
         val responses = coroutineScope {
             val (send, receive) = grpcCall.executeIn(this)
-            send.send(request)
-            send.close()
-            val collected = mutableListOf<R>()
-            for (response in receive) {
-                collected += response
-                if (collected.size > MAX_STREAMED_MESSAGES) {
-                    grpcCall.cancel()
-                    throw TalosException.Protocol("the server streamed more than $MAX_STREAMED_MESSAGES messages")
+            try {
+                send.send(request)
+                send.close()
+                val collected = mutableListOf<R>()
+                for (response in receive) {
+                    collected += response
+                    if (collected.size > MAX_STREAMED_MESSAGES) {
+                        throw TalosException.Protocol("the server streamed more than $MAX_STREAMED_MESSAGES messages")
+                    }
                 }
+                collected
+            } finally {
+                // Wire cancels the HTTP call when the response channel is cancelled, and frees the thread that waits
+                // to hand over the next message. Without this a call that was given up stayed open.
+                receive.cancel()
+                grpcCall.cancel()
             }
-            collected
         }
         return map(responses)
     }
