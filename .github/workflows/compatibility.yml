@@ -120,6 +120,20 @@ jobs:
           } >> "$GITHUB_OUTPUT"
           cat "$GITHUB_OUTPUT"
 
+      # Never fails the run: a warning when a Talos minor newer than the window's newest is released. Only release tags
+      # vX.Y.Z count, no alpha, beta or rc.
+      - name: Look for a newer Talos minor
+        continue-on-error: true
+        timeout-minutes: 2
+        run: |
+          newest=$(jq -r '[.talos[].minor] | sort_by(split(".") | map(tonumber)) | last' compatibility/versions.json)
+          released=$(git ls-remote --tags --refs https://github.com/siderolabs/talos 'refs/tags/v*' \
+            | sed -n 's|.*refs/tags/v\([0-9]*\.[0-9]*\)\.[0-9]*$|\1|p' | sort -t. -k1,1n -k2,2n | tail -n 1)
+          echo "Newest minor of the window: $newest. Newest released minor: ${released:-unknown}."
+          if [ -n "$released" ] && [ "$(printf '%s\n%s\n' "$newest" "$released" | sort -t. -k1,1n -k2,2n | tail -n 1)" != "$newest" ]; then
+            echo "::warning::Talos $released is released; the window ends at $newest. Move it in compatibility/versions.json."
+          fi
+
   live:
     name: Talos ${{ matrix.talos.minor }}
     needs: versions
