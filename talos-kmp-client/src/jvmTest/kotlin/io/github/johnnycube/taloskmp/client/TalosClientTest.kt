@@ -30,6 +30,7 @@ import io.github.johnnycube.taloskmp.config.Talosconfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import mockwebserver3.MockResponse
 import okio.ByteString.Companion.toByteString
 import java.net.ServerSocket
@@ -249,6 +250,21 @@ class TalosClientTest {
         }
         val talos = TalosClients.create(listOf(apid.endpoint), TestPki.pem(pki.ca), identity, callTimeout = 300.milliseconds)
         assertFailsWith<TalosException.DeadlineExceeded> { talos.use { it.version() } }
+    }
+
+    @Test
+    fun `the caller's own timeout stays the caller's`() = runBlocking<Unit> {
+        apid.on("/machine.MachineService/Version") {
+            FakeApid.ok(VersionResponse()).newBuilder().headersDelay(3, java.util.concurrent.TimeUnit.SECONDS).build()
+        }
+        val streams = apid.stream("/cosi.resource.State/List")
+        // The call timeout is far away: what ends these calls is the timeout around them, and that is not a
+        // failure of the call.
+        TalosClients.create(listOf(apid.endpoint), TestPki.pem(pki.ca), identity, callTimeout = 20.seconds).use { talos ->
+            assertEquals(null, withTimeoutOrNull(300.milliseconds) { talos.version() })
+            assertEquals(null, withTimeoutOrNull(300.milliseconds) { talos.clusterMembers() })
+            assertTrue(streams.next().awaitClientGone())
+        }
     }
 
     @Test

@@ -391,6 +391,9 @@ public class GrpcTalosClient(
                 preferred = index
                 return result
             } catch (e: TimeoutCancellationException) {
+                // A timeout the caller put around the call cancels this coroutine and arrives as the same exception.
+                // It is the caller's, not a deadline of the call.
+                currentCoroutineContext().ensureActive()
                 throw TalosException.DeadlineExceeded("$endpoint did not answer within $callTimeout")
             } catch (e: CancellationException) {
                 throw e
