@@ -416,7 +416,9 @@ public class GrpcTalosClient(
                 val unavailable = when {
                     closed.isCompleted -> TalosException.Unavailable("the client was closed")
                     delivered -> TalosException.Unavailable("the stream from $endpoint broke: $why", e)
-                    else -> TalosException.Unavailable("cannot reach $endpoint: $why", e)
+                    // The node sends nothing, not even response headers, before the first message: an endpoint
+                    // that is out of reach and a quiet stream that broke look the same from here.
+                    else -> TalosException.Unavailable("cannot reach $endpoint, or its stream broke before the first message: $why", e)
                 }
                 if (!delivered && !closed.isCompleted) {
                     // Nothing was delivered, so nothing is repeated: the next endpoint may answer.

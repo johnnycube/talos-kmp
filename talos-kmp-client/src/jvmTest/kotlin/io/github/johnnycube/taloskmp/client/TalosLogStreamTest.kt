@@ -264,6 +264,35 @@ class TalosLogStreamTest {
     }
 
     @Test
+    fun `a quiet stream that breaks before its first message moves on to the next endpoint`() = runBlocking<Unit> {
+        // Nothing was delivered, so nothing is repeated; and from the client a stream that breaks before the node
+        // sent anything looks like an endpoint out of reach.
+        FakeApid(pki).use { second ->
+            val first = apid.stream("/machine.MachineService/Logs")
+            val next = second.stream("/machine.MachineService/Logs")
+            client(apid.endpoint, second.endpoint).use { talos ->
+                val (lines, end) = collect(talos.logs("kubelet", follow = true, tailLines = 0))
+                first.next().breakOff()
+                val stream = next.next()
+                stream.send(data("from the second endpoint\n"))
+                assertEquals("from the second endpoint", lines.next().text)
+                end.cancelAndJoin()
+            }
+        }
+        // With no other endpoint it is a failure, and the message does not claim more than is known.
+        val only = apid.stream("/machine.MachineService/Dmesg")
+        client().use { talos ->
+            val (_, end) = collect(talos.dmesg(follow = true, tail = true))
+            only.next().breakOff()
+            val error = assertFailsWith<TalosException.Unavailable> { end.await().getOrThrow() }
+            assertTrue(
+                error.message!!.startsWith("cannot reach ${apid.endpoint}, or its stream broke before the first message: "),
+                error.message,
+            )
+        }
+    }
+
+    @Test
     fun `an unreachable endpoint is skipped and the next one remembered`() = runBlocking<Unit> {
         val closed = ServerSocket(0).use { TalosEndpoint("127.0.0.1", it.localPort) }
         val streams = apid.stream("/machine.MachineService/Logs")
