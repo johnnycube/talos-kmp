@@ -1,0 +1,91 @@
+{
+  "minor": "1.13",
+  "attempt": 1,
+  "commit": "12194ea6d95e07041b31c1526b1360e1012f1ee5",
+  "talosctl": "v1.13.13",
+  "image": "ghcr.io/siderolabs/talos:v1.13.13@sha256:a05153bc124aaafe086b7e8ef41d5dfaa0e70067ac75d824c456dcb417a2b9ff",
+  "role": "os:reader",
+  "server": "v1.13.13",
+  "verdict": "tested",
+  "missingClasses": [],
+  "tests": [
+    {
+      "class": "LiveTalosTest",
+      "name": "serviceLogsEndOrStayOpenWhenFollowed",
+      "result": "passed",
+      "seconds": 5.291
+    },
+    {
+      "class": "LiveTalosTest",
+      "name": "etcdMembersOnEveryControlPlaneNode",
+      "result": "passed",
+      "seconds": 0.159
+    },
+    {
+      "class": "LiveTalosTest",
+      "name": "loadAverageOfEveryNode",
+      "result": "passed",
+      "seconds": 0.139
+    },
+    {
+      "class": "LiveTalosTest",
+      "name": "hostnameOfEveryNode",
+      "result": "passed",
+      "seconds": 0.191
+    },
+    {
+      "class": "LiveTalosTest",
+      "name": "logIdsOfEveryNode",
+      "result": "passed",
+      "seconds": 0.137
+    },
+    {
+      "class": "LiveTalosTest",
+      "name": "closesItsConnectionsWithoutAWordInTheLog",
+      "result": "passed",
+      "seconds": 0.653
+    },
+    {
+      "class": "LiveTalosTest",
+      "name": "clusterMembersListsEveryNodeWithAControlPlane",
+      "result": "passed",
+      "seconds": 0.08
+    },
+    {
+      "class": "LiveTalosTest",
+      "name": "memoryOfEveryNode",
+      "result": "passed",
+      "seconds": 0.128
+    },
+    {
+      "class": "LiveTalosTest",
+      "name": "etcdStatusOnEveryControlPlaneNode",
+      "result": "passed",
+      "seconds": 0.107
+    },
+    {
+      "class": "LiveTalosTest",
+      "name": "theKernelLogEndsOrIsFollowedFromTheTail",
+      "result": "passed",
+      "seconds": 3.239
+    },
+    {
+      "class": "LiveTalosTest",
+      "name": "servicesOfEveryNode",
+      "result": "passed",
+      "seconds": 0.098
+    },
+    {
+      "class": "LiveTalosTest",
+      "name": "versionOfEveryNode",
+      "result": "passed",
+      "seconds": 0.083
+    },
+    {
+      "class": "LiveTalosTest",
+      "name": "machineStatusOfEveryNode",
+      "result": "passed",
+      "seconds": 0.124
+    }
+  ]
+}

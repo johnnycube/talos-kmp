@@ -18,9 +18,11 @@ A cell has one of three states:
 | --- | --- | --- | --- | --- |
 | 0.1.0 | not supported | expected (?) | expected (?) | expected (1) |
 | 0.1.1 | not supported | expected (?) | expected (?) | expected (2) |
+| 0.2.0 | not supported | tested (3) | tested (3) | tested (3) |
 | next (`main`) | not supported | expected (?) | expected (?) | expected |
 
-No cell is "tested": no live run has been recorded with its server version so far.
+The row of 0.2.0 is the first with "tested" cells: a run of the test matrix on GitHub, with its result files
+committed (3). The cells of 0.1.0 and 0.1.1 have no recorded run.
 
 The three numbered columns are the three newest Talos minors: the window talos-kmp tests, decided by the owner on 7
 December 2026. Older versions are outside the tested range; nothing is promised for them. 1.14 is the newest minor
@@ -43,6 +45,16 @@ not recorded. That they ran on 1.14 is taken from three facts: `talosctl cluster
 own version unless told otherwise, and `talosctl` on that machine is v1.14.7; the README records a check by hand on
 the Android emulator against "a Talos v1.14.7 node"; the protocol files are vendored from v1.14.7. The test matrix
 replaces this with a recorded version per run.
+
+3. 0.2.0 on 1.12, 1.13 and 1.14: run 47893352104 of `compatibility.yml` on GitHub, attempt 1, on 7 December 2026,
+   for commit 12194ea, the parent of the release commit of 0.2.0. The release commit changes the version number and
+   the documentation and adds the result files; it changes no code. All 13 tests of `LiveTalosTest` passed on each
+   minor, with an `os:reader` talosconfig; the nodes reported v1.12.12, v1.13.13 and v1.14.7 through `Version`. The
+   result files of that run, unchanged, are `docs/compatibility/0.2.0/1.12.json`, `1.13.json` and `1.14.json`: the
+   library commit, the `talosctl` version, the image, the role, the server version and the result per test.
+   `python3 compatibility/results.py summary --results docs/compatibility/0.2.0 --commit
+   12194ea6d95e07041b31c1526b1360e1012f1ee5 1.12 1.13 1.14` prints the summary from them. The push of the release
+   commit to `main` starts the matrix again, on that commit: its green run is the gate for the tag (see "Plan").
 
 `ci.yml` does not set `TALOS_KMP_IT_TALOSCONFIG`, so the build skips the live test. The workflow
 `compatibility.yml` runs it against every supported minor, see "The test matrix".
@@ -108,8 +120,8 @@ attempt `n` and the test reports; GitHub keeps it 90 days. Nothing is committed 
 
 A result file names the library commit, the `talosctl` version, the image, the role of the talosconfig and the
 Talos tag every node reports through `Version`; the job fails when that minor is not the column's. A green run is
-"tested" for that commit only. The matrix above stays as it is until results are committed at a release, see
-"Plan", part 2.
+"tested" for that commit only. The matrix above changes only when results are committed at a release, as for
+0.2.0, see "Plan", part 2.
 
 **A rerun.** "Re-run failed jobs" runs the failed minors and the job "Summary" again, as attempt 2 (3, ...) of the
 same run, for the same commit. Each attempt uploads its own artifact, and the summary takes the newest attempt of
@@ -144,7 +156,7 @@ What the library asks of a Talos machine. Since when Talos has each call or reso
 
 | What | Used by | Notes |
 | --- | --- | --- |
-| apid on port 50000: gRPC over HTTP/2, mutual TLS 1.3, server certificates signed with Ed25519, the `node` metadata | Every call | The transport runs on Bouncy Castle's JSSE. Since `main` after 0.1.1 the client offers TLS 1.3 alone, with `TLS_AES_128_GCM_SHA256`, `TLS_AES_256_GCM_SHA384` and `TLS_CHACHA20_POLY1305_SHA256` (the TLS 1.3 suites of Go's TLS); 0.1.0 and 0.1.1 also offered TLS 1.2. A server without TLS 1.3 fails with `TalosException.TlsVersionUnsupported`. apid of Talos v1.14.7 speaks TLS 1.3 and refuses TLS 1.2 with a `protocol_version` alert (`openssl s_client` against a throwaway docker cluster, 7 December 2026); 1.12 and 1.13 were not checked (?). A Talos version that changed the port, the TLS version or the routing by `node` would break every call |
+| apid on port 50000: gRPC over HTTP/2, mutual TLS 1.3, server certificates signed with Ed25519, the `node` metadata | Every call | The transport runs on Bouncy Castle's JSSE. Since 0.2.0 the client offers TLS 1.3 alone, with `TLS_AES_128_GCM_SHA256`, `TLS_AES_256_GCM_SHA384` and `TLS_CHACHA20_POLY1305_SHA256` (the TLS 1.3 suites of Go's TLS); 0.1.0 and 0.1.1 also offered TLS 1.2. A server without TLS 1.3 fails with `TalosException.TlsVersionUnsupported`. apid of Talos v1.14.7 speaks TLS 1.3 and refuses TLS 1.2 with a `protocol_version` alert (`openssl s_client` against a throwaway docker cluster, 7 December 2026); 1.12 and 1.13 were not checked (?). A Talos version that changed the port, the TLS version or the routing by `node` would break every call |
 | `machine.MachineService/Version` | `version` | |
 | `machine.MachineService/Hostname` | `hostname` | |
 | `machine.MachineService/ServiceList` | `services` | |
@@ -208,9 +220,10 @@ Built, see "The test matrix" above: `compatibility.yml` with `talosctl cluster c
   that.
 - At a release the result files of the run for the release candidate are committed under
   `docs/compatibility/<version>/`, in the release commit, together with the regenerated table. The files name the
-  commit they tested.
+  commit they tested. Done by hand for 0.2.0: its files are committed and its row written from them, since the
+  script does not exist yet.
 - Rows of released versions are frozen at the release: they are generated from the committed files of that version
-  and never rewritten. The rows of 0.1.0 and 0.1.1 stay as written above. The row "next" comes from the latest
+  and never rewritten. The rows of 0.1.0, 0.1.1 and 0.2.0 stay as written above. The row "next" comes from the latest
   scheduled run on `main`.
 - The notes of every release state the tested range, for example "tested against Talos 1.12 to 1.14".
 
@@ -222,5 +235,5 @@ Decided by the owner on 7 December 2026:
 - A Talos version is dropped only in a minor release of the library.
 - The supported range is part of the 1.0 promise.
 
-Until results are committed at a release (part 2), the matrix says "expected"; the latest run of
-`compatibility.yml` says what is tested for the commit it ran on.
+A cell says "tested" only with results committed at a release (part 2), as for 0.2.0; otherwise it says
+"expected", and the latest run of `compatibility.yml` says what is tested for the commit it ran on.

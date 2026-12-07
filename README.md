@@ -112,9 +112,33 @@ close and is then closed outright. On Android this is not checked here; the chec
 
 ## Status
 
-Version 0.1.1, not published to a Maven repository: consume it as an included build. 0.1.1 reads the machine status
-under its real resource id (`machine`), which 0.1.0 got wrong. The API may change in any 0.x release; `api/` in each
-module records it.
+Version 0.2.0, not published to a Maven repository: consume it as an included build. The API may change in any 0.x
+release; `api/` in each module records it. Tested against Talos 1.12 to 1.14, see
+[docs/COMPATIBILITY.md](docs/COMPATIBILITY.md).
+
+0.2.0:
+
+- Log streams: `logs`, `dmesg` and `logIds`, see "Log streams". A client runs up to 64 log streams at a time
+  (`maxLogStreams`); `LogLimits` bounds a line and the text waiting for a slow collector.
+- TLS 1.3 alone, with the three TLS 1.3 suites of Go's TLS. 0.1.1 also offered TLS 1.2 and its suites. A server
+  that does not speak TLS 1.3 fails with the new `TalosException.TlsVersionUnsupported`, a kind of `Unavailable`.
+- When no endpoint answers, the failure reported carries those of the other endpoints as suppressed exceptions,
+  for calls and for streams. Before, they were dropped.
+- Closing a client closes its connections within moments, each with a TLS close_notify, and on the JVM without a
+  warning in the log. Before, a connection in use at that moment stayed open for up to five minutes.
+- The client pings its connections every six minutes; a connection that died silently fails its calls within about
+  12 minutes, and its socket is closed.
+- An endpoint that accepts the connection and then says nothing in TLS is skipped after the connect timeout. Before,
+  the call ended with `DeadlineExceeded` and the next endpoint was never tried.
+- A timeout the caller puts around a call (`withTimeout`) is the caller's again. Before, the call threw
+  `DeadlineExceeded` for it.
+- A list call that is given up closes its HTTP/2 stream.
+- API: `TalosClient` has `logs`, `dmesg` and `logIds`; `TalosClients.create` has a new last parameter,
+  `maxLogStreams`; `GrpcTalosClient` has a second constructor that takes a `TalosTransport` per endpoint (the
+  client for calls and the client for streams), and the constructor of 0.1.1 is unchanged. `Unavailable` is open for
+  `TlsVersionUnsupported`; only this library may subclass it.
+
+0.1.1 reads the machine status under its real resource id (`machine`), which 0.1.0 got wrong.
 
 Tested:
 
@@ -131,7 +155,8 @@ Tested:
   kubelet and the kernel log of a control plane node, and closes a client while it follows a log, which must leave
   nothing in the log, when `TALOS_KMP_IT_TALOSCONFIG` names a talosconfig; reported as skipped otherwise, so the
   build skips it. The workflow `compatibility.yml` runs it against a docker cluster of each of the three newest Talos
-  minors, weekly and on changes to `main`; `docs/COMPATIBILITY.md` says where to see the latest result.
+  minors, weekly and on changes to `main`; `docs/COMPATIBILITY.md` says where to see the latest result. For 0.2.0
+  every test passed on Talos 1.12, 1.13 and 1.14; the result files are in `docs/compatibility/0.2.0/`.
 - iOS: compiled. There is no iOS transport yet (Wire's gRPC client has no HTTP/2 engine there): `GrpcTalosClient`
   works with a `GrpcClient` the consumer provides.
 
