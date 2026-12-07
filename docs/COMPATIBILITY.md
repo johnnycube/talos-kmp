@@ -43,7 +43,78 @@ own version unless told otherwise, and `talosctl` on that machine is v1.14.7; th
 the Android emulator against "a Talos v1.14.7 node"; the protocol files are vendored from v1.14.7. The test matrix
 replaces this with a recorded version per run.
 
-CI does not set `TALOS_KMP_IT_TALOSCONFIG`, so it does not run the live test (`.github/workflows/ci.yml`).
+`ci.yml` does not set `TALOS_KMP_IT_TALOSCONFIG`, so the build skips the live test. The workflow
+`compatibility.yml` runs it against every supported minor, see "The test matrix".
+
+## The test matrix
+
+`.github/workflows/compatibility.yml` creates one throwaway Talos cluster per minor of the table below, in docker on
+a GitHub-hosted runner, with one control plane and one worker node, and runs `LiveTalosTest` (`talos-kmp-client`,
+`jvmTest`) against it with an `os:reader` talosconfig. The test has one test per call of the client, each against
+every node discovery lists (the etcd calls against every control plane node), so a result says which call works on
+which minor.
+
+It runs every Monday on `main`, on every push to `main` that changes the library, its build or the test setup, and by
+hand ("Run workflow", with an optional branch, tag or commit). Not on pull requests: one run takes about 10 minutes
+on three runners at once.
+
+Talos documents docker clusters on GitHub-hosted `ubuntu-24.04` runners ("GitHub Actions" under local platforms, for
+v1.14): the runner has docker, and the workflow loads the `br_netfilter` module the pod network needs. The community
+action that page uses accepts only `talosctl` and Talos v1.14 or later, so the workflow calls `talosctl cluster
+create docker` itself. Talos registers each cluster with its default discovery service (`discovery.talos.dev`), which
+`clusterMembers` reads.
+
+### Supported versions
+
+`compatibility/versions.json` is the single source: the workflow builds its matrix from it, and the table below
+shows it. `./gradlew build` fails when the two disagree (the task `checkCompatibilityDoc` compares this table and
+the minors of the matrix header above with the file). To move the window, change the file, then this table and the
+matrix header, as the failing check prints them.
+
+<!-- compatibility/versions.json: begin -->
+| Talos | talosctl | SHA-256 of `talosctl-linux-amd64` | Talos image |
+| --- | --- | --- | --- |
+| 1.12 | `v1.12.12` | `3a3ad9fe02df94f8bcfe85a9d982991fbf510a2167fb0e5d1b2c149d6541090e` | `ghcr.io/siderolabs/talos:v1.12.12@sha256:0481b3ceed8a1096a8339f8132eef447b048ee154cd93c041d1e8d7d6889e439` |
+| 1.13 | `v1.13.13` | `05221b13cfa84eb6da3c5438cdb50910ab7dd578250fc0e22f6fef20fdf462b2` | `ghcr.io/siderolabs/talos:v1.13.13@sha256:a05153bc124aaafe086b7e8ef41d5dfaa0e70067ac75d824c456dcb417a2b9ff` |
+| 1.14 | `v1.14.7` | `823deb86e20d79f08d000b266e63e4bffc772ee80364ce405bad5659bcacfb18` | `ghcr.io/siderolabs/talos:v1.14.7@sha256:cf23135c4dc42f4031f6e68af92e312f2a1540c4071005d47ed82dbd58201cc3` |
+<!-- compatibility/versions.json: end -->
+
+Each minor uses the `talosctl` of its own release: it writes the machine configuration for that Talos version and
+picks the Kubernetes version that release supports, and `talosctl cluster create docker` has no flag for an older
+configuration contract. The sums are the ones in the release's `sha256sum.txt`; the image digest is that of the
+release's multi-platform image index on `ghcr.io`.
+
+### Reading a result
+
+The latest results are on the Actions tab of the repository, workflow "Compatibility": open a run, and its job
+"Summary" shows one row per minor; each job "Talos 1.x" shows every test. The artifact `compatibility-<minor>` of a
+run holds the result file `build/compatibility/<minor>.json` and the test reports; GitHub keeps it 90 days. Nothing
+is committed by the workflow.
+
+| Result | Meaning |
+| --- | --- |
+| **tested** | Every test of `LiveTalosTest` ran against that minor and passed |
+| **incomplete** | No test failed, but at least one was skipped. Not "tested", and the job fails |
+| **failed** | A test failed, or the test class did not run at all |
+| **no result** | The job stopped before its tests ran: `talosctl`, the image or the cluster. The job's log says which |
+
+A result file names the library commit, the `talosctl` version, the image, the role of the talosconfig and the
+Talos tag every node reports through `Version`; the job fails when that minor is not the column's. A green run is
+"tested" for that commit only. The matrix above stays as it is until results are committed at a release, see
+"Plan", part 2.
+
+To run the same by hand (needs docker; nothing goes to `~/.talos` or `~/.kube`):
+
+```
+D=$(mktemp -d)
+HOME=$D KUBECONFIG=$D/kubeconfig talosctl cluster create docker --name matrix-talos-1-14 --state $D/state \
+  --talosconfig-destination $D/talosconfig --subnet 10.5.0.0/24 --workers 1 --image <image of the table>
+HOME=$D talosctl --talosconfig $D/talosconfig -e 10.5.0.2 -n 10.5.0.2 config new $D/reader --roles os:reader
+TALOS_KMP_IT_TALOSCONFIG=$D/reader ./gradlew --no-build-cache :talos-kmp-client:jvmTest --rerun --tests '*.LiveTalosTest'
+HOME=$D talosctl cluster destroy --name matrix-talos-1-14 --state $D/state; rm -rf $D
+```
+
+Use the `talosctl` of the minor's release, as the table names it.
 
 ## What decides compatibility
 
@@ -80,43 +151,40 @@ server is a case the test matrix has to show.
 
 ## Plan
 
-The support policy in part 3 is decided. Parts 1 and 2 are PROPOSED: they are the plan for an implementation step
-and change with what that step finds.
+The support policy in part 3 is decided. Part 1 is built. Part 2 is PROPOSED: it is the plan for an implementation
+step and changes with what that step finds.
 
 ### 1. A version test matrix
 
-Its own implementation step, planned as the one after the step in work (followed streams).
+Built, see "The test matrix" above: `compatibility.yml` with `talosctl cluster create docker`, one job per minor,
+`fail-fast` off, triggered weekly, by pushes to `main` that touch the library, by hand with a `ref`, and by
+`workflow_call`. What the step found and decided:
 
-- **Scope:** one throwaway cluster per supported Talos minor, the whole live test against each.
-- **Tool:** `talosctl cluster create` in docker with the Talos image of each minor, one control plane and one
-  worker, with its own `HOME` and state directory so that nothing touches `~/.talos`, as
-  `../poctos/CONTRIBUTING.md` shows it. Whether one `talosctl` creates clusters of every supported minor or each minor
-  needs its own `talosctl` is for the step to find out.
-- **Workflow:** `.github/workflows/compatibility.yml`, one job per minor, `fail-fast` off. Triggers: a weekly
-  `schedule` on `main`, `workflow_dispatch` with a `ref` input, and `workflow_call`.
-- **The gate before a tag:** talos-kmp has no release workflow; its tags are made by hand, and poctos builds
-  against the tag named in its `.github/talos-kmp-ref`. Until the library has a release workflow that calls
-  `compatibility.yml`, the gate is a rule: a green run of the workflow for the commit that gets the tag. Nothing
-  enforces it until then.
+- **One `talosctl` per minor.** `talosctl cluster create docker` of v1.14 has no flag for the configuration contract
+  of an older Talos, so each minor gets the `talosctl` of its own release, pinned by version and SHA-256. Whether
+  v1.14's `talosctl` could start a v1.12 cluster anyway was not tried.
+- **Docker on GitHub's runners** is documented by Talos for `ubuntu-24.04` (see above); the workflow loads
+  `br_netfilter` as that page says.
+- **The first runs,** by hand on the development machine on 7 December 2026, with the steps of the workflow and
+  the images of the table: all twelve tests passed on 1.12, 1.13 and 1.14 with `os:reader`. Those runs are not
+  recorded as "tested". One cluster start hung on the machine's DNS (docker's resolver failed to resolve
+  `registry.k8s.io` for the kube-scheduler image) and passed when repeated.
+- **The test changed first.** `LiveTalosTest` has one test per call. It still skips when `TALOS_KMP_IT_TALOSCONFIG`
+  is not set, so `./gradlew build` stays hermetic; in the matrix a skipped test fails the job.
 - **Role:** the read calls run with an `os:reader` talosconfig, made from the cluster's admin talosconfig with
   `talosctl config new --roles os:reader`. The write calls of the roadmap (reboot, shutdown, upgrade) need more.
   They get their own test with an `os:operator` and an `os:admin` talosconfig, and the run records which role each
   call needs.
 - **Fixtures:** none. The cluster is the fixture; the etcd calls run on the control plane node.
-- **The test has to change first.** `LiveTalosTest` is two tests, one for the unary and list calls and one for the
-  log streams. Since 0.2.0 both skip with an assumption when `TALOS_KMP_IT_TALOSCONFIG` is not set, so a run
-  without a cluster is reported as skipped and not as passed. For the matrix it is split into one test per call
-  and fails inside the matrix when the variable is missing.
-- **What a run records,** one file per minor: the library commit, the `talosctl` version, the Talos tag every node
-  reports through `Version` (not the image tag), and per test passed, failed or skipped. The files are kept as
-  workflow artifacts.
-- **A skipped test never yields "tested".** A minor is "tested" for a library version only if every test ran and
-  passed there.
+- **The gate before a tag:** talos-kmp has no release workflow; its tags are made by hand, and poctos builds
+  against the tag named in its `.github/talos-kmp-ref`. Until the library has a release workflow that calls
+  `compatibility.yml`, the gate is a rule: a green run of the workflow for the commit that gets the tag. Nothing
+  enforces it until then.
 
 ### 2. The matrix is generated
 
-- A script in this repository (`scripts/compatibility-matrix`, name proposed) reads the result files and rewrites
-  the table of this file between two markers. With `--check` it fails when the committed table differs; CI runs
+- A script in this repository (`scripts/compatibility-matrix`, name proposed) reads the result files that
+  `compatibility/results.py record` writes in every run and rewrites the table of this file between two markers. With `--check` it fails when the committed table differs; CI runs
   that.
 - At a release the result files of the run for the release candidate are committed under
   `docs/compatibility/<version>/`, in the release commit, together with the regenerated table. The files name the
@@ -134,4 +202,5 @@ Decided by the owner on 7 December 2026:
 - A Talos version is dropped only in a minor release of the library.
 - The supported range is part of the 1.0 promise.
 
-Until step 1 is done, read "expected" as "not yet tested".
+Until results are committed at a release (part 2), the matrix says "expected"; the latest run of
+`compatibility.yml` says what is tested for the commit it ran on.
