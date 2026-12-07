@@ -14,7 +14,9 @@ public sealed class TalosException(message: String, cause: Throwable? = null) : 
     /**
      * No endpoint could be reached, or TLS failed (for example an untrusted server certificate).
      *
-     * One case has its own type, [TlsVersionUnsupported]; test for it before this one.
+     * One case has its own type, [TlsVersionUnsupported]; test for it before this one. When every endpoint failed,
+     * this is the failure of one of them (a [TlsVersionUnsupported] if there is one, otherwise the last), and those
+     * of the others are its suppressed exceptions.
      */
     public open class Unavailable(message: String, cause: Throwable? = null) : TalosException(message, cause)
 
@@ -26,7 +28,7 @@ public sealed class TalosException(message: String, cause: Throwable? = null) : 
      *
      * It is an [Unavailable], so a consumer that does not know this type treats it as one. Like any [Unavailable],
      * it moves the call on to the next endpoint; when every endpoint fails and one of them was this, this is the
-     * failure.
+     * failure, with those of the other endpoints as suppressed exceptions.
      */
     public class TlsVersionUnsupported(message: String, cause: Throwable? = null) : Unavailable(message, cause)
 

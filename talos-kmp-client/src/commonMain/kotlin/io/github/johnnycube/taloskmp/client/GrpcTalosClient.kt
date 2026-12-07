@@ -385,7 +385,7 @@ public class GrpcTalosClient(
         buffer: LineBuffer,
     ): TalosException? {
         val start = preferred
-        var unreachable: TalosException.Unavailable? = null
+        val unreachable = mutableListOf<TalosException.Unavailable>()
         for (offset in transports.indices) {
             val index = (start + offset) % transports.size
             val endpoint = transports[index].endpoint
@@ -427,7 +427,7 @@ public class GrpcTalosClient(
                 }
                 if (!delivered && !closed.isCompleted) {
                     // Nothing was delivered, so nothing is repeated: the next endpoint may answer.
-                    unreachable = unreachable.or(unavailable)
+                    unreachable += unavailable
                     continue
                 }
                 unavailable
@@ -437,7 +437,7 @@ public class GrpcTalosClient(
             if (answered) preferred = index
             return failure
         }
-        return unreachable ?: TalosException.Unavailable("no Talos endpoint answered")
+        return unreachable.report()
     }
 
     /**
@@ -491,7 +491,7 @@ public class GrpcTalosClient(
 
     private suspend fun <T> onEndpoints(block: suspend (GrpcClient) -> T): T {
         val start = preferred
-        var unreachable: TalosException.Unavailable? = null
+        val unreachable = mutableListOf<TalosException.Unavailable>()
         for (offset in transports.indices) {
             val index = (start + offset) % transports.size
             val endpoint = transports[index].endpoint
@@ -513,18 +513,17 @@ public class GrpcTalosClient(
                 throw e.toTalosException(endpoint)
             } catch (e: IOException) {
                 // The endpoint itself is out of reach: the next one may not be.
-                unreachable = unreachable.or(
+                unreachable +=
                     if (e.isTlsVersionRefused()) {
                         tlsVersionUnsupported(endpoint, e)
                     } else {
                         TalosException.Unavailable("cannot reach $endpoint: ${e.message ?: e::class.simpleName}", e)
-                    },
-                )
+                    }
             } catch (e: Exception) {
                 throw TalosException.Protocol("unexpected answer from $endpoint: ${e::class.simpleName}", e)
             }
         }
-        throw unreachable ?: TalosException.Unavailable("no Talos endpoint answered")
+        throw unreachable.report()
     }
 
     private fun metadataFor(node: String?): Map<String, String> {
@@ -576,11 +575,16 @@ private fun tlsVersionUnsupported(endpoint: TalosEndpoint, cause: IOException) =
     TalosException.TlsVersionUnsupported("$endpoint does not speak TLS 1.3, the only version this client accepts", cause)
 
 /**
- * Of the failures of two endpoints, the one to report: an endpoint that does not speak TLS 1.3 is a setup to fix and
- * says more than one out of reach, which may come back. Otherwise the later one.
+ * The failure to report when no endpoint answered, with those of the other endpoints as suppressed exceptions: an
+ * endpoint that does not speak TLS 1.3 is a setup to fix and says more than one out of reach, which may come back, so
+ * the first such one; otherwise the last failure.
  */
-private fun TalosException.Unavailable?.or(next: TalosException.Unavailable): TalosException.Unavailable =
-    if (this is TalosException.TlsVersionUnsupported) this else next
+private fun List<TalosException.Unavailable>.report(): TalosException.Unavailable {
+    val reported = firstOrNull { it is TalosException.TlsVersionUnsupported } ?: lastOrNull()
+        ?: return TalosException.Unavailable("no Talos endpoint answered")
+    for (other in this) if (other !== reported) reported.addSuppressed(other)
+    return reported
+}
 
 internal fun GrpcException.toTalosException(endpoint: TalosEndpoint): TalosException {
     val text = grpcMessage?.takeIf { it.isNotBlank() } ?: "${grpcStatus.name} from $endpoint"

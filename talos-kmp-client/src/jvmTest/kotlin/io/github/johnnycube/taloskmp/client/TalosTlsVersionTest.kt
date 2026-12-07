@@ -113,6 +113,28 @@ class TalosTlsVersionTest {
         assertFailsWith<TalosException.TlsVersionUnsupported> { client(closed, old.endpoint).use { it.version() } }
     }
 
+    @Test
+    fun `the failures of the other endpoints come with the TLS version`() = runBlocking<Unit> {
+        val old = apid(protocols = listOf("TLSv1.2"))
+        // An endpoint whose certificate the client does not trust: that must not hide behind the TLS version.
+        val foreign = FakeApid(TestPki()).also { servers += it }
+        foreign.stream("/machine.MachineService/Logs")
+        for (order in listOf(listOf(foreign.endpoint, old.endpoint), listOf(old.endpoint, foreign.endpoint))) {
+            val unary = assertFailsWith<TalosException.TlsVersionUnsupported> { client(*order.toTypedArray()).use { it.version() } }
+            val stream = assertFailsWith<TalosException.TlsVersionUnsupported> {
+                client(*order.toTypedArray()).use { it.logs("kubelet").toList() }
+            }
+            for (error in listOf(unary, stream)) {
+                // With assertions on, kotlinx.coroutines copies an exception that leaves a flow (stack trace
+                // recovery), with the one thrown as its cause; the suppressed ones are on that.
+                val thrown = error.cause as? TalosException.TlsVersionUnsupported ?: error
+                val other = thrown.suppressedExceptions.single()
+                assertTrue(other is TalosException.Unavailable && other !is TalosException.TlsVersionUnsupported, "$other")
+                assertTrue(other.message!!.startsWith("cannot reach ${foreign.endpoint}"), other.message)
+            }
+        }
+    }
+
     /** A TLS 1.2 server of the JDK's own provider (SunJSSE), with an ECDSA key. */
     private inner class Tls12Server : AutoCloseable {
         private val server: SSLServerSocket
