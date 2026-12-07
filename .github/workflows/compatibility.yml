@@ -95,10 +95,24 @@ jobs:
             exit 1
           fi
 
-      # Every job of the run tests this one commit, also when the branch moves on meanwhile.
+      # Every job of the run tests this one commit, also when the branch moves on meanwhile. The file is checked
+      # first: at least one minor, every minor a plain "1.14" with a release of its own, talosctl and every image pinned
+      # by SHA-256.
       - name: Read compatibility/versions.json
         id: read
         run: |
+          if ! jq -e '
+              (.talos | type == "array" and length > 0)
+              and all(.talos[]; . as $entry
+                | ($entry.minor | type == "string" and test("^[0-9]+\\.[0-9]+$"))
+                and ($entry.version | type == "string" and test("^v[0-9]+\\.[0-9]+\\.[0-9]+$"))
+                and ($entry.version | startswith("v" + $entry.minor + "."))
+                and ($entry.talosctlSha256 | type == "string" and test("^[0-9a-f]{64}$"))
+                and ($entry.image | type == "string" and test("^ghcr\\.io/siderolabs/talos:v[0-9.]+@sha256:[0-9a-f]{64}$")))
+            ' compatibility/versions.json > /dev/null; then
+            echo "::error::compatibility/versions.json is invalid"
+            exit 1
+          fi
           {
             echo "commit=$(git rev-parse HEAD)"
             echo "talos=$(jq -c '.talos' compatibility/versions.json)"
