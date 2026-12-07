@@ -26,7 +26,9 @@ on:
   workflow_dispatch:
     inputs:
       ref:
-        description: Branch, tag or commit to test. Empty means the commit the run starts from.
+        description: >-
+          Branch, tag or commit to test; empty means the commit the run starts from. Only a commit on a branch or tag
+          of this repository runs; pull request refs are refused.
         required: false
         type: string
         default: ''
@@ -34,7 +36,9 @@ on:
   workflow_call:
     inputs:
       ref:
-        description: Branch, tag or commit to test. Empty means the commit the run starts from.
+        description: >-
+          Branch, tag or commit to test; empty means the commit the run starts from. Only a commit on a branch or tag
+          of this repository runs; pull request refs are refused.
         required: false
         type: string
         default: ''
@@ -65,11 +69,31 @@ jobs:
       talos: ${{ steps.read.outputs.talos }}
       minors: ${{ steps.read.outputs.minors }}
     steps:
+      # All branches and tags, for the check below.
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.ref }}
+          fetch-depth: 0
           persist-credentials: false
+
+      # A ref input can name any commit GitHub serves for this repository, a fork's pull request included. That code
+      # would run here and could write to the cache scope of the branch the run was dispatched on. Only a commit that
+      # a branch or tag of this repository contains runs.
+      - name: Refuse a commit from outside this repository
+        env:
+          REF: ${{ inputs.ref }}
+        run: |
+          case "$REF" in
+            refs/pull/* | pull/*)
+              echo "::error::Pull request refs are refused: $REF"
+              exit 1
+              ;;
+          esac
+          if ! git for-each-ref --contains HEAD refs/remotes/origin refs/tags | grep -q .; then
+            echo "::error::Commit $(git rev-parse HEAD) is on no branch or tag of this repository"
+            exit 1
+          fi
 
       # Every job of the run tests this one commit, also when the branch moves on meanwhile.
       - name: Read compatibility/versions.json
