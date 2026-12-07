@@ -251,11 +251,13 @@ jobs:
             :talos-kmp-client:jvmTest --rerun --tests '*.LiveTalosTest'
 
       # Fails unless the test class ran and every test passed: a skipped test never counts as tested. The file names
-      # the run attempt (GITHUB_RUN_ATTEMPT).
+      # the run attempt (GITHUB_RUN_ATTEMPT). It is also written when an earlier step failed and the test never ran:
+      # no test, the class missing, which the summary shows as "no result" of this attempt instead of an older
+      # attempt's result.
       - name: Record the result
-        if: ${{ !cancelled() && steps.tests.outcome != 'skipped' }}
+        if: ${{ !cancelled() }}
         run: |
-          python3 compatibility/results.py record --minor "$MINOR" --out "build/compatibility/$MINOR.json" \
+          python3 -B compatibility/results.py record --minor "$MINOR" --out "build/compatibility/$MINOR.json" \
             --expect LiveTalosTest --set "commit=$COMMIT" --set "talosctl=$TALOS_VERSION" --set "image=$IMAGE" \
             --set "role=os:reader" --set "server=$SERVER_VERSION" talos-kmp-client/build/test-results/jvmTest
 
@@ -269,7 +271,7 @@ jobs:
       # One artifact per attempt: "Re-run failed jobs" adds the rerun's result beside the failed one, and the summary
       # takes the newest. An artifact of an earlier attempt keeps its name and stays, with the reports of the failure.
       - name: Upload the result and the test reports
-        if: ${{ !cancelled() && steps.cluster.outcome != 'skipped' }}
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: compatibility-${{ matrix.talos.minor }}-attempt-${{ github.run_attempt }}
@@ -309,5 +311,5 @@ jobs:
       - name: Print the matrix
         run: |
           read -ra minors <<< "$MINORS"
-          python3 compatibility/results.py summary --title "Talos compatibility" --results results \
+          python3 -B compatibility/results.py summary --title "Talos compatibility" --results results \
             --commit "$COMMIT" "${minors[@]}"

@@ -14,7 +14,8 @@ test passed: a skipped test never counts as tested.
 
 summary prints a Markdown table with one row per minor and exits with 1 unless every minor was tested. A rerun of a
 job adds a file of a later attempt; the newest attempt of a minor decides its row, and the row names that attempt.
-Earlier attempts that were not tested are listed below the table. A file whose minor or commit (with --commit) is
+Earlier attempts that were not tested are listed below the table. A file without tests whose expected classes are
+all missing comes from a job that stopped before its tests; it shows as "no result (stopped before the tests)". A file whose minor or commit (with --commit) is
 not the one asked for, that names no attempt, or that shares the newest attempt with another file counts as failed.
 
 Both print to standard output and, when GITHUB_STEP_SUMMARY is set, append the same text to the job summary.
@@ -26,6 +27,9 @@ import os
 import sys
 import xml.etree.ElementTree as ElementTree
 from pathlib import Path
+
+
+NO_RESULT = "no result (stopped before the tests)"
 
 
 def emit(text: str) -> None:
@@ -72,6 +76,13 @@ def attempt_of(result: dict) -> int:
     return attempt if isinstance(attempt, int) and not isinstance(attempt, bool) and attempt > 0 else 0
 
 
+def shown(result: dict) -> str:
+    """The verdict of a result file as the summary words it."""
+    if not result.get("tests") and result.get("missingClasses"):
+        return NO_RESULT
+    return str(result.get("verdict"))
+
+
 def record(args: argparse.Namespace) -> int:
     if not args.attempt.isdigit() or int(args.attempt) < 1:
         print(f"--attempt must be a run attempt from 1, not {args.attempt!r}", file=sys.stderr)
@@ -113,14 +124,14 @@ def summary(args: argparse.Namespace) -> int:
         # that recorded a result.
         results = [json.loads(path.read_text(encoding="utf-8")) for path in sorted(Path(args.results).rglob(f"{minor}.json"))]
         if not results:
-            lines.append(f"| {minor} | | | | | | no result: the job stopped before its tests ran |")
+            lines.append(f"| {minor} | | | | | | no result (no result file) |")
             all_tested = False
             continue
         results.sort(key=attempt_of)
         result, earlier = results[-1], results[:-1]
         attempt = attempt_of(result)
         count = {state: sum(1 for t in result["tests"] if t["result"] == state) for state in ("passed", "failed", "skipped")}
-        verdict = result["verdict"]
+        verdict = shown(result)
         # A file of another minor or another commit says nothing about this run; nor does one whose attempt is unknown
         # or not the only newest.
         if result.get("minor") != minor:
@@ -133,15 +144,16 @@ def summary(args: argparse.Namespace) -> int:
             verdict = f"failed: more than one file of attempt {attempt}"
         all_tested = all_tested and verdict == "tested"
         lines.append(
-            f"| {minor} | `{result.get('server', '?')}` | {count['passed']} | {count['failed']} | {count['skipped']} "
+            f"| {minor} | {f'`{server}`' if (server := result.get('server')) else ''} | {count['passed']} | {count['failed']} | {count['skipped']} "
             f"| {attempt or '?'} | {verdict} |"
         )
         for other in earlier:
             if other.get("verdict") != "tested":
                 failed = [f"{t['class']}.{t['name']}" for t in other.get("tests", []) if t["result"] != "passed"]
-                failed += [f"{name} (did not run)" for name in other.get("missingClasses", [])]
+                if shown(other) != NO_RESULT:
+                    failed += [f"{name} (did not run)" for name in other.get("missingClasses", [])]
                 earlier_lines.append(
-                    f"- {minor}, attempt {attempt_of(other) or '?'}: {other.get('verdict')}"
+                    f"- {minor}, attempt {attempt_of(other) or '?'}: {shown(other)}"
                     + (f": {', '.join(failed)}" if failed else "")
                 )
     if earlier_lines:

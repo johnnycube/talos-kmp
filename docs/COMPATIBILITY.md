@@ -104,7 +104,7 @@ attempt `n` and the test reports; GitHub keeps it 90 days. Nothing is committed 
 | **tested** | Every test of `LiveTalosTest` ran against that minor and passed |
 | **incomplete** | No test failed, but at least one was skipped. Not "tested", and the job fails |
 | **failed** | A test failed, or the test class did not run at all |
-| **no result** | The job stopped before its tests ran: `talosctl`, the image or the cluster. The job's log says which |
+| **no result** | The job stopped before its tests ran: `talosctl`, the image or the cluster. It still records a result file without tests, and the row says "stopped before the tests"; "no result file" means the job did not get that far. The job's log says which |
 
 A result file names the library commit, the `talosctl` version, the image, the role of the talosconfig and the
 Talos tag every node reports through `Version`; the job fails when that minor is not the column's. A green run is
@@ -117,9 +117,11 @@ each minor that recorded a result: a minor that passed before keeps its attempt 
 So a minor that fails once and passes on the rerun is shown as **tested**, and its row says in the column "Attempt"
 which attempt passed; below the table the summary lists every earlier attempt that was not tested, with its failed
 tests. A pass that needed a rerun points to a flaky test or runner, and stays visible as such. The artifact of the
-failed attempt is kept, with its test reports. A minor whose newest job stopped before its tests ran shows the
-result of an earlier attempt, if one exists, under that attempt's number. A result file that names no attempt, or
-two files of the same attempt, count as failed, as a file of another minor or commit does.
+failed attempt is kept, with its test reports. A job records its result file and uploads it unless the run is
+cancelled, also when it stopped before its tests; so after "Re-run all jobs" every minor's row is that of the new
+attempt, and a job that stopped early shows "no result" there instead of an older attempt's result. A result file
+that names no attempt, or two files of the same attempt, count as failed, as a file of another minor or commit
+does.
 
 To run the same by hand (needs docker; nothing goes to `~/.talos` or `~/.kube`):
 
