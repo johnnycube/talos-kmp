@@ -19,10 +19,14 @@ public object TalosClients {
     /**
      * A client for [endpoints] that trusts only [caPem] (the Talos OS CA, PEM) and presents [identity].
      *
-     * [callTimeout] bounds every call but a followed log stream, which has no deadline. Log streams share the
-     * connections of the other calls but not their limit of concurrent calls per endpoint: up to
-     * [MAX_LOG_STREAMS] run at a time, each holding one thread, and a further one waits for a free place.
+     * Closing the client closes its connections and ends its log streams.
      *
+     * @param callTimeout the deadline of every call but a followed log stream, which has none.
+     * @param connectTimeout how long connecting to an endpoint and its TLS handshake may each take before the call
+     *   moves on to the next endpoint.
+     * @param maxLogStreams how many log streams the client runs at a time, see [GrpcTalosClient]. Each holds one
+     *   thread while it runs. They share the connections of the other calls but not OkHttp's limit of five
+     *   concurrent calls per endpoint, so streams never hold up the other calls.
      * @throws IllegalArgumentException when the CA or the identity cannot be read.
      */
     public fun create(
@@ -31,6 +35,7 @@ public object TalosClients {
         identity: TalosIdentity?,
         callTimeout: Duration = GrpcTalosClient.DEFAULT_CALL_TIMEOUT,
         connectTimeout: Duration = DEFAULT_CONNECT_TIMEOUT,
+        maxLogStreams: Int = GrpcTalosClient.DEFAULT_MAX_LOG_STREAMS,
     ): TalosClient {
         require(endpoints.isNotEmpty()) { "at least one Talos endpoint is required" }
         val tls = TalosTls(caPem, identity)
@@ -52,9 +57,11 @@ public object TalosClients {
         //
         // No HTTP/2 keepalive pings either (OkHttp's pingInterval): apid runs gRPC's default policy and closes a
         // connection that pings a quiet stream more often than every five minutes.
+        // The client itself lets only maxLogStreams run; a limit here would queue calls where a collector that
+        // leaves cannot take them out again.
         val streamDispatcher = Dispatcher().apply {
-            maxRequests = MAX_LOG_STREAMS
-            maxRequestsPerHost = MAX_LOG_STREAMS
+            maxRequests = Int.MAX_VALUE
+            maxRequestsPerHost = Int.MAX_VALUE
         }
         val streamHttp = http.newBuilder()
             .dispatcher(streamDispatcher)
@@ -64,7 +71,8 @@ public object TalosClients {
 
         fun grpc(client: OkHttpClient, endpoint: TalosEndpoint) =
             GrpcClient.Builder().client(client).baseUrl(endpoint.baseUrl).minMessageToCompress(Long.MAX_VALUE).build()
-        return GrpcTalosClient(endpoints.map { it to grpc(http, it) }, callTimeout, endpoints.map { grpc(streamHttp, it) }) {
+        val transports = endpoints.map { TalosTransport(it, calls = grpc(http, it), streams = grpc(streamHttp, it)) }
+        return GrpcTalosClient(transports, callTimeout, maxLogStreams) {
             sockets.close()
             http.dispatcher.executorService.shutdown()
             streamDispatcher.executorService.shutdown()
@@ -84,9 +92,6 @@ public object TalosClients {
         val key = requireNotNull(context.privateKeyPem) { "talosconfig context \"${context.name}\" has no client key" }
         return create(context.endpoints.map(TalosEndpoint::parse), ca, TalosIdentity.Pem(certificate, key), callTimeout)
     }
-
-    /** How many log streams one client runs at a time. */
-    public const val MAX_LOG_STREAMS: Int = 64
 
     private val DEFAULT_CONNECT_TIMEOUT: Duration = Duration.parse("5s")
 }

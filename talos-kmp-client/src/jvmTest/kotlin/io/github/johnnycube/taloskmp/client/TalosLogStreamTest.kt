@@ -46,7 +46,8 @@ class TalosLogStreamTest {
         vararg endpoints: TalosEndpoint = arrayOf(apid.endpoint),
         callTimeout: Duration = 5.seconds,
         connectTimeout: Duration = 5.seconds,
-    ) = TalosClients.create(endpoints.toList(), TestPki.pem(pki.ca), identity, callTimeout, connectTimeout)
+        maxLogStreams: Int = GrpcTalosClient.DEFAULT_MAX_LOG_STREAMS,
+    ) = TalosClients.create(endpoints.toList(), TestPki.pem(pki.ca), identity, callTimeout, connectTimeout, maxLogStreams)
 
     private val version = VersionResponse(listOf(Version(version = VersionInfo(tag = "v1"))))
 
@@ -66,6 +67,18 @@ class TalosLogStreamTest {
     }
 
     private suspend fun Channel<LogLine>.next(): LogLine = withTimeout(5.seconds) { receive() }
+
+    /** The threads that run a call to [apid] right now: OkHttp names a thread after the call it runs. */
+    private fun callThreads(): Int = Thread.getAllStackTraces().keys.count { it.name.startsWith("OkHttp ${apid.endpoint.baseUrl}") }
+
+    private fun awaitCallThreads(count: Int): Boolean {
+        val deadline = System.nanoTime() + 5_000_000_000
+        while (callThreads() != count) {
+            if (System.nanoTime() > deadline) return false
+            Thread.sleep(10)
+        }
+        return true
+    }
 
     @AfterTest
     fun stop() = apid.close()
@@ -405,6 +418,55 @@ class TalosLogStreamTest {
     }
 
     @Test
+    fun `streams that were given up leave nothing behind`() = runBlocking<Unit> {
+        val prompt = apid.stream("/machine.MachineService/Logs")
+        // Like apid, which sends the response headers with the first message: these calls are given up before.
+        val late = apid.stream("/machine.MachineService/Dmesg", headersDelayMillis = 1000)
+        client().use { talos ->
+            // More rounds than the client has places for streams: one that kept its place or its thread would show.
+            var lastLate: FakeStream? = null
+            repeat(70) { round ->
+                if (round % 2 == 0) {
+                    val (lines, end) = collect(talos.logs("kubelet", follow = true))
+                    val stream = prompt.next()
+                    stream.send(data("line $round\n"))
+                    assertEquals("line $round", lines.next().text)
+                    end.cancelAndJoin()
+                } else {
+                    val (_, end) = collect(talos.dmesg(follow = true))
+                    lastLate = late.next()
+                    end.cancelAndJoin()
+                }
+            }
+            assertTrue(lastLate!!.awaitClientGone(), "the server saw the client give up the call it had not answered yet")
+            assertTrue(awaitCallThreads(0), "${callThreads()} threads still run a call")
+
+            val (lines, end) = collect(talos.logs("kubelet", follow = true))
+            val stream = prompt.next()
+            stream.send(data("still works\n"))
+            assertEquals("still works", lines.next().text)
+            assertEquals(1, callThreads(), "a running stream holds one thread")
+            end.cancelAndJoin()
+            assertTrue(awaitCallThreads(0))
+        }
+    }
+
+    @Test
+    fun `closing the client ends a stream that waits for a place`() = runBlocking<Unit> {
+        val streams = apid.stream("/machine.MachineService/Logs")
+        val talos = client(maxLogStreams = 1)
+        val running = collect(talos.logs("kubelet", follow = true))
+        streams.next()
+        val waiting = collect(talos.logs("etcd", follow = true))
+        assertFalse(streams.arrives(300))
+        talos.close()
+        val error = assertFailsWith<TalosException.Unavailable> { withTimeout(5.seconds) { waiting.second.await() }.getOrThrow() }
+        assertEquals("the client was closed", error.message)
+        assertFailsWith<TalosException.Unavailable> { withTimeout(5.seconds) { running.second.await() }.getOrThrow() }
+        assertEquals(1, apid.requests.size)
+    }
+
+    @Test
     fun `closing the client closes its connections`() = runBlocking<Unit> {
         val streams = apid.stream("/machine.MachineService/Logs")
         apid.answer("/machine.MachineService/Version", version)
@@ -425,6 +487,42 @@ class TalosLogStreamTest {
         }
         // The server sees every connection go, at once and not when a keep-alive runs out.
         assertTrue(apid.awaitNoConnections(), "${apid.openConnections()} connections stayed open")
+    }
+
+    @Test
+    fun `at its limit of streams a client makes a further one wait and nothing else`() = runBlocking<Unit> {
+        val streams = apid.stream("/machine.MachineService/Logs")
+        apid.answer("/machine.MachineService/Version", version)
+        client(callTimeout = 2.seconds).use { talos ->
+            val running = List(64) { collect(talos.logs("service-$it", follow = true)) }
+            repeat(64) { streams.next() }
+
+            // The 65th waits for a place; its call does not go out. Other calls are not held up.
+            val waiting = collect(talos.logs("one-too-many", follow = true))
+            assertFalse(streams.arrives(500), "the stream over the limit was opened")
+            assertEquals("v1", talos.version().tag)
+            // Cancelling the one that waits returns at once.
+            withTimeout(1.seconds) { waiting.second.cancelAndJoin() }
+
+            // A read without follow does not wait forever, and says what it waited for.
+            val error = assertFailsWith<TalosException.DeadlineExceeded> { talos.logs("finite").toList() }
+            assertEquals("no log stream became free within 2s: 64 are running", error.message)
+
+            // A place that becomes free lets the next one in.
+            val patient = collect(talos.logs("patient", follow = true))
+            assertFalse(streams.arrives(300))
+            running[0].second.cancelAndJoin()
+            val stream = streams.next()
+            stream.send(data("in at last\n"))
+            assertEquals("in at last", patient.first.next().text)
+
+            patient.second.cancelAndJoin()
+            running.forEach { it.second.cancelAndJoin() }
+        }
+        // Neither the cancelled stream nor the one that gave up ever reached the server.
+        val asked = apid.requests.filter { it.url.encodedPath.endsWith("/Logs") }.map { LogsRequest.ADAPTER.decode(body(it)).id }
+        assertEquals(65, asked.size)
+        assertFalse("one-too-many" in asked || "finite" in asked)
     }
 
     @Test

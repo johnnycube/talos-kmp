@@ -23,12 +23,15 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import okio.ByteString
@@ -39,26 +42,52 @@ import kotlin.time.Duration.Companion.seconds
 import dev.talos.api.resource.definitions.enums.MachineType as ProtoMachineType
 
 /**
- * [TalosClient] over gRPC. One [GrpcClient] per endpoint: a call goes to the endpoint that answered last and moves
- * on to the next one only when the endpoint itself cannot be reached (connection or TLS failure). A gRPC error is
- * the answer and is not retried elsewhere.
+ * How one endpoint is reached.
+ *
+ * @property calls the [GrpcClient] for every call but a log stream.
+ * @property streams the [GrpcClient] for the log streams ([TalosClient.logs], [TalosClient.dmesg]). A followed log
+ *   may be quiet for hours and the node sends the response headers only with the first message, so this one must
+ *   not time out a read or a whole call. A stream also occupies its transport for as long as it runs: it should
+ *   not share a limit on concurrent calls with [calls], and its own limit should not be below the client's
+ *   `maxLogStreams`. The same connections may serve both.
+ */
+public class TalosTransport(
+    public val endpoint: TalosEndpoint,
+    public val calls: GrpcClient,
+    public val streams: GrpcClient = calls,
+) {
+    override fun toString(): String = "TalosTransport($endpoint)"
+}
+
+/**
+ * [TalosClient] over gRPC. One [TalosTransport] per endpoint: a call goes to the endpoint that answered last and
+ * moves on to the next one only when the endpoint itself cannot be reached (connection or TLS failure). A gRPC
+ * error is the answer and is not retried elsewhere.
  *
  * The platform factories (`TalosClients` on the JVM) build the [GrpcClient]s with the TLS setup; this class is the
  * protocol logic, so it is also usable with a [GrpcClient] a consumer builds itself.
  *
- * @param streamClients the [GrpcClient]s for the log streams ([logs], [dmesg]), one per endpoint in the order of
- *   [endpoints]. A followed log may be quiet for hours, so these must not time out a read or a whole call, and a
- *   stream occupies its transport for as long as it runs, so they should not share a limit on concurrent calls with
- *   the others. Null uses the clients of [endpoints].
+ * @param callTimeout the deadline of every call but a followed log stream.
+ * @param maxLogStreams how many log streams run at a time. A further one waits for a place: a followed one for as
+ *   long as it takes, one that is not followed for [callTimeout] at most, then it fails with
+ *   [TalosException.DeadlineExceeded]. The limit is there because a stream may hold a thread of its transport for
+ *   as long as it runs (it does with OkHttp), and a client is not meant to hold hundreds of them.
+ * @param onClose called by [close] after the log streams were told to end.
  */
 public class GrpcTalosClient(
-    endpoints: List<Pair<TalosEndpoint, GrpcClient>>,
+    transports: List<TalosTransport>,
     private val callTimeout: Duration = DEFAULT_CALL_TIMEOUT,
-    streamClients: List<GrpcClient>? = null,
+    private val maxLogStreams: Int = DEFAULT_MAX_LOG_STREAMS,
     private val onClose: () -> Unit = {},
 ) : TalosClient {
-    private val endpoints = endpoints.toList()
-    private val streamClients = streamClients?.toList() ?: this.endpoints.map { it.second }
+    /** A client whose log streams use the [GrpcClient]s of the other calls, see [TalosTransport.streams]. */
+    public constructor(
+        endpoints: List<Pair<TalosEndpoint, GrpcClient>>,
+        callTimeout: Duration = DEFAULT_CALL_TIMEOUT,
+        onClose: () -> Unit = {},
+    ) : this(endpoints.map { TalosTransport(it.first, it.second) }, callTimeout, DEFAULT_MAX_LOG_STREAMS, onClose)
+
+    private val transports = transports.toList()
 
     @Volatile
     private var preferred = 0
@@ -66,10 +95,14 @@ public class GrpcTalosClient(
     /** Completes when the client is closed: every running log stream cancels its call then. */
     private val closed = Job()
 
+    /** The places for log streams, [maxLogStreams] of them. */
+    private val streamPlaces: Semaphore
+
     init {
-        require(this.endpoints.isNotEmpty()) { "at least one Talos endpoint is required" }
-        require(this.streamClients.size == this.endpoints.size) { "one stream client per Talos endpoint is required" }
+        require(this.transports.isNotEmpty()) { "at least one Talos endpoint is required" }
         require(callTimeout.isPositive()) { "the call timeout must be positive" }
+        require(maxLogStreams > 0) { "maxLogStreams must be positive" }
+        streamPlaces = Semaphore(maxLogStreams)
     }
 
     override suspend fun version(node: String?): TalosVersion = unary(node, { GrpcMachineServiceClient(it).Version() }, Unit) {
@@ -280,18 +313,81 @@ public class GrpcTalosClient(
         request: S,
         buffer: LineBuffer,
     ) {
+        // The call goes out only with a place: one that waits is not in anybody's queue and leaves at once when its
+        // collector does.
+        takeStreamPlace(wait = if (follow) null else callTimeout)?.let {
+            buffer.end(it)
+            return
+        }
+        try {
+            buffer.end(readFromEndpoints(metadata, follow, limits, call, request, buffer))
+        } finally {
+            streamPlaces.release()
+        }
+    }
+
+    /**
+     * Takes one of the places for log streams, waiting for [wait] at most, without end when that is null. Null when
+     * the caller has a place and has to release it, else why it has none.
+     */
+    private suspend fun takeStreamPlace(wait: Duration?): TalosException? {
+        if (streamPlaces.tryAcquire()) return null
+        // The semaphore keeps its word under cancellation (no place without a normal return), a scope that ends
+        // does not: it may throw although its block went through. So the block says what it got.
+        var taken = false
+        try {
+            coroutineScope {
+                val onClientClosed = closed.invokeOnCompletion { cancel() }
+                try {
+                    if (wait == null) {
+                        streamPlaces.acquire()
+                        taken = true
+                    } else {
+                        withTimeout(wait) {
+                            streamPlaces.acquire()
+                            taken = true
+                        }
+                    }
+                } finally {
+                    onClientClosed.dispose()
+                }
+            }
+        } catch (e: CancellationException) {
+            if (!currentCoroutineContext().isActive) {
+                // The collector left.
+                if (taken) streamPlaces.release()
+                throw e
+            }
+            if (taken) return null
+            return when {
+                closed.isCompleted -> TalosException.Unavailable("the client was closed")
+                else -> TalosException.DeadlineExceeded("no log stream became free within $wait: $maxLogStreams are running")
+            }
+        }
+        return null
+    }
+
+    /** The stream from the first endpoint that answers, into [buffer]. Returns how it failed, null when it ended. */
+    private suspend fun <S : Any> readFromEndpoints(
+        metadata: Map<String, String>,
+        follow: Boolean,
+        limits: LogLimits,
+        call: (GrpcClient) -> GrpcStreamingCall<S, Data>,
+        request: S,
+        buffer: LineBuffer,
+    ): TalosException? {
         val start = preferred
         var unreachable: TalosException.Unavailable? = null
-        for (offset in endpoints.indices) {
-            val index = (start + offset) % endpoints.size
-            val endpoint = endpoints[index].first
+        for (offset in transports.indices) {
+            val index = (start + offset) % transports.size
+            val endpoint = transports[index].endpoint
             val splitter = LineSplitter(limits.maxLineBytes)
             // Whether a message arrived, and whether the endpoint answered at all (a gRPC status is an answer too).
             var delivered = false
             var answered = false
             val failure: TalosException? = try {
                 if (closed.isCompleted) throw IOException("the client is closed")
-                readStream(call(streamClients[index]), metadata, request, idleTimeout = if (follow) null else callTimeout) { data ->
+                readStream(call(transports[index].streams), metadata, request, idleTimeout = if (follow) null else callTimeout) { data ->
                     delivered = true
                     answered = true
                     @Suppress("DEPRECATION")
@@ -312,13 +408,14 @@ public class GrpcTalosClient(
                 answered = true
                 e.toTalosException(endpoint)
             } catch (e: IOException) {
+                val why = e.message ?: e::class.simpleName
                 val unavailable = when {
                     closed.isCompleted -> TalosException.Unavailable("the client was closed")
-                    delivered -> TalosException.Unavailable("the stream from $endpoint broke: ${e.message ?: e::class.simpleName}", e)
-                    else -> TalosException.Unavailable("cannot reach $endpoint: ${e.message ?: e::class.simpleName}", e)
+                    delivered -> TalosException.Unavailable("the stream from $endpoint broke: $why", e)
+                    else -> TalosException.Unavailable("cannot reach $endpoint: $why", e)
                 }
                 if (!delivered && !closed.isCompleted) {
-                    // The endpoint itself is out of reach and nothing was delivered: the next one may answer.
+                    // Nothing was delivered, so nothing is repeated: the next endpoint may answer.
                     unreachable = unavailable
                     continue
                 }
@@ -327,10 +424,9 @@ public class GrpcTalosClient(
                 TalosException.Protocol("unexpected answer from $endpoint: ${e::class.simpleName}", e)
             }
             if (answered) preferred = index
-            buffer.end(failure)
-            return
+            return failure
         }
-        buffer.end(unreachable ?: TalosException.Unavailable("no Talos endpoint answered"))
+        return unreachable ?: TalosException.Unavailable("no Talos endpoint answered")
     }
 
     /**
@@ -352,6 +448,8 @@ public class GrpcTalosClient(
         try {
             coroutineScope {
                 val (send, receive) = grpcCall.executeIn(this)
+                // A close that came between the two lines above found no call to cancel.
+                if (closed.isCompleted) grpcCall.cancel()
                 try {
                     send.send(request)
                     send.close()
@@ -383,9 +481,10 @@ public class GrpcTalosClient(
     private suspend fun <T> onEndpoints(block: suspend (GrpcClient) -> T): T {
         val start = preferred
         var unreachable: TalosException.Unavailable? = null
-        for (offset in endpoints.indices) {
-            val index = (start + offset) % endpoints.size
-            val (endpoint, client) = endpoints[index]
+        for (offset in transports.indices) {
+            val index = (start + offset) % transports.size
+            val endpoint = transports[index].endpoint
+            val client = transports[index].calls
             try {
                 val result = withTimeout(callTimeout) { block(client) }
                 preferred = index
@@ -420,6 +519,9 @@ public class GrpcTalosClient(
 
     public companion object {
         public val DEFAULT_CALL_TIMEOUT: Duration = 15.seconds
+
+        /** How many log streams one client runs at a time unless told otherwise. */
+        public const val DEFAULT_MAX_LOG_STREAMS: Int = 64
         private const val KIB = 1024L
         private const val MAX_STREAMED_MESSAGES = 10_000
     }
