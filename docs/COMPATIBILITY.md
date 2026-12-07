@@ -53,7 +53,7 @@ replaces this with a recorded version per run.
 a GitHub-hosted runner, with one control plane and one worker node, and runs `LiveTalosTest` (`talos-kmp-client`,
 `jvmTest`) against it with an `os:reader` talosconfig. The test has one test per call of the client, each against
 every node discovery lists (the etcd calls against every control plane node), so a result says which call works on
-which minor.
+which minor. One more test closes a client while it follows a log and fails on a warning in the log.
 
 It runs every Monday on `main`, on every push to `main` that changes the library, its build or the test setup, and by
 hand ("Run workflow", with an optional branch, tag or commit). Not on pull requests: one run takes about 10 minutes
