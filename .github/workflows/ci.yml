@@ -23,9 +23,9 @@ defaults:
 # Actions are pinned by commit. When updating one, resolve the new release tag to its commit and keep the version
 # comment in step.
 #
-# The live test (LiveTalosTest in talos-kmp-client) runs only when
-# TALOS_KMP_IT_TALOSCONFIG is set. This workflow does not set it, so it is skipped here: it
-# needs a Talos cluster and a client certificate.
+# The live test (LiveTalosTest in talos-kmp-client) runs only when TALOS_KMP_IT_TALOSCONFIG is set. This workflow
+# does not set it, so it is skipped here. compatibility.yml runs it against one docker Talos cluster per supported
+# Talos minor.
 #
 # Linux only for now: the project focuses on Android. Linux compiles the iOS klibs; running them on a macOS runner
 # comes back with the iOS app.

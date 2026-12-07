@@ -1,0 +1,249 @@
+name: Compatibility
+
+# The live test against one throwaway Talos cluster in docker per supported Talos minor. compatibility/versions.json
+# names the minors, the talosctl release of each with its SHA-256, and the Talos images by digest;
+# docs/COMPATIBILITY.md shows the same and says how to read a result. Each minor uploads its result file and test
+# reports as the artifact compatibility-<minor>; the job "Summary" prints one row per minor. Nothing is committed.
+#
+# Not on pull requests: a run takes about 10 minutes per minor on three runners. ci.yml runs the build on every pull
+# request; this workflow runs weekly, on pushes to main that change the library, and by hand.
+
+on:
+  schedule:
+    # Mondays, 04:41 UTC. A schedule runs on the default branch.
+    - cron: '41 4 * * 1'
+  push:
+    branches: [main]
+    paths:
+      - 'talos-kmp-*/src/**'
+      - 'talos-kmp-*/build.gradle.kts'
+      - build.gradle.kts
+      - settings.gradle.kts
+      - gradle.properties
+      - 'gradle/**'
+      - 'compatibility/**'
+      - .github/workflows/compatibility.yml
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Branch, tag or commit to test. Empty means the commit the run starts from.
+        required: false
+        type: string
+        default: ''
+  # For a future release workflow: the gate before a tag is a green run for the commit that gets the tag.
+  workflow_call:
+    inputs:
+      ref:
+        description: Branch, tag or commit to test. Empty means the commit the run starts from.
+        required: false
+        type: string
+        default: ''
+
+# Every job only reads the repository. Nothing here needs a secret.
+permissions:
+  contents: read
+
+# Its own prefix: a called workflow sees the caller's github.workflow, and equal groups would wait for each other.
+concurrency:
+  group: compatibility-${{ inputs.ref || github.ref }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+# Actions are pinned by commit, the same pins as ci.yml. talosctl is pinned by version and SHA-256, the Talos images
+# by digest, all in compatibility/versions.json.
+
+jobs:
+  versions:
+    name: Read the supported versions
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      commit: ${{ steps.read.outputs.commit }}
+      talos: ${{ steps.read.outputs.talos }}
+      minors: ${{ steps.read.outputs.minors }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+
+      # Every job of the run tests this one commit, also when the branch moves on meanwhile.
+      - name: Read compatibility/versions.json
+        id: read
+        run: |
+          {
+            echo "commit=$(git rev-parse HEAD)"
+            echo "talos=$(jq -c '.talos' compatibility/versions.json)"
+            echo "minors=$(jq -r '[.talos[].minor] | join(" ")' compatibility/versions.json)"
+          } >> "$GITHUB_OUTPUT"
+          cat "$GITHUB_OUTPUT"
+
+  live:
+    name: Talos ${{ matrix.talos.minor }}
+    needs: versions
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        talos: ${{ fromJSON(needs.versions.outputs.talos) }}
+    env:
+      MINOR: ${{ matrix.talos.minor }}
+      TALOS_VERSION: ${{ matrix.talos.version }}
+      TALOSCTL_SHA256: ${{ matrix.talos.talosctlSha256 }}
+      IMAGE: ${{ matrix.talos.image }}
+      COMMIT: ${{ needs.versions.outputs.commit }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.versions.outputs.commit }}
+          persist-credentials: false
+
+      - name: Set up JDK 27
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '27'
+          verify-signature: true
+
+      # Also validates gradle/wrapper/gradle-wrapper.jar. Reads the cache ci.yml writes on main and never writes one.
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-provider: basic
+          cache-read-only: true
+
+      # A standard runner of a private repository has 2 cores, about 7 GB of memory and a small disk. Here two Talos
+      # nodes (a control plane with etcd and the Kubernetes control plane, and a worker: about 2 GB together) run beside
+      # the Gradle daemon and the test JVM, so the daemon gets 3 GB instead of the 4 GB of pock8s's CI. Kotlin compiles
+      # inside the Gradle daemon (no separate Kotlin daemon sits idle with its own heap), a JVM that runs out of memory
+      # exits instead of thrashing, and the preinstalled toolchains this run never uses make room on the disk for the
+      # Talos image. The user home's gradle.properties takes precedence over the repository's.
+      - name: Fit the build into the runner
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost "$AGENT_TOOLSDIRECTORY/CodeQL"
+          gradle_home="${GRADLE_USER_HOME:-$HOME/.gradle}"
+          mkdir -p "$gradle_home"
+          {
+            echo 'org.gradle.jvmargs=-Xmx3g -XX:MaxMetaspaceSize=1g -XX:+ExitOnOutOfMemoryError -Dfile.encoding=UTF-8'
+            echo 'kotlin.compiler.execution.strategy=in-process'
+            echo 'org.gradle.workers.max=2'
+          } >> "$gradle_home/gradle.properties"
+          nproc
+          free -m
+          df -h / "$RUNNER_TEMP"
+
+      # The talosctl of the minor's own release: it generates the machine configuration for that Talos version and
+      # picks the Kubernetes version that release supports. talosctl cluster create docker has no flag for an older
+      # configuration contract.
+      - name: Install talosctl
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/bin/talosctl" \
+            "https://github.com/siderolabs/talos/releases/download/$TALOS_VERSION/talosctl-linux-amd64"
+          echo "$TALOSCTL_SHA256  $RUNNER_TEMP/bin/talosctl" | sha256sum --check --strict
+          chmod +x "$RUNNER_TEMP/bin/talosctl"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+
+      # The nodes are containers on the runner's kernel; their pod network needs br_netfilter, which hosted runners do
+      # not load (Talos documentation, "GitHub Actions" under local platforms).
+      - name: Load br_netfilter
+        run: sudo modprobe br_netfilter
+
+      # One control plane and one worker. talosctl writes its state, the admin talosconfig and the kubeconfig under
+      # its own HOME in the runner's temporary directory. The test gets an os:reader talosconfig, as consumers use it.
+      # Every node's own Version answer is recorded, and its minor must be the column's. Talos registers the cluster
+      # with its default discovery service (discovery.talos.dev), which clusterMembers reads.
+      - name: Create the cluster
+        id: cluster
+        timeout-minutes: 15
+        run: |
+          dir="$RUNNER_TEMP/talos"
+          mkdir -p "$dir"
+          export HOME="$dir" KUBECONFIG="$dir/kubeconfig"
+          talosctl cluster create docker --name "matrix-talos-${MINOR//./-}" --state "$dir/state" \
+            --talosconfig-destination "$dir/talosconfig" --subnet 10.5.0.0/24 --workers 1 --image "$IMAGE"
+          talosctl --talosconfig "$dir/talosconfig" -e 10.5.0.2 -n 10.5.0.2 config new "$dir/reader" --roles os:reader
+          tags=()
+          for node in 10.5.0.2 10.5.0.3; do
+            tag=$(talosctl --talosconfig "$dir/talosconfig" -e 10.5.0.2 -n "$node" version --json | jq -r '.version.tag')
+            echo "Node $node: $tag"
+            case "$tag" in
+              "v$MINOR".*) tags+=("$tag") ;;
+              *) echo "::error::Node $node of the $MINOR image answers $tag"; exit 1 ;;
+            esac
+          done
+          {
+            echo "TALOSCONFIG_READER=$dir/reader"
+            echo "SERVER_VERSION=$(printf '%s\n' "${tags[@]}" | sort -u | paste -sd ' ')"
+          } >> "$GITHUB_ENV"
+
+      # The build cache is off and the test task reruns: the talosconfig is no input of a test task, so a cached result
+      # of another cluster would otherwise count.
+      - name: Run the live test
+        id: tests
+        timeout-minutes: 20
+        run: |
+          TALOS_KMP_IT_TALOSCONFIG="$TALOSCONFIG_READER" ./gradlew --no-build-cache --continue --stacktrace \
+            :talos-kmp-client:jvmTest --rerun --tests '*.LiveTalosTest'
+
+      # Fails unless the test class ran and every test passed: a skipped test never counts as tested.
+      - name: Record the result
+        if: ${{ !cancelled() && steps.tests.outcome != 'skipped' }}
+        run: |
+          python3 compatibility/results.py record --minor "$MINOR" --out "build/compatibility/$MINOR.json" \
+            --expect LiveTalosTest --set "commit=$COMMIT" --set "talosctl=$TALOS_VERSION" --set "image=$IMAGE" \
+            --set "role=os:reader" --set "server=$SERVER_VERSION" talos-kmp-client/build/test-results/jvmTest
+
+      - name: Show memory and disk after the test
+        if: always()
+        timeout-minutes: 1
+        run: |
+          free -m
+          df -h / "$RUNNER_TEMP"
+
+      - name: Upload the result and the test reports
+        if: ${{ !cancelled() && steps.cluster.outcome != 'skipped' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: compatibility-${{ matrix.talos.minor }}
+          path: |
+            build/compatibility/
+            talos-kmp-client/build/test-results/jvmTest/
+            talos-kmp-client/build/reports/tests/jvmTest/
+          if-no-files-found: warn
+          retention-days: 90
+
+  summary:
+    name: Summary
+    needs: [versions, live]
+    if: ${{ !cancelled() && needs.versions.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      COMMIT: ${{ needs.versions.outputs.commit }}
+      MINORS: ${{ needs.versions.outputs.minors }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.versions.outputs.commit }}
+          persist-credentials: false
+
+      - name: Download the results
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: compatibility-*
+          path: results
+
+      # One row per minor in the job summary. Fails unless every minor was tested.
+      - name: Print the matrix
+        run: |
+          read -ra minors <<< "$MINORS"
+          python3 compatibility/results.py summary --title "Talos compatibility" --results results \
+            --commit "$COMMIT" "${minors[@]}"
