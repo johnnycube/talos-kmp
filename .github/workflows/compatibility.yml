@@ -212,7 +212,8 @@ jobs:
       # One control plane and one worker. talosctl writes its state, the admin talosconfig and the kubeconfig under
       # its own HOME in the runner's temporary directory. The test gets an os:reader talosconfig, as consumers use it.
       # Every node's own Version answer is recorded, and its minor must be the column's. Talos registers the cluster
-      # with its default discovery service (discovery.talos.dev), which clusterMembers reads.
+      # with its default discovery service (discovery.talos.dev), which clusterMembers reads. Only the Talos image is
+      # pinned by digest; the Kubernetes component images inside the nodes are pulled by tag.
       - name: Create the cluster
         id: cluster
         timeout-minutes: 10

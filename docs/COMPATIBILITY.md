@@ -64,6 +64,11 @@ action that page uses accepts only `talosctl` and Talos v1.14 or later, so the w
 create docker` itself. Talos registers each cluster with its default discovery service (`discovery.talos.dev`), which
 `clusterMembers` reads.
 
+Only the Talos image is pinned by digest. The images the nodes start inside (kubelet, kube-apiserver,
+kube-controller-manager, kube-scheduler, kube-proxy, etcd, CoreDNS, flannel, pause) are pulled by tag from
+`registry.k8s.io` and `ghcr.io/siderolabs`, as `talosctl images default` of each release lists them. A retagged
+component image would reach the matrix unnoticed; the recorded Talos tag still names the release.
+
 ### Supported versions
 
 `compatibility/versions.json` is the single source: the workflow builds its matrix from it, and the table below
