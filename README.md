@@ -104,7 +104,11 @@ fails the call with `TalosException.TlsVersionUnsupported`, a kind of `Unavailab
 endpoint, and when none answers, that is the failure.
 
 Closing a client returns at once and closes its connections within moments, each with a TLS close_notify. Bouncy
-Castle's JSSE logs through `java.util.logging` (on Android to logcat); a client that is closed leaves nothing there.
+Castle's JSSE logs through `java.util.logging` (on Android to logcat); on the JVM a client that is closed leaves
+nothing there, and neither does a connection the keepalive gives up. Two cases may still log a warning: a handshake
+that is still running when the client is closed, and a connection that has not closed itself two seconds after the
+close and is then closed outright. On Android this is not checked here; the check on a device belongs to poctos
+(the maintainer's task list, P2-1).
 
 ## Status
 

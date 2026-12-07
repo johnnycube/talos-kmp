@@ -22,10 +22,14 @@ public object TalosClients {
      * [TalosException.TlsVersionUnsupported].
      *
      * Closing the client ends its log streams and its connections: [AutoCloseable.close] returns at once, and every
-     * connection is closed within moments, with a TLS close_notify and with nothing in the log
-     * (Bouncy Castle's TLS logs through `java.util.logging`, on Android to logcat). The client pings every connection that
-     * lives that long every six minutes (HTTP/2 keepalive) and fails the calls on one that does not answer: a
-     * connection that died without a word ends its followed streams within about 12 minutes.
+     * connection is closed within moments, with a TLS close_notify. Bouncy Castle's TLS logs through
+     * `java.util.logging` (on Android to logcat); on the JVM a close leaves nothing there, tested. It may log a warning
+     * for a handshake still running at the close, and for a connection that has not closed itself two seconds after
+     * the close and is closed outright. On Android it is not checked here (poctos, P2-1, checks it on a device).
+     *
+     * The client pings every connection that lives that long every six minutes (HTTP/2 keepalive) and fails the calls
+     * on one that does not answer: a connection that died without a word ends its followed streams within about 12
+     * minutes, and its socket is closed with it.
      *
      * @param callTimeout the deadline of every call but a followed log stream, which has none.
      * @param connectTimeout how long connecting to an endpoint and its TLS handshake may each take before the call
