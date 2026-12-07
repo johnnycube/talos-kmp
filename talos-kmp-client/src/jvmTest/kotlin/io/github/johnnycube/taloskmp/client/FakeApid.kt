@@ -12,6 +12,7 @@ import okio.Buffer
 import okio.IOException
 import okio.buffer
 import org.bouncycastle.jsse.provider.BouncyCastleJsseProvider
+import java.net.ServerSocket
 import java.net.Socket
 import java.security.KeyStore
 import java.security.Principal
@@ -22,6 +23,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
+import javax.net.ServerSocketFactory
 import javax.net.ssl.SSLContext
 import javax.net.ssl.SSLEngine
 import javax.net.ssl.TrustManagerFactory
@@ -34,6 +36,7 @@ import javax.net.ssl.X509ExtendedKeyManager
 internal class FakeApid(pki: TestPki, clientCa: TestPki = pki) : AutoCloseable {
     private val handlers = mutableMapOf<String, (RecordedRequest) -> MockResponse>()
     val requests = CopyOnWriteArrayList<RecordedRequest>()
+    private val accepted = CopyOnWriteArrayList<Socket>()
     private val server = MockWebServer()
 
     init {
@@ -49,6 +52,18 @@ internal class FakeApid(pki: TestPki, clientCa: TestPki = pki) : AutoCloseable {
         }
         val trustManagers = TrustManagerFactory.getInstance("PKIX", jsse).apply { init(trustStore) }.trustManagers
         val context = SSLContext.getInstance("TLSv1.3", jsse).apply { init(keyManagers, trustManagers, SecureRandom()) }
+        server.serverSocketFactory = object : ServerSocketFactory() {
+            override fun createServerSocket(): ServerSocket = object : ServerSocket() {
+                override fun accept(): Socket = super.accept().also { accepted += it }
+            }
+
+            override fun createServerSocket(port: Int): ServerSocket = throw UnsupportedOperationException()
+
+            override fun createServerSocket(port: Int, backlog: Int): ServerSocket = throw UnsupportedOperationException()
+
+            override fun createServerSocket(port: Int, backlog: Int, address: java.net.InetAddress?): ServerSocket =
+                throw UnsupportedOperationException()
+        }
         server.useHttps(context.socketFactory)
         server.requireClientAuth()
         server.protocols = listOf(Protocol.HTTP_2, Protocol.HTTP_1_1)
@@ -64,6 +79,22 @@ internal class FakeApid(pki: TestPki, clientCa: TestPki = pki) : AutoCloseable {
 
     val endpoint: TalosEndpoint get() = TalosEndpoint("127.0.0.1", server.port)
 
+    /**
+     * How many connections clients have open. The server closes its side when a client closes its own, so a
+     * connection counts until the client has let go of it.
+     */
+    fun openConnections(): Int = accepted.count { !it.isClosed }
+
+    /** Whether every connection was closed within [millis]. */
+    fun awaitNoConnections(millis: Long = 3000): Boolean {
+        val deadline = System.nanoTime() + millis * 1_000_000
+        while (openConnections() > 0) {
+            if (System.nanoTime() > deadline) return false
+            Thread.sleep(10)
+        }
+        return true
+    }
+
     fun on(method: String, handler: (RecordedRequest) -> MockResponse) {
         handlers[method] = handler
     }
@@ -78,12 +109,9 @@ internal class FakeApid(pki: TestPki, clientCa: TestPki = pki) : AutoCloseable {
     fun stream(method: String, status: Int = 0, message: String? = null, headersDelayMillis: Long = 0): FakeStreams {
         val streams = FakeStreams()
         on(method) {
-            val trailers = if (message ==
-                null
-            ) {
-                headersOf("grpc-status", "$status")
-            } else {
-                headersOf("grpc-status", "$status", "grpc-message", message)
+            val trailers = when (message) {
+                null -> headersOf("grpc-status", "$status")
+                else -> headersOf("grpc-status", "$status", "grpc-message", message)
             }
             MockResponse.Builder()
                 .addHeader("content-type", "application/grpc")
@@ -148,6 +176,9 @@ internal class FakeStreams {
 
     /** The stream of the next call, waiting for the call to arrive. */
     fun next(): FakeStream = checkNotNull(opened.poll(10, TimeUnit.SECONDS)) { "no call arrived" }
+
+    /** Whether a call arrives within [millis]. */
+    fun arrives(millis: Long): Boolean = opened.poll(millis, TimeUnit.MILLISECONDS)?.also { opened += it } != null
 }
 
 /**

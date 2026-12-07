@@ -42,8 +42,13 @@ class TalosLogStreamTest {
     private val clientPair = pki.client()
     private val identity = TalosIdentity.Pem(TestPki.pem(clientPair.second), TestPki.goEd25519KeyPem(clientPair.first))
 
-    private fun client(vararg endpoints: TalosEndpoint = arrayOf(apid.endpoint), callTimeout: Duration = 5.seconds) =
-        TalosClients.create(endpoints.toList(), TestPki.pem(pki.ca), identity, callTimeout = callTimeout)
+    private fun client(
+        vararg endpoints: TalosEndpoint = arrayOf(apid.endpoint),
+        callTimeout: Duration = 5.seconds,
+        connectTimeout: Duration = 5.seconds,
+    ) = TalosClients.create(endpoints.toList(), TestPki.pem(pki.ca), identity, callTimeout, connectTimeout)
+
+    private val version = VersionResponse(listOf(Version(version = VersionInfo(tag = "v1"))))
 
     private fun data(text: String) = Data(common_bytes = text.encodeUtf8())
 
@@ -260,17 +265,31 @@ class TalosLogStreamTest {
     }
 
     @Test
-    fun `an endpoint that accepts the connection and stays silent is skipped`() = runBlocking<Unit> {
-        // The TCP connection opens, the TLS handshake never gets an answer: a followed stream has no read timeout
-        // that would end it.
+    fun `an endpoint that accepts the connection and stays silent in TLS is skipped by every kind of call`() = runBlocking<Unit> {
+        // The TCP connection opens and the TLS handshake never gets an answer. The handshake has the connect timeout,
+        // not the longer call timeout: otherwise the deadline of the call would end it first and nothing would ever
+        // move on to the endpoint that answers.
         ServerSocket(0).use { silent ->
             val streams = apid.stream("/machine.MachineService/Logs")
-            client(TalosEndpoint("127.0.0.1", silent.localPort), apid.endpoint, callTimeout = 1.seconds).use { talos ->
-                val (lines, end) = collect(talos.logs("kubelet", follow = true))
+            apid.answer("/machine.MachineService/Version", version)
+            fun talos() = client(
+                TalosEndpoint("127.0.0.1", silent.localPort),
+                apid.endpoint,
+                callTimeout = 20.seconds,
+                connectTimeout = 2.seconds,
+            )
+            val unary = async(Dispatchers.Default) { talos().use { it.version().tag } }
+            val finite = async(Dispatchers.Default) { talos().use { it.logs("finite").toList().map(LogLine::text) } }
+            val followed = async(Dispatchers.Default) { talos().use { it.logs("followed", follow = true).first().text } }
+            repeat(2) {
                 val stream = streams.next()
                 stream.send(data("from the endpoint that answers\n"))
-                assertEquals("from the endpoint that answers", lines.next().text)
-                end.cancelAndJoin()
+                stream.end()
+            }
+            withTimeout(10.seconds) {
+                assertEquals("v1", unary.await())
+                assertEquals(listOf("from the endpoint that answers"), finite.await())
+                assertEquals("from the endpoint that answers", followed.await())
             }
         }
     }

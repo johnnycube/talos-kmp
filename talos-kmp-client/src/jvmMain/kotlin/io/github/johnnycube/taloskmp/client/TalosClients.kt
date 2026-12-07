@@ -33,7 +33,7 @@ public object TalosClients {
         require(endpoints.isNotEmpty()) { "at least one Talos endpoint is required" }
         val tls = TalosTls(caPem, identity)
         val http = OkHttpClient.Builder()
-            .sslSocketFactory(HandshakeTimeout(tls.socketFactory, callTimeout), tls.trustManager)
+            .sslSocketFactory(HandshakeTimeout(tls.socketFactory, connectTimeout), tls.trustManager)
             // gRPC needs HTTP/2; OkHttp requires HTTP/1.1 in the list, ALPN picks h2 with Talos.
             .protocols(listOf(Protocol.HTTP_2, Protocol.HTTP_1_1))
             .connectTimeout(connectTimeout.toJavaDuration())
@@ -88,10 +88,14 @@ public object TalosClients {
 }
 
 /**
- * Bounds the TLS handshake. OkHttp reads the handshake under the read timeout of the call that opens the connection,
- * and a followed log stream has none: an endpoint that accepts the connection and then stays silent would hold the
- * stream forever instead of being skipped. OkHttp clears the socket timeout again once HTTP/2 runs, where timeouts
- * are per stream. Everything else is the wrapped factory's.
+ * Bounds the TLS handshake by the connect timeout. OkHttp reads the handshake under the read timeout of the call
+ * that opens the connection. A followed log stream has none: an endpoint that accepts the connection and then stays
+ * silent would hold the stream forever. Every other call has the call timeout, which is also its deadline: the
+ * deadline would end the call first, and it would never move on to the next endpoint. OkHttp clears the socket
+ * timeout again once HTTP/2 runs, where timeouts are per stream.
+ *
+ * Only the overload that layers TLS over a connected socket sets the timeout: it is the only one OkHttp calls.
+ * Everything else is the wrapped factory's.
  */
 private class HandshakeTimeout(private val delegate: SSLSocketFactory, timeout: Duration) : SSLSocketFactory() {
     private val timeoutMillis = timeout.inWholeMilliseconds.coerceIn(1, Int.MAX_VALUE.toLong()).toInt()
