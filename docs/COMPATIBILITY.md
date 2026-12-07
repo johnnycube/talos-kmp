@@ -95,9 +95,9 @@ release's multi-platform image index on `ghcr.io`.
 ### Reading a result
 
 The latest results are on the Actions tab of the repository, workflow "Compatibility": open a run, and its job
-"Summary" shows one row per minor; each job "Talos 1.x" shows every test. The artifact `compatibility-<minor>` of a
-run holds the result file `build/compatibility/<minor>.json` and the test reports; GitHub keeps it 90 days. Nothing
-is committed by the workflow.
+"Summary" shows one row per minor; each job "Talos 1.x" shows every test. The artifact
+`compatibility-<minor>-attempt-<n>` of a run holds the result file `build/compatibility/<minor>.json` of the run
+attempt `n` and the test reports; GitHub keeps it 90 days. Nothing is committed by the workflow.
 
 | Result | Meaning |
 | --- | --- |
@@ -110,6 +110,16 @@ A result file names the library commit, the `talosctl` version, the image, the r
 Talos tag every node reports through `Version`; the job fails when that minor is not the column's. A green run is
 "tested" for that commit only. The matrix above stays as it is until results are committed at a release, see
 "Plan", part 2.
+
+**A rerun.** "Re-run failed jobs" runs the failed minors and the job "Summary" again, as attempt 2 (3, ...) of the
+same run, for the same commit. Each attempt uploads its own artifact, and the summary takes the newest attempt of
+each minor that recorded a result: a minor that passed before keeps its attempt 1, a rerun minor shows its rerun.
+So a minor that fails once and passes on the rerun is shown as **tested**, and its row says in the column "Attempt"
+which attempt passed; below the table the summary lists every earlier attempt that was not tested, with its failed
+tests. A pass that needed a rerun points to a flaky test or runner, and stays visible as such. The artifact of the
+failed attempt is kept, with its test reports. A minor whose newest job stopped before its tests ran shows the
+result of an earlier attempt, if one exists, under that attempt's number. A result file that names no attempt, or
+two files of the same attempt, count as failed, as a file of another minor or commit does.
 
 To run the same by hand (needs docker; nothing goes to `~/.talos` or `~/.kube`):
 

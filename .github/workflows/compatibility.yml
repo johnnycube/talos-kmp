@@ -3,7 +3,8 @@ name: Compatibility
 # The live test against one throwaway Talos cluster in docker per supported Talos minor. compatibility/versions.json
 # names the minors, the talosctl release of each with its SHA-256, and the Talos images by digest;
 # docs/COMPATIBILITY.md shows the same and says how to read a result. Each minor uploads its result file and test
-# reports as the artifact compatibility-<minor>; the job "Summary" prints one row per minor. Nothing is committed.
+# reports as the artifact compatibility-<minor>-attempt-<n>, n the run attempt; the job "Summary" prints one row per
+# minor from its newest attempt. Nothing is committed.
 #
 # Not on pull requests: a run takes about 10 minutes per minor on three runners (an estimate until the first run).
 # ci.yml runs the build on every pull request; this workflow runs weekly, on pushes to main that change the library,
@@ -249,7 +250,8 @@ jobs:
           TALOS_KMP_IT_TALOSCONFIG="$TALOSCONFIG_READER" ./gradlew --no-build-cache --continue --stacktrace \
             :talos-kmp-client:jvmTest --rerun --tests '*.LiveTalosTest'
 
-      # Fails unless the test class ran and every test passed: a skipped test never counts as tested.
+      # Fails unless the test class ran and every test passed: a skipped test never counts as tested. The file names
+      # the run attempt (GITHUB_RUN_ATTEMPT).
       - name: Record the result
         if: ${{ !cancelled() && steps.tests.outcome != 'skipped' }}
         run: |
@@ -264,11 +266,13 @@ jobs:
           free -m
           df -h / "$RUNNER_TEMP"
 
+      # One artifact per attempt: "Re-run failed jobs" adds the rerun's result beside the failed one, and the summary
+      # takes the newest. An artifact of an earlier attempt keeps its name and stays, with the reports of the failure.
       - name: Upload the result and the test reports
         if: ${{ !cancelled() && steps.cluster.outcome != 'skipped' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: compatibility-${{ matrix.talos.minor }}
+          name: compatibility-${{ matrix.talos.minor }}-attempt-${{ github.run_attempt }}
           path: |
             build/compatibility/
             talos-kmp-client/build/test-results/jvmTest/
@@ -292,13 +296,16 @@ jobs:
           ref: ${{ needs.versions.outputs.commit }}
           persist-credentials: false
 
+      # Every attempt's artifacts: a rerun of failed jobs reruns this job too, and the jobs that passed before keep
+      # their earlier attempt.
       - name: Download the results
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: compatibility-*
           path: results
 
-      # One row per minor in the job summary. Fails unless every minor was tested.
+      # One row per minor in the job summary, from its newest attempt, which the row names. Fails unless every minor
+      # was tested.
       - name: Print the matrix
         run: |
           read -ra minors <<< "$MINORS"
