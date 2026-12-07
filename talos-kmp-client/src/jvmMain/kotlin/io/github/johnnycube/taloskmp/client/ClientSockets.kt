@@ -7,6 +7,7 @@ import java.io.OutputStream
 import java.net.InetAddress
 import java.net.Socket
 import java.net.SocketAddress
+import java.net.SocketOption
 import java.nio.channels.SocketChannel
 import java.util.concurrent.ConcurrentHashMap
 import javax.net.ssl.SSLSocket
@@ -193,6 +194,7 @@ internal class EndableSocket(private val socket: Socket) : Socket() {
 
     override fun getLocalSocketAddress(): SocketAddress? = socket.localSocketAddress
 
+    /** None: reads through a channel would pass by the wrapper's input. */
     override fun getChannel(): SocketChannel? = null
 
     override fun setTcpNoDelay(on: Boolean) {
@@ -279,6 +281,15 @@ internal class EndableSocket(private val socket: Socket) : Socket() {
 
     override fun setPerformancePreferences(connectionTime: Int, latency: Int, bandwidth: Int) =
         socket.setPerformancePreferences(connectionTime, latency, bandwidth)
+
+    override fun <T : Any?> setOption(name: SocketOption<T>?, value: T): Socket {
+        socket.setOption(name, value)
+        return this
+    }
+
+    override fun <T : Any?> getOption(name: SocketOption<T>?): T = socket.getOption(name)
+
+    override fun supportedOptions(): MutableSet<SocketOption<*>> = socket.supportedOptions()
 
     override fun toString(): String = socket.toString()
 }
