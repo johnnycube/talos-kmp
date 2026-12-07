@@ -1,9 +1,15 @@
 package io.github.johnnycube.taloskmp.client
 
 import io.github.johnnycube.taloskmp.config.Talosconfig
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.Assume.assumeTrue
 import java.io.File
@@ -18,8 +24,9 @@ import kotlin.time.TimeSource
 /**
  * Against a real cluster: set TALOS_KMP_IT_TALOSCONFIG to a talosconfig (os:reader is enough). One test per call of
  * the client, so a run against a Talos minor says which call works there; each runs against every node discovery
- * lists, the etcd calls against every control plane node. Without the variable the tests are reported as skipped;
- * the compatibility workflow fails a run with a skipped test.
+ * lists, the etcd calls against every control plane node. One more closes a client while it follows a log, which must
+ * leave nothing in the log. Without the variable the tests are reported as skipped; the compatibility workflow fails
+ * a run with a skipped test.
  */
 class LiveTalosTest {
     private val path = System.getenv("TALOS_KMP_IT_TALOSCONFIG")
@@ -164,5 +171,45 @@ class LiveTalosTest {
         assertTrue(kernel.isNotEmpty())
         val quiet = withTimeoutOrNull(3.seconds) { talos.dmesg(node, follow = true, tail = true).take(1).toList() }
         println("dmesg followed from the tail for 3 s: ${quiet?.size ?: 0} new lines")
+    }
+
+    /** Not a call: a client closed while it follows a log, as a lock of the app closes it, must leave nothing in the log. */
+    @Test
+    fun closesItsConnectionsWithoutAWordInTheLog() = runBlocking<Unit> {
+        val context = Talosconfig.parse(File(path!!).readText()).context()
+        JulCapture().use { log ->
+            var sockets: ClientSockets? = null
+            var pool: okhttp3.ConnectionPool? = null
+            val talos = TalosClients.create(
+                context.endpoints.map(TalosEndpoint::parse),
+                context.caPem!!,
+                TalosIdentity.Pem(context.certificatePem!!, context.privateKeyPem!!),
+                GrpcTalosClient.DEFAULT_CALL_TIMEOUT,
+                5.seconds,
+                GrpcTalosClient.DEFAULT_MAX_LOG_STREAMS,
+                keepalive = null,
+            ) { p, s ->
+                pool = p
+                sockets = s
+            }
+            val node = talos.clusterMembers().controlPlane.first().node
+            assertTrue(talos.version(node).tag.startsWith("v"))
+            coroutineScope {
+                val first = CompletableDeferred<Unit>()
+                val stream = launch(Dispatchers.Default) {
+                    runCatching { talos.logs("kubelet", node, follow = true, tailLines = 1).collect { first.complete(Unit) } }
+                }
+                withTimeout(10.seconds) { first.await() }
+                talos.close()
+                stream.join()
+            }
+            val deadline = TimeSource.Monotonic.markNow() + 2.seconds
+            while ((sockets!!.openSockets() > 0 || pool!!.connectionCount() > 0) && deadline.hasNotPassedNow()) delay(10)
+            assertEquals(0, sockets!!.openSockets(), "the client's sockets are closed")
+            assertEquals(0, pool!!.connectionCount(), "the pool holds no connection")
+            delay(500)
+            assertEquals(emptyList(), log.atLeast(java.util.logging.Level.WARNING))
+            println("closed: ${log.atLeast(java.util.logging.Level.FINE).count { "close_notify" in it }} close_notify records")
+        }
     }
 }
