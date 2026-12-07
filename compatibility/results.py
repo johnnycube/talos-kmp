@@ -11,7 +11,8 @@ record writes one JSON file per minor: the facts given with --set (library commi
 version) and every test case with passed, failed or skipped. It prints a Markdown table of the tests and exits with
 1 unless every expected test class ran and every test passed: a skipped test never counts as tested.
 
-summary prints a Markdown table with one row per minor and exits with 1 unless every minor was tested.
+summary prints a Markdown table with one row per minor and exits with 1 unless every minor was tested. A file
+whose minor or commit (with --commit) is not the one asked for counts as failed.
 
 Both print to standard output and, when GITHUB_STEP_SUMMARY is set, append the same text to the job summary.
 """
@@ -96,10 +97,16 @@ def summary(args: argparse.Namespace) -> int:
             continue
         result = json.loads(path.read_text(encoding="utf-8"))
         count = {state: sum(1 for t in result["tests"] if t["result"] == state) for state in ("passed", "failed", "skipped")}
-        all_tested = all_tested and result["verdict"] == "tested"
+        verdict = result["verdict"]
+        # A file of another minor or another commit says nothing about this run.
+        if result.get("minor") != minor:
+            verdict = f"failed: the file is of minor {result.get('minor')}"
+        elif args.commit and result.get("commit") != args.commit:
+            verdict = f"failed: the file is of commit {result.get('commit')}"
+        all_tested = all_tested and verdict == "tested"
         lines.append(
             f"| {minor} | `{result.get('server', '?')}` | {count['passed']} | {count['failed']} | {count['skipped']} "
-            f"| {result['verdict']} |"
+            f"| {verdict} |"
         )
     lines += ["", f"Library commit `{args.commit}`." if args.commit else ""]
     emit("\n".join(lines).rstrip())
