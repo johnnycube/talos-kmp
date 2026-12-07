@@ -9,13 +9,14 @@ import java.net.Socket
 import java.net.SocketAddress
 import java.nio.channels.SocketChannel
 import java.util.concurrent.ConcurrentHashMap
+import javax.net.ssl.SSLSocket
 import javax.net.ssl.SSLSocketFactory
 import kotlin.concurrent.thread
 import kotlin.time.Duration
 
 /**
- * The TLS socket factory of one client: it bounds the handshake and ends the client's connections when the client is
- * closed.
+ * The TLS socket factory of one client: it leaves TLS 1.3 alone ([TalosTls.restrict]), bounds the handshake and ends
+ * the client's connections when the client is closed.
  *
  * The handshake has the connect timeout. OkHttp reads it under the read timeout of the call that opens the
  * connection. A followed log stream has none: an endpoint that accepts the connection and then stays silent would
@@ -65,7 +66,7 @@ internal class ClientSockets(private val delegate: SSLSocketFactory, handshakeTi
             throw IOException("the client is closed")
         }
         socket.soTimeout = timeoutMillis
-        return delegate.createSocket(endable, host, port, autoClose)
+        return (delegate.createSocket(endable, host, port, autoClose) as SSLSocket).also(TalosTls::restrict)
     }
 
     /** How many of the client's connections are open, counted by their sockets. */

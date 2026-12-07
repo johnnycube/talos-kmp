@@ -420,13 +420,14 @@ public class GrpcTalosClient(
                 val unavailable = when {
                     closed.isCompleted -> TalosException.Unavailable("the client was closed")
                     delivered -> TalosException.Unavailable("the stream from $endpoint broke: $why", e)
+                    e.isTlsVersionRefused() -> tlsVersionUnsupported(endpoint, e)
                     // The node sends nothing, not even response headers, before the first message: an endpoint
                     // that is out of reach and a quiet stream that broke look the same from here.
                     else -> TalosException.Unavailable("cannot reach $endpoint, or its stream broke before the first message: $why", e)
                 }
                 if (!delivered && !closed.isCompleted) {
                     // Nothing was delivered, so nothing is repeated: the next endpoint may answer.
-                    unreachable = unavailable
+                    unreachable = unreachable.or(unavailable)
                     continue
                 }
                 unavailable
@@ -512,7 +513,13 @@ public class GrpcTalosClient(
                 throw e.toTalosException(endpoint)
             } catch (e: IOException) {
                 // The endpoint itself is out of reach: the next one may not be.
-                unreachable = TalosException.Unavailable("cannot reach $endpoint: ${e.message ?: e::class.simpleName}", e)
+                unreachable = unreachable.or(
+                    if (e.isTlsVersionRefused()) {
+                        tlsVersionUnsupported(endpoint, e)
+                    } else {
+                        TalosException.Unavailable("cannot reach $endpoint: ${e.message ?: e::class.simpleName}", e)
+                    },
+                )
             } catch (e: Exception) {
                 throw TalosException.Protocol("unexpected answer from $endpoint: ${e::class.simpleName}", e)
             }
@@ -558,6 +565,22 @@ private fun <T : Any> decode(resource: Resource?, adapter: com.squareup.wire.Pro
         throw TalosException.Protocol("the resource spec cannot be decoded", e)
     }
 }
+
+/** Whether the transport says that the server refused the handshake for its TLS version. */
+private fun IOException.isTlsVersionRefused(): Boolean =
+    generateSequence<Throwable>(this) { it.cause }.take(MAX_CAUSES).any { it is TlsVersionRefusedException }
+
+private const val MAX_CAUSES = 16
+
+private fun tlsVersionUnsupported(endpoint: TalosEndpoint, cause: IOException) =
+    TalosException.TlsVersionUnsupported("$endpoint does not speak TLS 1.3, the only version this client accepts", cause)
+
+/**
+ * Of the failures of two endpoints, the one to report: an endpoint that does not speak TLS 1.3 is a setup to fix and
+ * says more than one out of reach, which may come back. Otherwise the later one.
+ */
+private fun TalosException.Unavailable?.or(next: TalosException.Unavailable): TalosException.Unavailable =
+    if (this is TalosException.TlsVersionUnsupported) this else next
 
 internal fun GrpcException.toTalosException(endpoint: TalosEndpoint): TalosException {
     val text = grpcMessage?.takeIf { it.isNotBlank() } ?: "${grpcStatus.name} from $endpoint"

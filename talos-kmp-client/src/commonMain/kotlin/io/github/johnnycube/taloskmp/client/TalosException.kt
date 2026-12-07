@@ -11,8 +11,24 @@ public sealed class TalosException(message: String, cause: Throwable? = null) : 
         require(cause !is CancellationException) { "cancellation is not a Talos failure" }
     }
 
-    /** No endpoint could be reached, or TLS failed (for example an untrusted server certificate). */
-    public class Unavailable(message: String, cause: Throwable? = null) : TalosException(message, cause)
+    /**
+     * No endpoint could be reached, or TLS failed (for example an untrusted server certificate).
+     *
+     * One case has its own type, [TlsVersionUnsupported]; test for it before this one.
+     */
+    public open class Unavailable(message: String, cause: Throwable? = null) : TalosException(message, cause)
+
+    /**
+     * The endpoint does not speak TLS 1.3, the only TLS version the client offers and accepts: it refused the
+     * handshake with a `protocol_version` alert, or answered with an older version. Talos's apid speaks TLS 1.3, so
+     * this is a server that is not apid, or something in between (a proxy or load balancer) that speaks only TLS 1.2
+     * or older. A retry does not help.
+     *
+     * It is an [Unavailable], so a consumer that does not know this type treats it as one. Like any [Unavailable],
+     * it moves the call on to the next endpoint; when every endpoint fails and one of them was this, this is the
+     * failure.
+     */
+    public class TlsVersionUnsupported(message: String, cause: Throwable? = null) : Unavailable(message, cause)
 
     /** The server did not accept the client certificate. */
     public class Unauthenticated(message: String) : TalosException(message)
@@ -32,3 +48,9 @@ public sealed class TalosException(message: String, cause: Throwable? = null) : 
     /** The server answered with something this library cannot decode. */
     public class Protocol(message: String, cause: Throwable? = null) : TalosException(message, cause)
 }
+
+/**
+ * A transport's word for a TLS handshake the server refused for its version (TLS 1.3 is the only one offered); the
+ * client turns it into [TalosException.TlsVersionUnsupported]. The JVM transport throws it.
+ */
+internal class TlsVersionRefusedException(cause: Throwable) : okio.IOException("the server does not speak TLS 1.3", cause)

@@ -33,9 +33,10 @@ import javax.net.ssl.X509ExtendedKeyManager
 
 /**
  * A gRPC server over HTTP/2 and TLS with an Ed25519 key that requires a client certificate from the test CA, like
- * apid. Answers per full method name ("/machine.MachineService/Version").
+ * apid. Answers per full method name ("/machine.MachineService/Version"). [protocols] restricts the TLS versions it
+ * speaks, for example to `TLSv1.2` alone; by default it speaks what Bouncy Castle's "TLSv1.3" context enables.
  */
-internal class FakeApid(pki: TestPki, clientCa: TestPki = pki) : AutoCloseable {
+internal class FakeApid(pki: TestPki, clientCa: TestPki = pki, protocols: List<String>? = null) : AutoCloseable {
     private val handlers = mutableMapOf<String, (RecordedRequest) -> MockResponse>()
     val requests = CopyOnWriteArrayList<RecordedRequest>()
     private val accepted = CopyOnWriteArrayList<Socket>()
@@ -67,7 +68,7 @@ internal class FakeApid(pki: TestPki, clientCa: TestPki = pki) : AutoCloseable {
             override fun createServerSocket(port: Int, backlog: Int, address: java.net.InetAddress?): ServerSocket =
                 throw UnsupportedOperationException()
         }
-        server.useHttps(ServerSockets(context.socketFactory, tlsSockets))
+        server.useHttps(ServerSockets(context.socketFactory, protocols, tlsSockets))
         server.requireClientAuth()
         server.protocols = listOf(Protocol.HTTP_2, Protocol.HTTP_1_1)
         server.dispatcher = object : Dispatcher() {
@@ -137,13 +138,17 @@ internal class FakeApid(pki: TestPki, clientCa: TestPki = pki) : AutoCloseable {
         accepted.forEach { it.close() }
     }
 
-    /** The server's TLS sockets, remembered for [openConnections]. */
+    /** The server's TLS sockets: restricted to [protocols] when given, and remembered for [openConnections]. */
     private class ServerSockets(
         private val delegate: SSLSocketFactory,
+        private val protocols: List<String>?,
         private val created: MutableList<SSLSocket>,
     ) : SSLSocketFactory() {
         override fun createSocket(socket: Socket, host: String?, port: Int, autoClose: Boolean): Socket =
-            (delegate.createSocket(socket, host, port, autoClose) as SSLSocket).also { created += it }
+            (delegate.createSocket(socket, host, port, autoClose) as SSLSocket).also { tls ->
+                if (protocols != null) tls.enabledProtocols = protocols.toTypedArray()
+                created += tls
+            }
 
         override fun getDefaultCipherSuites(): Array<String> = delegate.defaultCipherSuites
 

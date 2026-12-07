@@ -9,6 +9,9 @@ import org.bouncycastle.jce.provider.BouncyCastleProvider
 import org.bouncycastle.jsse.provider.BouncyCastleJsseProvider
 import org.bouncycastle.openssl.PEMKeyPair
 import org.bouncycastle.openssl.PEMParser
+import org.bouncycastle.tls.AlertDescription
+import org.bouncycastle.tls.TlsFatalAlert
+import org.bouncycastle.tls.TlsFatalAlertReceived
 import org.bouncycastle.tls.crypto.impl.jcajce.JcaTlsCryptoProvider
 import java.io.StringReader
 import java.security.KeyStore
@@ -19,6 +22,7 @@ import java.security.cert.X509Certificate
 import java.security.spec.PKCS8EncodedKeySpec
 import javax.net.ssl.KeyManager
 import javax.net.ssl.SSLContext
+import javax.net.ssl.SSLSocket
 import javax.net.ssl.SSLSocketFactory
 import javax.net.ssl.TrustManagerFactory
 import javax.net.ssl.X509TrustManager
@@ -26,6 +30,9 @@ import javax.net.ssl.X509TrustManager
 /**
  * TLS for the Talos API: TLS 1.3 through Bouncy Castle's JSSE, which offers Ed25519 (Talos servers sign with it;
  * Android's platform TLS does not offer it). The server must chain to the given Talos CA and nothing else.
+ *
+ * TLS 1.3 only, with its three cipher suites that Go offers ([restrict]): apid speaks TLS 1.3, and an SSLContext for
+ * "TLSv1.3" still enables TLS 1.2 on its sockets, so a server that speaks only TLS 1.2 would get its handshake.
  *
  * Which provider does the crypto depends on the identity:
  * - [TalosIdentity.Pem] (and no identity): Bouncy Castle's provider does everything. The key is software anyway,
@@ -118,6 +125,40 @@ internal class TalosTls(caPem: String, identity: TalosIdentity?) {
     }
 
     companion object {
+        /** The one TLS version the client speaks. */
+        const val PROTOCOL = "TLSv1.3"
+
+        /**
+         * The TLS 1.3 cipher suites Go's crypto/tls offers, which apid uses: Go has no others for TLS 1.3 and lets no
+         * one configure them. Bouncy Castle has two more (AES-CCM), which it does not enable by default either.
+         */
+        val CIPHER_SUITES: List<String> = listOf("TLS_AES_128_GCM_SHA256", "TLS_AES_256_GCM_SHA384", "TLS_CHACHA20_POLY1305_SHA256")
+
+        /** Leaves [socket] TLS 1.3 and its cipher suites, nothing older. */
+        fun restrict(socket: SSLSocket) {
+            socket.enabledProtocols = arrayOf(PROTOCOL)
+            val supported = socket.supportedCipherSuites.toSet()
+            socket.enabledCipherSuites = CIPHER_SUITES.filter { it in supported }.toTypedArray()
+        }
+
+        /**
+         * Whether [failure] is a handshake that failed for the TLS version: the server sent a `protocol_version` alert
+         * (it does not speak TLS 1.3), or Bouncy Castle raised one (the server answered with an older version).
+         */
+        fun isVersionRefused(failure: Throwable): Boolean {
+            val seen = mutableSetOf<Throwable>()
+            fun visit(e: Throwable?): Boolean {
+                if (e == null || !seen.add(e)) return false
+                val alert = when (e) {
+                    is TlsFatalAlertReceived -> e.alertDescription
+                    is TlsFatalAlert -> e.alertDescription
+                    else -> null
+                }
+                return alert == AlertDescription.protocol_version || visit(e.cause) || e.suppressed.any(::visit)
+            }
+            return visit(failure)
+        }
+
         /** Whether the platform providers offer what a TLS 1.3 handshake with Talos needs besides the cipher. */
         fun platformHasEdwardsCurves(): Boolean = try {
             java.security.Signature.getInstance("Ed25519")

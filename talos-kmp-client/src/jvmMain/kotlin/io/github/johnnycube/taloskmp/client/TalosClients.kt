@@ -3,9 +3,12 @@ package io.github.johnnycube.taloskmp.client
 import com.squareup.wire.GrpcClient
 import io.github.johnnycube.taloskmp.config.TalosContext
 import okhttp3.ConnectionPool
+import okhttp3.ConnectionSpec
 import okhttp3.Dispatcher
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
+import okhttp3.TlsVersion
+import java.io.IOException
 import java.util.concurrent.TimeUnit
 import kotlin.time.Duration
 import kotlin.time.toJavaDuration
@@ -14,6 +17,9 @@ import kotlin.time.toJavaDuration
 public object TalosClients {
     /**
      * A client for [endpoints] that trusts only [caPem] (the Talos OS CA, PEM) and presents [identity].
+     *
+     * The client speaks TLS 1.3 alone, as apid does: an endpoint that does not fails the call with
+     * [TalosException.TlsVersionUnsupported].
      *
      * Closing the client ends its log streams and its connections: [AutoCloseable.close] returns at once, and every
      * connection is closed within moments, with a TLS close_notify and with nothing in the log
@@ -57,6 +63,17 @@ public object TalosClients {
         val sockets = ClientSockets(tls.socketFactory, handshakeTimeout = connectTimeout)
         val http = OkHttpClient.Builder()
             .sslSocketFactory(sockets, tls.trustManager)
+            // TLS 1.3 only, as the sockets already are: OkHttp's default spec would also allow TLS 1.2.
+            .connectionSpecs(listOf(TLS_13))
+            // A handshake refused for its version becomes a failure of its own, see TalosException.TlsVersionUnsupported.
+            .addInterceptor { chain ->
+                try {
+                    chain.proceed(chain.request())
+                } catch (e: IOException) {
+                    if (TalosTls.isVersionRefused(e)) throw TlsVersionRefusedException(e)
+                    throw e
+                }
+            }
             // gRPC needs HTTP/2; OkHttp requires HTTP/1.1 in the list, ALPN picks h2 with Talos.
             .protocols(listOf(Protocol.HTTP_2, Protocol.HTTP_1_1))
             .connectTimeout(connectTimeout.toJavaDuration())
@@ -116,6 +133,11 @@ public object TalosClients {
     }
 
     private val DEFAULT_CONNECT_TIMEOUT: Duration = Duration.parse("5s")
+
+    private val TLS_13: ConnectionSpec = ConnectionSpec.Builder(ConnectionSpec.RESTRICTED_TLS)
+        .tlsVersions(TlsVersion.TLS_1_3)
+        .cipherSuites(*TalosTls.CIPHER_SUITES.toTypedArray())
+        .build()
 
     /**
      * Six minutes between keepalive pings, and not less: apid runs gRPC's default policy, which takes pings that

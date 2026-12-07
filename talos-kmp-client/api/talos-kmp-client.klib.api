@@ -403,11 +403,15 @@ sealed class io.github.johnnycube.taloskmp.client/TalosException : kotlin/Except
         constructor <init>(kotlin/String, kotlin/Throwable? = ...) // io.github.johnnycube.taloskmp.client/TalosException.Protocol.<init>|<init>(kotlin.String;kotlin.Throwable?){}[0]
     }
 
+    final class TlsVersionUnsupported : io.github.johnnycube.taloskmp.client/TalosException.Unavailable { // io.github.johnnycube.taloskmp.client/TalosException.TlsVersionUnsupported|null[0]
+        constructor <init>(kotlin/String, kotlin/Throwable? = ...) // io.github.johnnycube.taloskmp.client/TalosException.TlsVersionUnsupported.<init>|<init>(kotlin.String;kotlin.Throwable?){}[0]
+    }
+
     final class Unauthenticated : io.github.johnnycube.taloskmp.client/TalosException { // io.github.johnnycube.taloskmp.client/TalosException.Unauthenticated|null[0]
         constructor <init>(kotlin/String) // io.github.johnnycube.taloskmp.client/TalosException.Unauthenticated.<init>|<init>(kotlin.String){}[0]
     }
 
-    final class Unavailable : io.github.johnnycube.taloskmp.client/TalosException { // io.github.johnnycube.taloskmp.client/TalosException.Unavailable|null[0]
+    open class Unavailable : io.github.johnnycube.taloskmp.client/TalosException { // io.github.johnnycube.taloskmp.client/TalosException.Unavailable|null[0]
         constructor <init>(kotlin/String, kotlin/Throwable? = ...) // io.github.johnnycube.taloskmp.client/TalosException.Unavailable.<init>|<init>(kotlin.String;kotlin.Throwable?){}[0]
     }
 }
