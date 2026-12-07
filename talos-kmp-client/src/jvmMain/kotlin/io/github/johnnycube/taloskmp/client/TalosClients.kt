@@ -2,9 +2,13 @@ package io.github.johnnycube.taloskmp.client
 
 import com.squareup.wire.GrpcClient
 import io.github.johnnycube.taloskmp.config.TalosContext
+import okhttp3.Dispatcher
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
+import java.net.InetAddress
+import java.net.Socket
 import java.util.concurrent.TimeUnit
+import javax.net.ssl.SSLSocketFactory
 import kotlin.time.Duration
 import kotlin.time.toJavaDuration
 
@@ -12,6 +16,10 @@ import kotlin.time.toJavaDuration
 public object TalosClients {
     /**
      * A client for [endpoints] that trusts only [caPem] (the Talos OS CA, PEM) and presents [identity].
+     *
+     * [callTimeout] bounds every call but a followed log stream, which has no deadline. Log streams share the
+     * connections of the other calls but not their limit of concurrent calls per endpoint: up to
+     * [MAX_LOG_STREAMS] run at a time, each holding one thread, and a further one waits for a free place.
      *
      * @throws IllegalArgumentException when the CA or the identity cannot be read.
      */
@@ -25,7 +33,7 @@ public object TalosClients {
         require(endpoints.isNotEmpty()) { "at least one Talos endpoint is required" }
         val tls = TalosTls(caPem, identity)
         val http = OkHttpClient.Builder()
-            .sslSocketFactory(tls.socketFactory, tls.trustManager)
+            .sslSocketFactory(HandshakeTimeout(tls.socketFactory, callTimeout), tls.trustManager)
             // gRPC needs HTTP/2; OkHttp requires HTTP/1.1 in the list, ALPN picks h2 with Talos.
             .protocols(listOf(Protocol.HTTP_2, Protocol.HTTP_1_1))
             .connectTimeout(connectTimeout.toJavaDuration())
@@ -34,11 +42,28 @@ public object TalosClients {
             .callTimeout(callTimeout.inWholeMilliseconds + connectTimeout.inWholeMilliseconds, TimeUnit.MILLISECONDS)
             .retryOnConnectionFailure(false)
             .build()
-        val clients = endpoints.map { endpoint ->
-            endpoint to GrpcClient.Builder().client(http).baseUrl(endpoint.baseUrl).minMessageToCompress(Long.MAX_VALUE).build()
+        // A followed log may be quiet for hours, and the node sends the response headers only with the first
+        // message: neither a read timeout nor OkHttp's call timeout (which runs until the headers) fits. A stream
+        // also keeps its place in the dispatcher for as long as it runs, so the streams get a dispatcher of their
+        // own: with the shared one, five of them to one endpoint would hold up every other call.
+        //
+        // No HTTP/2 keepalive pings either (OkHttp's pingInterval): apid runs gRPC's default policy and closes a
+        // connection that pings a quiet stream more often than every five minutes.
+        val streamDispatcher = Dispatcher().apply {
+            maxRequests = MAX_LOG_STREAMS
+            maxRequestsPerHost = MAX_LOG_STREAMS
         }
-        return GrpcTalosClient(clients, callTimeout) {
+        val streamHttp = http.newBuilder()
+            .dispatcher(streamDispatcher)
+            .readTimeout(Duration.ZERO.toJavaDuration())
+            .callTimeout(Duration.ZERO.toJavaDuration())
+            .build()
+
+        fun grpc(client: OkHttpClient, endpoint: TalosEndpoint) =
+            GrpcClient.Builder().client(client).baseUrl(endpoint.baseUrl).minMessageToCompress(Long.MAX_VALUE).build()
+        return GrpcTalosClient(endpoints.map { it to grpc(http, it) }, callTimeout, endpoints.map { grpc(streamHttp, it) }) {
             http.dispatcher.executorService.shutdown()
+            streamDispatcher.executorService.shutdown()
             http.connectionPool.evictAll()
         }
     }
@@ -56,5 +81,37 @@ public object TalosClients {
         return create(context.endpoints.map(TalosEndpoint::parse), ca, TalosIdentity.Pem(certificate, key), callTimeout)
     }
 
+    /** How many log streams one client runs at a time. */
+    public const val MAX_LOG_STREAMS: Int = 64
+
     private val DEFAULT_CONNECT_TIMEOUT: Duration = Duration.parse("5s")
+}
+
+/**
+ * Bounds the TLS handshake. OkHttp reads the handshake under the read timeout of the call that opens the connection,
+ * and a followed log stream has none: an endpoint that accepts the connection and then stays silent would hold the
+ * stream forever instead of being skipped. OkHttp clears the socket timeout again once HTTP/2 runs, where timeouts
+ * are per stream. Everything else is the wrapped factory's.
+ */
+private class HandshakeTimeout(private val delegate: SSLSocketFactory, timeout: Duration) : SSLSocketFactory() {
+    private val timeoutMillis = timeout.inWholeMilliseconds.coerceIn(1, Int.MAX_VALUE.toLong()).toInt()
+
+    override fun createSocket(socket: Socket, host: String?, port: Int, autoClose: Boolean): Socket {
+        socket.soTimeout = timeoutMillis
+        return delegate.createSocket(socket, host, port, autoClose)
+    }
+
+    override fun getDefaultCipherSuites(): Array<String> = delegate.defaultCipherSuites
+
+    override fun getSupportedCipherSuites(): Array<String> = delegate.supportedCipherSuites
+
+    override fun createSocket(host: String?, port: Int): Socket = delegate.createSocket(host, port)
+
+    override fun createSocket(host: String?, port: Int, localHost: InetAddress?, localPort: Int): Socket =
+        delegate.createSocket(host, port, localHost, localPort)
+
+    override fun createSocket(host: InetAddress?, port: Int): Socket = delegate.createSocket(host, port)
+
+    override fun createSocket(address: InetAddress?, port: Int, localAddress: InetAddress?, localPort: Int): Socket =
+        delegate.createSocket(address, port, localAddress, localPort)
 }

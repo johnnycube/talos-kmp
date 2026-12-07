@@ -1,15 +1,22 @@
 package io.github.johnnycube.taloskmp.client
 
 import io.github.johnnycube.taloskmp.config.Talosconfig
+import kotlinx.coroutines.flow.take
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
 
 /**
  * Against a real cluster: set TALOS_KMP_IT_TALOSCONFIG to a talosconfig (os:reader is enough). Every call of
- * the client runs against every node discovery lists. Skipped without it.
+ * the client runs against every node discovery lists, and the logs of a control plane node are followed for a few
+ * seconds. Skipped without it.
  */
 class LiveTalosTest {
     private val path = System.getenv("TALOS_KMP_IT_TALOSCONFIG")
@@ -41,6 +48,55 @@ class LiveTalosTest {
                     println("  etcd member ${etcd.memberId} leader=${etcd.isLeader} db=${etcd.dbSizeBytes / 1_000_000} MB")
                 }
             }
+        }
+    }
+
+    @Test
+    fun followsServiceLogsAndTheKernelLog() = runBlocking<Unit> {
+        if (path.isNullOrBlank()) return@runBlocking
+        val context = Talosconfig.parse(File(path).readText()).context()
+        TalosClients.fromContext(context).use { talos ->
+            val members = talos.clusterMembers()
+            for (member in members) {
+                val ids = talos.logIds(member.addresses.first())
+                println("${member.hostname} logs: $ids")
+                assertTrue(ids.containsAll(listOf("kubelet", "machined")))
+            }
+            val node = members.first { it.machineType == MachineType.CONTROL_PLANE }.addresses.first()
+
+            // The last lines of the kubelet log, and then all the node keeps of it: both end, and the second has
+            // the lines of the first.
+            val tail = talos.logs("kubelet", node, tailLines = 5).toList()
+            val kept = talos.logs("kubelet", node).toList()
+            println("kubelet on $node: ${kept.size} lines kept, ${kept.count { it.truncated }} truncated")
+            assertEquals(5, tail.size)
+            assertTrue(kept.none { it.skippedBefore > 0 })
+            assertTrue(kept.map { it.text }.containsAll(tail.map { it.text }))
+
+            // Followed, the stream stays open: lines for a few seconds, then the collector leaves.
+            val started = TimeSource.Monotonic.markNow()
+            var followed = 0
+            val ended = withTimeoutOrNull(4.seconds) {
+                talos.logs("kubelet", node, follow = true, tailLines = 3).collect { line ->
+                    followed++
+                    if (followed <= 5) println("  kubelet +${started.elapsedNow().inWholeMilliseconds} ms: ${line.text.take(100)}")
+                }
+            }
+            assertEquals(null, ended, "a followed log does not end by itself")
+            assertTrue(followed >= 3, "the last three lines came first")
+            println("kubelet followed for ${started.elapsedNow()}: $followed lines")
+
+            // The kernel log: all of it ends, and it can be followed from now on.
+            val kernel = talos.dmesg(node).toList()
+            println("dmesg on $node: ${kernel.size} lines, last: ${kernel.lastOrNull()?.text?.take(100)}")
+            assertTrue(kernel.isNotEmpty())
+            val quiet = withTimeoutOrNull(3.seconds) { talos.dmesg(node, follow = true, tail = true).take(1).toList() }
+            println("dmesg followed from the tail for 3 s: ${quiet?.size ?: 0} new lines")
+
+            // A log the node does not have, and the same calls right afterwards on the same connection.
+            val unknown = assertFailsWith<TalosException.Failed> { talos.logs("no-such-log", node, follow = true).toList() }
+            println("unknown log: ${unknown.status} ${unknown.message}")
+            assertTrue(talos.version(node).tag.startsWith("v"))
         }
     }
 }

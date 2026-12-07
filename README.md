@@ -28,10 +28,39 @@ Targets: JVM (also used by Android), iOS (`iosArm64`, `iosSimulatorArm64`, compi
 | `memory(node)`, `loadAverage(node)` | `talosctl memory`, `talosctl stats` |
 | `etcdMembers(node)`, `etcdStatus(node)` | `talosctl etcd members`, `talosctl etcd status` |
 | `clusterMembers(node)` | `talosctl get members` |
+| `logs(id, node, follow, tailLines)` | `talosctl logs`, with `-f` and `--tail` |
+| `dmesg(node, follow, tail)` | `talosctl dmesg`, with `-f` and `--tail` |
+| `logIds(node)` | the logs a node keeps (what `talosctl logs` completes) |
 
 Read calls only, for now. Every call targets one node (the `node` gRPC metadata, like `talosctl -n`); null asks
 the endpoint itself. Endpoints are tried in order and the one that answered is remembered; only an unreachable
 endpoint (connection or TLS failure) moves on to the next, a gRPC error is the answer.
+
+## Log streams
+
+```kotlin
+talos.logs("kubelet", node, follow = true, tailLines = 100).collect { line ->
+    if (line.skippedBefore > 0) println("... ${line.skippedBefore} lines skipped ...")
+    println(line.text)
+}
+```
+
+`logs` and `dmesg` return cold flows of lines. With `follow` the flow stays open until its collector is cancelled,
+which closes the call; without it the flow completes at the end of what the node has. The `os:reader` role is enough.
+
+- Talos sends a log in chunks that end anywhere. The flow delivers whole lines, decoded as UTF-8; a line longer than
+  16 KiB is cut and marked `truncated`.
+- The stream is read at the node's pace, whatever the collector does. At most 1 MiB waits for a slow collector; beyond
+  that the oldest waiting lines are dropped and the next line says how many (`skippedBefore`). `LogLimits` changes
+  both bounds.
+- The library does not reconnect. A stream that breaks ends the flow with a `TalosException`; the consumer collects
+  again and chooses `tailLines` for the overlap. Talos has no "since" and lines carry no id.
+- A followed stream has no deadline, because a log may be quiet for hours. A connection that dies silently is not
+  noticed: cancel and collect again when the network changes.
+- `LogNamespace.KUBERNETES` reads a Kubernetes container's log through the node, by the container id
+  `talosctl containers --namespace cri` shows.
+
+The KDoc of `TalosClient` has the details.
 
 ## Modules
 
@@ -70,15 +99,18 @@ Tested:
 
 - JVM: config parsing; the client against a local HTTP/2 gRPC server with an Ed25519 CA and required client
   certificates (unary and streaming calls, the `node` metadata, failover, deadlines, gRPC errors, a server outside
-  the CA, a client from another CA, a platform-held ECDSA key).
+  the CA, a client from another CA, a platform-held ECDSA key); log streams against the same server (chunks cut
+  inside a line and inside a character, an ending, a failing and a breaking stream, cancellation, a stalled
+  collector, a quiet stream beyond the call timeout).
 - Android emulator (API 37), by hand: Bouncy Castle's JSSE completes TLS 1.3 with h2 against a Talos v1.14.7 node, where
   the platform TLS fails.
-- Live: `LiveTalosTest` runs every call against every node of a real cluster when `TALOS_KMP_IT_TALOSCONFIG`
-  names a talosconfig; skipped otherwise, so CI skips it.
+- Live: `LiveTalosTest` runs every call against every node of a real cluster and follows the kubelet and the kernel
+  log of a control plane node when `TALOS_KMP_IT_TALOSCONFIG` names a talosconfig; skipped otherwise, so CI skips it.
 - iOS: compiled. There is no iOS transport yet (Wire's gRPC client has no HTTP/2 engine there): `GrpcTalosClient`
   works with a `GrpcClient` the consumer provides.
 
-Not there yet: write calls (reboot, upgrade, apply-config), streaming logs and events, `nodes` fan-out in one call.
+Not there yet: write calls (reboot, upgrade, apply-config), the event stream, listing containers, `nodes` fan-out in
+one call.
 
 What 1.0 needs is in [docs/ROADMAP.md](docs/ROADMAP.md). Which Talos versions each release was tested against is in
 [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md).
