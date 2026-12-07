@@ -24,9 +24,13 @@ import kotlinx.coroutines.withTimeout
 import mockwebserver3.RecordedRequest
 import okio.ByteString
 import okio.ByteString.Companion.encodeUtf8
+import java.io.IOException
 import java.net.ServerSocket
+import java.net.Socket
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -493,6 +497,28 @@ class TalosLogStreamTest {
     }
 
     @Test
+    fun `a connection that died without a word ends a followed stream`() = runBlocking<Unit> {
+        val streams = apid.stream("/machine.MachineService/Logs")
+        SilentPath(apid.endpoint.port).use { path ->
+            // The client pings its connections: every second here, every six minutes outside the tests.
+            val endpoints = listOf(TalosEndpoint("127.0.0.1", path.port))
+            TalosClients.create(endpoints, TestPki.pem(pki.ca), identity, 5.seconds, 5.seconds, 64, keepalive = 1.seconds).use { talos ->
+                val (lines, end) = collect(talos.logs("kubelet", follow = true))
+                val stream = streams.next()
+                stream.send(data("alive\n"))
+                assertEquals("alive", lines.next().text)
+                delay(2500)
+                assertFalse(end.isCompleted, "pings that are answered change nothing")
+
+                // The path goes dead as a NAT that forgot the connection does: nothing arrives, nothing says so.
+                path.swallow()
+                val error = assertFailsWith<TalosException.Unavailable> { withTimeout(10.seconds) { end.await() }.getOrThrow() }
+                assertTrue(error.message!!.startsWith("the stream from 127.0.0.1:${path.port} broke: "), error.message)
+            }
+        }
+    }
+
+    @Test
     fun `closing the client ends a stream that waits for a place`() = runBlocking<Unit> {
         val streams = apid.stream("/machine.MachineService/Logs")
         val talos = client(maxLogStreams = 1)
@@ -590,5 +616,57 @@ class TalosLogStreamTest {
             assertFailsWith<IllegalArgumentException> { LogLimits(maxBufferedBytes = 0) }
         }
         assertTrue(apid.requests.isEmpty())
+    }
+}
+
+/** A TCP path to [target] that can die the silent way: its connections stay open and nothing passes any more. */
+private class SilentPath(private val target: Int) : AutoCloseable {
+    private val server = ServerSocket(0)
+    private val sockets = CopyOnWriteArrayList<Socket>()
+
+    @Volatile
+    private var swallowing = false
+
+    val port: Int get() = server.localPort
+
+    init {
+        thread(isDaemon = true) {
+            try {
+                while (true) {
+                    val client = server.accept()
+                    val upstream = Socket("127.0.0.1", target)
+                    sockets += listOf(client, upstream)
+                    pump(client, upstream)
+                    pump(upstream, client)
+                }
+            } catch (_: IOException) {
+                // Closed.
+            }
+        }
+    }
+
+    private fun pump(from: Socket, to: Socket) = thread(isDaemon = true) {
+        try {
+            val buffer = ByteArray(16 * 1024)
+            while (true) {
+                val read = from.getInputStream().read(buffer)
+                if (read < 0) break
+                if (!swallowing) {
+                    to.getOutputStream().write(buffer, 0, read)
+                    to.getOutputStream().flush()
+                }
+            }
+        } catch (_: IOException) {
+            // One side is gone.
+        }
+    }
+
+    fun swallow() {
+        swallowing = true
+    }
+
+    override fun close() {
+        server.close()
+        sockets.forEach { it.close() }
     }
 }

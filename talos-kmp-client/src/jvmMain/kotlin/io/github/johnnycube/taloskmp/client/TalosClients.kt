@@ -19,7 +19,9 @@ public object TalosClients {
     /**
      * A client for [endpoints] that trusts only [caPem] (the Talos OS CA, PEM) and presents [identity].
      *
-     * Closing the client closes its connections and ends its log streams.
+     * Closing the client closes its connections and ends its log streams. The client pings every connection that
+     * lives that long every six minutes (HTTP/2 keepalive) and fails the calls on one that does not answer: a
+     * connection that died without a word ends its followed streams within about 12 minutes.
      *
      * @param callTimeout the deadline of every call but a followed log stream, which has none.
      * @param connectTimeout how long connecting to an endpoint and its TLS handshake may each take before the call
@@ -36,6 +38,17 @@ public object TalosClients {
         callTimeout: Duration = GrpcTalosClient.DEFAULT_CALL_TIMEOUT,
         connectTimeout: Duration = DEFAULT_CONNECT_TIMEOUT,
         maxLogStreams: Int = GrpcTalosClient.DEFAULT_MAX_LOG_STREAMS,
+    ): TalosClient = create(endpoints, caPem, identity, callTimeout, connectTimeout, maxLogStreams, KEEPALIVE)
+
+    /** [create] with another interval for the keepalive pings, null for none: what the tests need. */
+    internal fun create(
+        endpoints: List<TalosEndpoint>,
+        caPem: String,
+        identity: TalosIdentity?,
+        callTimeout: Duration,
+        connectTimeout: Duration,
+        maxLogStreams: Int,
+        keepalive: Duration?,
     ): TalosClient {
         require(endpoints.isNotEmpty()) { "at least one Talos endpoint is required" }
         val tls = TalosTls(caPem, identity)
@@ -49,14 +62,15 @@ public object TalosClients {
             .writeTimeout(callTimeout.toJavaDuration())
             .callTimeout(callTimeout.inWholeMilliseconds + connectTimeout.inWholeMilliseconds, TimeUnit.MILLISECONDS)
             .retryOnConnectionFailure(false)
+            // An HTTP/2 ping on every connection that lives that long, which in practice is one with a followed
+            // stream. A ping without an answer by the time the next one is due fails the connection and with it
+            // the streams on it: that is how a connection that died without a word is noticed at all.
+            .pingInterval((keepalive ?: Duration.ZERO).toJavaDuration())
             .build()
         // A followed log may be quiet for hours, and the node sends the response headers only with the first
         // message: neither a read timeout nor OkHttp's call timeout (which runs until the headers) fits. A stream
         // also keeps its place in the dispatcher for as long as it runs, so the streams get a dispatcher of their
         // own: with the shared one, five of them to one endpoint would hold up every other call.
-        //
-        // No HTTP/2 keepalive pings either (OkHttp's pingInterval): apid runs gRPC's default policy and closes a
-        // connection that pings a quiet stream more often than every five minutes.
         // The client itself lets only maxLogStreams run; a limit here would queue calls where a collector that
         // leaves cannot take them out again.
         val streamDispatcher = Dispatcher().apply {
@@ -94,6 +108,16 @@ public object TalosClients {
     }
 
     private val DEFAULT_CONNECT_TIMEOUT: Duration = Duration.parse("5s")
+
+    /**
+     * Six minutes between keepalive pings, and not less: apid runs gRPC's default policy, which takes pings that
+     * come more often than every five minutes for an attack and closes the connection. Measured against Talos
+     * v1.14.7: with a ping every 10 seconds a quiet followed stream was reset after 42 seconds; with one every six
+     * minutes quiet streams stayed open for the 26 minutes of the test and the other calls went on working. When
+     * the node was then frozen, the streams failed 570 seconds later, where a client without pings still waited
+     * after 13 minutes. A dead connection is noticed between one and two intervals after it died.
+     */
+    private val KEEPALIVE: Duration = Duration.parse("6m")
 }
 
 /**
