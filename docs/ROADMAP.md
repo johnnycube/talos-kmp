@@ -1,8 +1,7 @@
 # Roadmap to 1.0
 
-What talos-kmp needs for 1.0, and which poctos version consumes what. talos-kmp reaches 1.0 before poctos does: the
-app's 1.0 is built on a library with a frozen API. The versions are a sequence, not dates. The app's roadmap is
-`../poctos/docs/ROADMAP.md`, its tasks are in the maintainer's task list.
+What talos-kmp needs for 1.0, and which poctos version consumes what. The versions are a sequence, not dates. The
+app's roadmap is `../poctos/docs/ROADMAP.md`, its tasks are in the maintainer's task list.
 
 ## What 1.0 needs
 
@@ -11,9 +10,14 @@ app's 1.0 is built on a library with a frozen API. The versions are a sequence, 
 | Followed streams: logs and dmesg | The client reads a server stream to its end, capped; there is no logs and no dmesg call | Calls that follow a stream until the caller cancels |
 | Resource get and list | Two fixed resources: the machine status and the cluster members | Get and list of a resource type the caller names, as `talosctl get` does |
 | Write calls: reboot, shutdown, upgrade | None; the rule is read calls only until a consumer needs writes | One method per call, never a generic "call anything" (`CONTRIBUTING.md`). `machine.MachineService/Upgrade` is deprecated in the vendored v1.14.7 files, with removal announced for v1.18 and the `LifecycleService` as replacement; the upgrade call has to account for that |
-| Keystore-held Ed25519 signing | A platform-held key signs the handshake for ECDSA and RSA; an Ed25519 key has to be a `TalosIdentity.Pem` | Signing the TLS handshake with an Ed25519 key that stays in the Android Keystore. May slip past 1.0 |
-| Tested against the two newest Talos minors | `LiveTalosTest`, by hand, against one docker cluster | The version test matrix of `docs/COMPATIBILITY.md`, in CI |
+| Tested against the supported Talos minors (window not decided) | `LiveTalosTest`, by hand, against one docker cluster | The live test against one cluster per supported Talos minor, in CI. Proposed scope, see `docs/COMPATIBILITY.md`, "Plan" |
 | Frozen API | Explicit API mode, `api/` dumps and `checkKotlinAbi`; the API may change in any 0.x release | The freeze: from 1.0 a breaking change needs a new major version |
+
+## After 1.0
+
+- **Keystore-held Ed25519 signing** (poctos P2-6): signing the TLS handshake with an Ed25519 key that stays in the
+  Android Keystore. Today a platform-held key signs the handshake for ECDSA and RSA only; an Ed25519 key has to be
+  a `TalosIdentity.Pem`. After 1.0 by the owner's decision.
 
 ## Which poctos version consumes what
 
@@ -25,31 +29,40 @@ app's 1.0 is built on a library with a frozen API. The versions are a sequence, 
 | 0.5 Bridges | Nothing new known. Omni and proxy endpoints (P2-11) may touch the endpoint handling |
 | 0.6 Writes behind a window | Reboot, shutdown and upgrade (P2-3) |
 | 1.0 Release | talos-kmp 1.0 |
-| After 1.0 | Keystore-held Ed25519 signing (P2-6), if it slipped |
+| After 1.0 | Keystore-held Ed25519 signing (P2-6) |
 
 ## Talos versions
 
 `docs/COMPATIBILITY.md` has the matrix of library versions and Talos minors, the calls and resource types that
-decide it, and the plan:
+decide it, and the plan. All of the plan is proposed:
 
-- A version test matrix is the next implementation step after followed streams: the live test against one
-  throwaway cluster per Talos minor, in CI on a schedule and before every release.
-- The matrix in `docs/COMPATIBILITY.md` is generated from those results, and every release's notes state the tested
-  range.
-- Proposed, the owner still decides: the three newest Talos minors are tested, a version is dropped only in a minor
-  release, and from 1.0 on the range is part of the compatibility promise. The gate below says "two newest"; one of
-  the two numbers has to give.
+- A version test matrix as the implementation step after followed streams: the live test against one throwaway
+  cluster per supported Talos minor, in a workflow that runs on a schedule and for the commit of every tag.
+- The matrix in `docs/COMPATIBILITY.md` is generated from the recorded results, rows of released versions are
+  frozen, and every release's notes state the tested range.
+- The support policy: the three newest Talos minors are tested, a version is dropped only in a minor release, and
+  from 1.0 on the range is part of the compatibility promise.
 
 ## The gate for 1.0
 
-The owner's rule. It holds for pock8s, poctos, kube-kmp and talos-kmp.
+### The owner's rule
+
+It holds for pock8s, poctos, kube-kmp and talos-kmp.
 
 - Every implementation step gets an independent review.
-- Before `v1.0.0`: a dedicated security review, a dedicated review of the API's ergonomics and the developer
-  experience (what the UX/UI review is for the apps), and a dedicated architecture review. The results are shown to
-  the owner. There is no `v1.0.0` until all three are in and the owner has decided on them.
-- The reports go to `docs/reviews/`.
+- Before `v1.0.0` the library gets a security review, a review of the API (its ergonomics and the developer
+  experience; the apps get a UX/UI review in its place) and an architecture review.
+- The results are shown to the owner. There is no `v1.0.0` before all three are in and the owner has decided.
 
-Exit criteria: every item of "What 1.0 needs" has its acceptance test green in CI, except the Keystore-held Ed25519
-signing if the owner lets it slip; the live test passes on the two newest Talos minors; the findings of the security
-review are closed; the API is frozen.
+The reports go to `docs/reviews/`.
+
+### Exit criteria (proposed with the roadmap)
+
+- Every item of "What 1.0 needs" has its acceptance test green in CI.
+- The live test passes on every supported Talos minor.
+- Every finding of the reviews is decided by the owner: fixed, or accepted with a reason.
+- The API is frozen, and talos-kmp is at 1.0 before poctos is.
+
+## Open
+
+- **The support window:** which Talos minors count as supported.
