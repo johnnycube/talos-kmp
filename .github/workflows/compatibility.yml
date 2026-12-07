@@ -180,9 +180,10 @@ jobs:
       # picks the Kubernetes version that release supports. talosctl cluster create docker has no flag for an older
       # configuration contract.
       - name: Install talosctl
+        timeout-minutes: 5
         run: |
           mkdir -p "$RUNNER_TEMP/bin"
-          curl -fsSL --retry 3 -o "$RUNNER_TEMP/bin/talosctl" \
+          curl -fsSL --retry 3 --max-time 120 -o "$RUNNER_TEMP/bin/talosctl" \
             "https://github.com/siderolabs/talos/releases/download/$TALOS_VERSION/talosctl-linux-amd64"
           echo "$TALOSCTL_SHA256  $RUNNER_TEMP/bin/talosctl" | sha256sum --check --strict
           chmod +x "$RUNNER_TEMP/bin/talosctl"
@@ -191,6 +192,7 @@ jobs:
       # The nodes are containers on the runner's kernel; their pod network needs br_netfilter, which hosted runners do
       # not load (Talos documentation, "GitHub Actions" under local platforms).
       - name: Load br_netfilter
+        timeout-minutes: 1
         run: sudo modprobe br_netfilter
 
       # One control plane and one worker. talosctl writes its state, the admin talosconfig and the kubeconfig under
@@ -199,7 +201,7 @@ jobs:
       # with its default discovery service (discovery.talos.dev), which clusterMembers reads.
       - name: Create the cluster
         id: cluster
-        timeout-minutes: 15
+        timeout-minutes: 10
         run: |
           dir="$RUNNER_TEMP/talos"
           mkdir -p "$dir"
