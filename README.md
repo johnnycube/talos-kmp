@@ -114,9 +114,11 @@ Tested:
   timeout, the limit of streams, more than that many streams given up one after the other).
 - Android emulator (API 37), by hand: Bouncy Castle's JSSE completes TLS 1.3 with h2 against a Talos v1.14.7 node, where
   the platform TLS fails.
-- Live: `LiveTalosTest` runs every call against every node of a real cluster and follows the kubelet and the kernel
-  log of a control plane node when `TALOS_KMP_IT_TALOSCONFIG` names a talosconfig; reported as skipped otherwise, so
-  CI skips it.
+- Live: `LiveTalosTest` runs every call against every node of a real cluster, one test per call, and follows the
+  kubelet and the kernel log of a control plane node when `TALOS_KMP_IT_TALOSCONFIG` names a talosconfig; reported
+  as skipped otherwise, so the build skips it. The workflow `compatibility.yml` runs it against a docker cluster of
+  each of the three newest Talos minors, weekly and on changes to `main`; `docs/COMPATIBILITY.md` says where to see
+  the latest result.
 - iOS: compiled. There is no iOS transport yet (Wire's gRPC client has no HTTP/2 engine there): `GrpcTalosClient`
   works with a `GrpcClient` the consumer provides.
 
