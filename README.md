@@ -98,6 +98,14 @@ With a PEM identity Bouncy Castle's provider does the crypto too; with a platfor
 Certificates are always parsed by Bouncy Castle: its JSSE matches certificates by the key's algorithm name, and the
 JDK calls Ed25519 keys "EdDSA".
 
+TLS 1.3 is the only version the client offers and accepts, with the three TLS 1.3 cipher suites of Go's TLS, which
+apid uses. A server that does not speak TLS 1.3 (something in front of apid that speaks only TLS 1.2, for example)
+fails the call with `TalosException.TlsVersionUnsupported`, a kind of `Unavailable`: the call moves on to the next
+endpoint, and when none answers, that is the failure.
+
+Closing a client returns at once and closes its connections within moments, each with a TLS close_notify. Bouncy
+Castle's JSSE logs through `java.util.logging` (on Android to logcat); a client that is closed leaves nothing there.
+
 ## Status
 
 Version 0.1.1, not published to a Maven repository: consume it as an included build. 0.1.1 reads the machine status
@@ -109,7 +117,8 @@ Tested:
 - JVM: config parsing; the client against a local HTTP/2 gRPC server with an Ed25519 CA and required client
   certificates (unary and streaming calls, the `node` metadata, failover, deadlines, gRPC errors, a server outside
   the CA, a client from another CA, a platform-held ECDSA key, an endpoint that is silent in TLS, the connections
-  closed with the client); log streams against the same server (chunks cut inside a line and inside a character, an
+  closed with the client, each with a TLS close_notify and without a warning in the log; TLS 1.3 alone in the
+  ClientHello, a server that speaks only TLS 1.2 refused, Bouncy Castle's and the JDK's); log streams against the same server (chunks cut inside a line and inside a character, an
   ending, a failing and a breaking stream, cancellation, a stalled collector, a quiet stream beyond the call
   timeout, the limit of streams, more than that many streams given up one after the other).
 - Android emulator (API 37), by hand: Bouncy Castle's JSSE completes TLS 1.3 with h2 against a Talos v1.14.7 node, where
