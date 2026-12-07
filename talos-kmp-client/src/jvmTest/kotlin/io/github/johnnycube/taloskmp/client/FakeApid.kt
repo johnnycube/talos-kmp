@@ -26,6 +26,8 @@ import java.util.concurrent.TimeUnit
 import javax.net.ServerSocketFactory
 import javax.net.ssl.SSLContext
 import javax.net.ssl.SSLEngine
+import javax.net.ssl.SSLSocket
+import javax.net.ssl.SSLSocketFactory
 import javax.net.ssl.TrustManagerFactory
 import javax.net.ssl.X509ExtendedKeyManager
 
@@ -37,6 +39,7 @@ internal class FakeApid(pki: TestPki, clientCa: TestPki = pki) : AutoCloseable {
     private val handlers = mutableMapOf<String, (RecordedRequest) -> MockResponse>()
     val requests = CopyOnWriteArrayList<RecordedRequest>()
     private val accepted = CopyOnWriteArrayList<Socket>()
+    private val tlsSockets = CopyOnWriteArrayList<SSLSocket>()
     private val server = MockWebServer()
 
     init {
@@ -64,7 +67,7 @@ internal class FakeApid(pki: TestPki, clientCa: TestPki = pki) : AutoCloseable {
             override fun createServerSocket(port: Int, backlog: Int, address: java.net.InetAddress?): ServerSocket =
                 throw UnsupportedOperationException()
         }
-        server.useHttps(context.socketFactory)
+        server.useHttps(ServerSockets(context.socketFactory, tlsSockets))
         server.requireClientAuth()
         server.protocols = listOf(Protocol.HTTP_2, Protocol.HTTP_1_1)
         server.dispatcher = object : Dispatcher() {
@@ -81,9 +84,13 @@ internal class FakeApid(pki: TestPki, clientCa: TestPki = pki) : AutoCloseable {
 
     /**
      * How many connections clients have open. The server closes its side when a client closes its own, so a
-     * connection counts until the client has let go of it.
+     * connection counts until the client has let go of it. A connection the server closed in TLS counts as closed:
+     * Bouncy Castle's server leaves the socket underneath open when its answer to a client's close_notify cannot be
+     * written any more, which is the case when the client closed at once, as it should.
      */
-    fun openConnections(): Int = accepted.count { !it.isClosed }
+    fun openConnections(): Int = accepted.count { socket ->
+        !socket.isClosed && tlsSockets.none { it.isClosed && it.inetAddress == socket.inetAddress && it.port == socket.port }
+    }
 
     /** Whether every connection was closed within [millis]. */
     fun awaitNoConnections(millis: Long = 3000): Boolean {
@@ -125,7 +132,33 @@ internal class FakeApid(pki: TestPki, clientCa: TestPki = pki) : AutoCloseable {
         return streams
     }
 
-    override fun close() = server.close()
+    override fun close() {
+        server.close()
+        accepted.forEach { it.close() }
+    }
+
+    /** The server's TLS sockets, remembered for [openConnections]. */
+    private class ServerSockets(
+        private val delegate: SSLSocketFactory,
+        private val created: MutableList<SSLSocket>,
+    ) : SSLSocketFactory() {
+        override fun createSocket(socket: Socket, host: String?, port: Int, autoClose: Boolean): Socket =
+            (delegate.createSocket(socket, host, port, autoClose) as SSLSocket).also { created += it }
+
+        override fun getDefaultCipherSuites(): Array<String> = delegate.defaultCipherSuites
+
+        override fun getSupportedCipherSuites(): Array<String> = delegate.supportedCipherSuites
+
+        override fun createSocket(host: String?, port: Int): Socket = throw UnsupportedOperationException()
+
+        override fun createSocket(host: String?, port: Int, localHost: java.net.InetAddress?, localPort: Int): Socket =
+            throw UnsupportedOperationException()
+
+        override fun createSocket(host: java.net.InetAddress?, port: Int): Socket = throw UnsupportedOperationException()
+
+        override fun createSocket(address: java.net.InetAddress?, port: Int, localAddress: java.net.InetAddress?, localPort: Int): Socket =
+            throw UnsupportedOperationException()
+    }
 
     private class ServerKeyManager(
         private val key: PrivateKey,

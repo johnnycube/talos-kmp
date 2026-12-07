@@ -2,15 +2,11 @@ package io.github.johnnycube.taloskmp.client
 
 import com.squareup.wire.GrpcClient
 import io.github.johnnycube.taloskmp.config.TalosContext
+import okhttp3.ConnectionPool
 import okhttp3.Dispatcher
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
-import java.io.IOException
-import java.net.InetAddress
-import java.net.Socket
-import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
-import javax.net.ssl.SSLSocketFactory
 import kotlin.time.Duration
 import kotlin.time.toJavaDuration
 
@@ -19,7 +15,9 @@ public object TalosClients {
     /**
      * A client for [endpoints] that trusts only [caPem] (the Talos OS CA, PEM) and presents [identity].
      *
-     * Closing the client closes its connections and ends its log streams. The client pings every connection that
+     * Closing the client ends its log streams and its connections: [AutoCloseable.close] returns at once, and every
+     * connection is closed within moments, with a TLS close_notify and with nothing in the log
+     * (Bouncy Castle's TLS logs through `java.util.logging`, on Android to logcat). The client pings every connection that
      * lives that long every six minutes (HTTP/2 keepalive) and fails the calls on one that does not answer: a
      * connection that died without a word ends its followed streams within about 12 minutes.
      *
@@ -40,7 +38,10 @@ public object TalosClients {
         maxLogStreams: Int = GrpcTalosClient.DEFAULT_MAX_LOG_STREAMS,
     ): TalosClient = create(endpoints, caPem, identity, callTimeout, connectTimeout, maxLogStreams, KEEPALIVE)
 
-    /** [create] with another interval for the keepalive pings, null for none: what the tests need. */
+    /**
+     * [create] with another interval for the keepalive pings, null for none, and a look at the connections: what the
+     * tests need.
+     */
     internal fun create(
         endpoints: List<TalosEndpoint>,
         caPem: String,
@@ -49,6 +50,7 @@ public object TalosClients {
         connectTimeout: Duration,
         maxLogStreams: Int,
         keepalive: Duration?,
+        inspect: (ConnectionPool, ClientSockets) -> Unit = { _, _ -> },
     ): TalosClient {
         require(endpoints.isNotEmpty()) { "at least one Talos endpoint is required" }
         val tls = TalosTls(caPem, identity)
@@ -67,6 +69,7 @@ public object TalosClients {
             // the streams on it: that is how a connection that died without a word is noticed at all.
             .pingInterval((keepalive ?: Duration.ZERO).toJavaDuration())
             .build()
+        inspect(http.connectionPool, sockets)
         // A followed log may be quiet for hours, and the node sends the response headers only with the first
         // message: neither a read timeout nor OkHttp's call timeout (which runs until the headers) fits. A stream
         // also keeps its place in the dispatcher for as long as it runs, so the streams get a dispatcher of their
@@ -87,10 +90,15 @@ public object TalosClients {
             GrpcClient.Builder().client(client).baseUrl(endpoint.baseUrl).minMessageToCompress(Long.MAX_VALUE).build()
         val transports = endpoints.map { TalosTransport(it, calls = grpc(http, it), streams = grpc(streamHttp, it)) }
         return GrpcTalosClient(transports, callTimeout, maxLogStreams) {
-            sockets.close()
+            // The streams are cancelled by now. Every connection, idle or still held by a cancelled call, ends from
+            // its own reader thread, see ClientSockets; once they are closed and their calls let go of them, the pool
+            // lets go of them too. (The pool's evictAll alone closes only idle connections, and from this thread.)
+            sockets.close(settle = {
+                http.connectionPool.evictAll()
+                http.connectionPool.connectionCount() == 0
+            })
             http.dispatcher.executorService.shutdown()
             streamDispatcher.executorService.shutdown()
-            http.connectionPool.evictAll()
         }
     }
 
@@ -118,70 +126,4 @@ public object TalosClients {
      * after 13 minutes. A dead connection is noticed between one and two intervals after it died.
      */
     private val KEEPALIVE: Duration = Duration.parse("6m")
-}
-
-/**
- * The TLS socket factory of one client: it bounds the handshake and closes the client's connections when the client
- * is closed.
- *
- * The handshake has the connect timeout. OkHttp reads it under the read timeout of the call that opens the
- * connection. A followed log stream has none: an endpoint that accepts the connection and then stays silent would
- * hold the stream forever. Every other call has the call timeout, which is also its deadline: the deadline would end
- * the call first, and it would never move on to the next endpoint. OkHttp clears the socket timeout again once
- * HTTP/2 runs, where timeouts are per stream.
- *
- * Closing: OkHttp's pool closes only connections nothing uses (`evictAll`), and a call that was just cancelled still
- * holds its connection for a moment, so that connection would stay open until the pool's keep-alive runs out, five
- * minutes later. Every connection of the client is TLS over a socket that came through here, so the sockets are
- * known, and it is the socket underneath that is closed: closing the TLS socket while the cancelled call still
- * writes its reset was seen to leave the connection open now and then.
- *
- * Only the overload that layers TLS over a connected socket does all this: it is the only one OkHttp calls.
- * Everything else is the wrapped factory's.
- */
-private class ClientSockets(private val delegate: SSLSocketFactory, handshakeTimeout: Duration) : SSLSocketFactory() {
-    private val timeoutMillis = handshakeTimeout.inWholeMilliseconds.coerceIn(1, Int.MAX_VALUE.toLong()).toInt()
-    private val open = ConcurrentHashMap.newKeySet<Socket>()
-
-    @Volatile
-    private var closed = false
-
-    override fun createSocket(socket: Socket, host: String?, port: Int, autoClose: Boolean): Socket {
-        open.removeIf { it.isClosed }
-        open += socket
-        // After the socket is known: a close that runs now either finds it or has set the flag.
-        if (closed) {
-            socket.close()
-            throw IOException("the client is closed")
-        }
-        socket.soTimeout = timeoutMillis
-        return delegate.createSocket(socket, host, port, autoClose)
-    }
-
-    /** Closes every connection. The calls on them fail as on any connection that breaks. */
-    fun close() {
-        closed = true
-        for (socket in open) {
-            try {
-                socket.close()
-            } catch (_: IOException) {
-                // Nothing to do about a socket that does not close.
-            }
-        }
-        open.clear()
-    }
-
-    override fun getDefaultCipherSuites(): Array<String> = delegate.defaultCipherSuites
-
-    override fun getSupportedCipherSuites(): Array<String> = delegate.supportedCipherSuites
-
-    override fun createSocket(host: String?, port: Int): Socket = delegate.createSocket(host, port)
-
-    override fun createSocket(host: String?, port: Int, localHost: InetAddress?, localPort: Int): Socket =
-        delegate.createSocket(host, port, localHost, localPort)
-
-    override fun createSocket(host: InetAddress?, port: Int): Socket = delegate.createSocket(host, port)
-
-    override fun createSocket(address: InetAddress?, port: Int, localAddress: InetAddress?, localPort: Int): Socket =
-        delegate.createSocket(address, port, localAddress, localPort)
 }

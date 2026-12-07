@@ -30,6 +30,7 @@ import java.net.Socket
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.logging.Level
 import kotlin.concurrent.thread
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -590,6 +591,60 @@ class TalosLogStreamTest {
         val asked = apid.requests.filter { it.url.encodedPath.endsWith("/Logs") }.map { LogsRequest.ADAPTER.decode(body(it)).id }
         assertEquals(65, asked.size)
         assertFalse("one-too-many" in asked || "finite" in asked)
+    }
+
+    @Test
+    fun `closing the client ends its connections without a word in the log`() = runBlocking<Unit> {
+        val streams = apid.stream("/machine.MachineService/Logs")
+        apid.answer("/machine.MachineService/Version", version)
+        JulCapture().use { log ->
+            repeat(12) { round ->
+                var pool: okhttp3.ConnectionPool? = null
+                var sockets: ClientSockets? = null
+                val talos = TalosClients.create(
+                    listOf(apid.endpoint),
+                    TestPki.pem(pki.ca),
+                    identity,
+                    5.seconds,
+                    5.seconds,
+                    64,
+                    keepalive = null,
+                ) { p, s ->
+                    pool = p
+                    sockets = s
+                }
+                assertEquals("v1", talos.version().tag)
+                // Closed with a followed stream running, with one that waits for its first message, and idle.
+                val running = if (round % 3 != 2) collect(talos.logs("kubelet", follow = true)) else null
+                if (running != null) {
+                    val stream = streams.next()
+                    if (round % 3 == 0) {
+                        stream.send(data("line\n"))
+                        assertEquals("line", running.first.next().text)
+                    }
+                }
+                assertEquals(1, sockets!!.openSockets())
+                talos.close()
+                // At once: within moments, not when a keep-alive runs out.
+                val deadline = System.nanoTime() + 1_000_000_000
+                while ((sockets!!.openSockets() > 0 || pool!!.connectionCount() > 0) && System.nanoTime() < deadline) {
+                    Thread.sleep(5)
+                }
+                assertEquals(0, sockets!!.openSockets(), "round $round: the client's socket is open")
+                assertEquals(0, pool!!.connectionCount(), "round $round: the pool holds a connection")
+                running?.second?.await()
+                assertTrue(apid.awaitNoConnections(), "round $round: the server still has the connection")
+            }
+            assertTrue(apid.awaitNoConnections(), "${apid.openConnections()} connections stayed open")
+            // The threads that read the connections are done by now; whatever they had to say is in the log.
+            Thread.sleep(200)
+            assertEquals(emptyList(), log.atLeast(Level.WARNING))
+            // Every connection ended in TLS, with the client's close_notify, not by a socket that went away.
+            val closeNotifies = log.records.count {
+                it.loggerName.endsWith("ProvTlsClient") && it.message.contains("raised warning(1) close_notify(0)")
+            }
+            assertEquals(12, closeNotifies, log.atLeast(Level.FINE).joinToString("\n"))
+        }
     }
 
     @Test

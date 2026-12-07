@@ -1,0 +1,266 @@
+package io.github.johnnycube.taloskmp.client
+
+import java.io.IOException
+import java.io.InputStream
+import java.io.InterruptedIOException
+import java.io.OutputStream
+import java.net.InetAddress
+import java.net.Socket
+import java.net.SocketAddress
+import java.nio.channels.SocketChannel
+import java.util.concurrent.ConcurrentHashMap
+import javax.net.ssl.SSLSocketFactory
+import kotlin.concurrent.thread
+import kotlin.time.Duration
+
+/**
+ * The TLS socket factory of one client: it bounds the handshake and ends the client's connections when the client is
+ * closed.
+ *
+ * The handshake has the connect timeout. OkHttp reads it under the read timeout of the call that opens the
+ * connection. A followed log stream has none: an endpoint that accepts the connection and then stays silent would
+ * hold the stream forever. Every other call has the call timeout, which is also its deadline: the deadline would end
+ * the call first, and it would never move on to the next endpoint. OkHttp clears the socket timeout again once
+ * HTTP/2 runs, where timeouts are per stream.
+ *
+ * Closing: OkHttp's pool closes only connections nothing uses (`evictAll`), and a call that was just cancelled still
+ * holds its connection for a moment, so that connection would stay open until the pool's keep-alive runs out, five
+ * minutes later. Every connection of the client is TLS over a socket that came through here, so the sockets are
+ * known, and [close] ends them. How matters, because Bouncy Castle's TLS logs a warning for every way that looks like
+ * a broken connection to it:
+ * - Closing the socket underneath fails the read of OkHttp's reader thread, and the write of a cancelled call's
+ *   reset, with "Socket closed". Bouncy Castle takes that for an internal error: it logs "raised fatal(2)
+ *   internal_error(80) alert" at level WARNING. So did talos-kmp before.
+ * - Shutting down the input alone ends the read with the end of the stream; when a record was half read, that is an
+ *   `EOFException` and the same warning.
+ * - Closing the TLS socket from here sends a close_notify from this thread while OkHttp may still write the reset of a
+ *   cancelled call from another. Bouncy Castle does not serialize an alert with application data, and both encrypt
+ *   with the connection's one cipher.
+ *
+ * So the socket underneath is wrapped ([EndableSocket]). [close] marks it ended and shuts its input down: the read
+ * that waits returns, and the wrapper turns it into an [InterruptedIOException]. Bouncy Castle passes that on without
+ * an alert and without failing the connection, as it does with a read timeout. OkHttp's reader thread then closes the
+ * HTTP/2 connection the way it closes every failed one, all from that one thread and in this order: a GOAWAY frame
+ * (with PROTOCOL_ERROR, which OkHttp sends for every connection whose read failed), its writer closed, the TLS socket
+ * closed, which sends the close_notify and closes the socket underneath. A handshake that still runs fails instead;
+ * Bouncy Castle may log that one. A socket that is still open after [CLOSE_GRACE_MILLIS] is closed outright.
+ *
+ * Only the overload that layers TLS over a connected socket does all this: it is the only one OkHttp calls.
+ * Everything else is the wrapped factory's.
+ */
+internal class ClientSockets(private val delegate: SSLSocketFactory, handshakeTimeout: Duration) : SSLSocketFactory() {
+    private val timeoutMillis = handshakeTimeout.inWholeMilliseconds.coerceIn(1, Int.MAX_VALUE.toLong()).toInt()
+    private val open = ConcurrentHashMap.newKeySet<EndableSocket>()
+
+    @Volatile
+    private var closed = false
+
+    override fun createSocket(socket: Socket, host: String?, port: Int, autoClose: Boolean): Socket {
+        open.removeIf { it.isClosed }
+        val endable = EndableSocket(socket)
+        open += endable
+        // After the socket is known: a close that runs now either finds it or has set the flag.
+        if (closed) {
+            socket.close()
+            throw IOException("the client is closed")
+        }
+        socket.soTimeout = timeoutMillis
+        return delegate.createSocket(endable, host, port, autoClose)
+    }
+
+    /** How many of the client's connections are open, counted by their sockets. */
+    fun openSockets(): Int = open.count { !it.isClosed }
+
+    /**
+     * Ends every connection, see the class. Returns at once; the connections close within moments, and the calls on
+     * them fail as on any connection that breaks. [settle] is asked again until it says that everything is let go of,
+     * once every socket is closed, for at most [CLOSE_GRACE_MILLIS].
+     */
+    fun close(settle: () -> Boolean = { true }) {
+        closed = true
+        val ending = open.filterNot { it.isClosed }
+        ending.forEach(EndableSocket::end)
+        if (ending.isEmpty() && settle()) return
+        thread(isDaemon = true, name = "talos-kmp close") {
+            val deadline = System.nanoTime() + CLOSE_GRACE_MILLIS * 1_000_000
+            while (System.nanoTime() < deadline) {
+                if (ending.all { it.isClosed } && settle()) return@thread
+                Thread.sleep(10)
+            }
+            for (socket in ending) {
+                try {
+                    socket.close()
+                } catch (_: IOException) {
+                    // Nothing to do about a socket that does not close.
+                }
+            }
+            settle()
+        }
+    }
+
+    override fun getDefaultCipherSuites(): Array<String> = delegate.defaultCipherSuites
+
+    override fun getSupportedCipherSuites(): Array<String> = delegate.supportedCipherSuites
+
+    override fun createSocket(host: String?, port: Int): Socket = delegate.createSocket(host, port)
+
+    override fun createSocket(host: String?, port: Int, localHost: InetAddress?, localPort: Int): Socket =
+        delegate.createSocket(host, port, localHost, localPort)
+
+    override fun createSocket(host: InetAddress?, port: Int): Socket = delegate.createSocket(host, port)
+
+    override fun createSocket(address: InetAddress?, port: Int, localAddress: InetAddress?, localPort: Int): Socket =
+        delegate.createSocket(address, port, localAddress, localPort)
+
+    private companion object {
+        /** How long a connection may take to close after [close], before its socket is closed outright. */
+        const val CLOSE_GRACE_MILLIS = 2000L
+    }
+}
+
+/**
+ * A connected socket as the TLS layer sees it, which [end] ends: every read from then on, and the one that waits,
+ * fails with an [InterruptedIOException]. Everything else is the socket's.
+ */
+internal class EndableSocket(private val socket: Socket) : Socket() {
+    @Volatile
+    private var ended = false
+
+    private val input: InputStream = object : InputStream() {
+        private val stream = socket.getInputStream()
+
+        override fun read(): Int = guarded { stream.read() }
+
+        override fun read(b: ByteArray, off: Int, len: Int): Int = guarded { stream.read(b, off, len) }
+
+        override fun available(): Int = stream.available()
+
+        override fun close() = stream.close()
+    }
+
+    private inline fun guarded(read: () -> Int): Int {
+        val result = try {
+            read()
+        } catch (e: IOException) {
+            if (ended) throw InterruptedIOException("the client is closed")
+            throw e
+        }
+        if (ended) throw InterruptedIOException("the client is closed")
+        return result
+    }
+
+    /** Ends the reads; the read that waits returns at once, because the input is shut down. */
+    fun end() {
+        ended = true
+        try {
+            socket.shutdownInput()
+        } catch (_: IOException) {
+            // Closed meanwhile: nothing left to end.
+        }
+    }
+
+    override fun getInputStream(): InputStream = input
+
+    override fun getOutputStream(): OutputStream = socket.getOutputStream()
+
+    override fun connect(endpoint: SocketAddress?) = throw IOException("already connected")
+
+    override fun connect(endpoint: SocketAddress?, timeout: Int) = throw IOException("already connected")
+
+    override fun bind(bindpoint: SocketAddress?) = throw IOException("already bound")
+
+    override fun getInetAddress(): InetAddress? = socket.inetAddress
+
+    override fun getLocalAddress(): InetAddress? = socket.localAddress
+
+    override fun getPort(): Int = socket.port
+
+    override fun getLocalPort(): Int = socket.localPort
+
+    override fun getRemoteSocketAddress(): SocketAddress? = socket.remoteSocketAddress
+
+    override fun getLocalSocketAddress(): SocketAddress? = socket.localSocketAddress
+
+    override fun getChannel(): SocketChannel? = null
+
+    override fun setTcpNoDelay(on: Boolean) {
+        socket.tcpNoDelay = on
+    }
+
+    override fun getTcpNoDelay(): Boolean = socket.tcpNoDelay
+
+    override fun setSoLinger(on: Boolean, linger: Int) = socket.setSoLinger(on, linger)
+
+    override fun getSoLinger(): Int = socket.soLinger
+
+    override fun sendUrgentData(data: Int) = socket.sendUrgentData(data)
+
+    override fun setOOBInline(on: Boolean) {
+        socket.oobInline = on
+    }
+
+    override fun getOOBInline(): Boolean = socket.oobInline
+
+    override fun setSoTimeout(timeout: Int) {
+        socket.soTimeout = timeout
+    }
+
+    override fun getSoTimeout(): Int = socket.soTimeout
+
+    override fun setSendBufferSize(size: Int) {
+        socket.sendBufferSize = size
+    }
+
+    override fun getSendBufferSize(): Int = socket.sendBufferSize
+
+    override fun setReceiveBufferSize(size: Int) {
+        socket.receiveBufferSize = size
+    }
+
+    override fun getReceiveBufferSize(): Int = socket.receiveBufferSize
+
+    override fun setKeepAlive(on: Boolean) {
+        socket.keepAlive = on
+    }
+
+    override fun getKeepAlive(): Boolean = socket.keepAlive
+
+    override fun setTrafficClass(tc: Int) {
+        socket.trafficClass = tc
+    }
+
+    override fun getTrafficClass(): Int = socket.trafficClass
+
+    override fun setReuseAddress(on: Boolean) {
+        socket.reuseAddress = on
+    }
+
+    override fun getReuseAddress(): Boolean = socket.reuseAddress
+
+    override fun close() = socket.close()
+
+    override fun shutdownInput() = socket.shutdownInput()
+
+    /**
+     * Once ended, nothing: OkHttp shuts the output down before it closes the TLS socket, and the close_notify that the
+     * close sends would then fail, and with it the close (Bouncy Castle closes the socket only after the alert).
+     */
+    override fun shutdownOutput() {
+        if (!ended) socket.shutdownOutput()
+    }
+
+    override fun isConnected(): Boolean = socket.isConnected
+
+    override fun isBound(): Boolean = socket.isBound
+
+    override fun isClosed(): Boolean = socket.isClosed
+
+    override fun isInputShutdown(): Boolean = socket.isInputShutdown
+
+    override fun isOutputShutdown(): Boolean = socket.isOutputShutdown
+
+    override fun setPerformancePreferences(connectionTime: Int, latency: Int, bandwidth: Int) =
+        socket.setPerformancePreferences(connectionTime, latency, bandwidth)
+
+    override fun toString(): String = socket.toString()
+}
