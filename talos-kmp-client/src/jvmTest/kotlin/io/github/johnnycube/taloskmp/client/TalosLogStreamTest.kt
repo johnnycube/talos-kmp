@@ -257,7 +257,8 @@ class TalosLogStreamTest {
             stream.send(data("before the break\n"))
             assertEquals("before the break", lines.next().text)
             stream.breakOff()
-            assertFailsWith<TalosException.Unavailable> { end.await().getOrThrow() }
+            val error = assertFailsWith<TalosException.Unavailable> { end.await().getOrThrow() }
+            assertTrue(error.message!!.startsWith("the stream from ${apid.endpoint} broke: "), error.message)
         }
         assertEquals(1, apid.requests.size, "the library does not reconnect")
     }
@@ -266,7 +267,7 @@ class TalosLogStreamTest {
     fun `an unreachable endpoint is skipped and the next one remembered`() = runBlocking<Unit> {
         val closed = ServerSocket(0).use { TalosEndpoint("127.0.0.1", it.localPort) }
         val streams = apid.stream("/machine.MachineService/Logs")
-        apid.answer("/machine.MachineService/Version", VersionResponse(listOf(Version(version = VersionInfo(tag = "v1")))))
+        apid.answer("/machine.MachineService/Version", version)
         client(closed, apid.endpoint).use { talos ->
             val all = async(Dispatchers.Default) { talos.logs("kubelet").toList() }
             val stream = streams.next()
@@ -320,15 +321,15 @@ class TalosLogStreamTest {
     @Test
     fun `a quiet followed stream outlives the call timeout`() = runBlocking<Unit> {
         // Like apid, the headers come only with the first message, long after the call timeout.
-        val streams = apid.stream("/machine.MachineService/Logs", headersDelayMillis = 1500)
-        client(callTimeout = 1.seconds).use { talos ->
+        val streams = apid.stream("/machine.MachineService/Logs", headersDelayMillis = 3000)
+        client(callTimeout = 2.seconds).use { talos ->
             val (lines, end) = collect(talos.logs("kubelet", follow = true, tailLines = 0))
             val stream = streams.next()
-            delay(2000)
+            delay(4000)
             assertFalse(end.isCompleted, "quiet is not a failure")
             stream.send(data("at last\n"))
             assertEquals("at last", lines.next().text)
-            delay(1300)
+            delay(2500)
             stream.send(data("and again\n"))
             assertEquals("and again", lines.next().text)
             end.cancelAndJoin()
@@ -338,7 +339,7 @@ class TalosLogStreamTest {
     @Test
     fun `without follow a stream that stops sending ends with DeadlineExceeded`() = runBlocking<Unit> {
         val streams = apid.stream("/machine.MachineService/Logs")
-        client(callTimeout = 1.seconds).use { talos ->
+        client(callTimeout = 3.seconds).use { talos ->
             val (lines, end) = collect(talos.logs("kubelet"))
             val stream = streams.next()
             stream.send(data("then nothing\n"))
@@ -374,8 +375,9 @@ class TalosLogStreamTest {
                 assertTrue(stream.send(data(text)), "the server wrote message $it while the collector stalled")
             }
             // Every other call still gets through on the same connection.
-            apid.answer("/machine.MachineService/Version", VersionResponse(listOf(Version(version = VersionInfo(tag = "v1")))))
+            apid.answer("/machine.MachineService/Version", version)
             assertEquals("v1", talos.version().tag)
+            assertEquals(listOf(0, 0), apid.requests.map { it.connectionIndex }, "the stream and the call share a connection")
 
             goOn.countDown()
             stream.end()
@@ -400,7 +402,7 @@ class TalosLogStreamTest {
     @Test
     fun `followed streams do not use up the calls to their endpoint`() = runBlocking<Unit> {
         val streams = apid.stream("/machine.MachineService/Logs")
-        apid.answer("/machine.MachineService/Version", VersionResponse(listOf(Version(version = VersionInfo(tag = "v1")))))
+        apid.answer("/machine.MachineService/Version", version)
         client().use { talos ->
             // OkHttp runs five calls per host at a time; a followed stream is a call that does not end.
             val followed = List(8) { collect(talos.logs("service-$it", follow = true)) }

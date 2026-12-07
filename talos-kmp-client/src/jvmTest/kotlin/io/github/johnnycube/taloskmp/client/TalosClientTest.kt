@@ -270,7 +270,7 @@ class TalosClientTest {
     @Test
     fun `a list that does not end in time is DeadlineExceeded and its call is closed`() = runBlocking<Unit> {
         val streams = apid.stream("/cosi.resource.State/List")
-        val talos = TalosClients.create(listOf(apid.endpoint), TestPki.pem(pki.ca), identity, callTimeout = 1.seconds)
+        val talos = TalosClients.create(listOf(apid.endpoint), TestPki.pem(pki.ca), identity, callTimeout = 2.seconds)
         talos.use {
             val members = async(Dispatchers.Default) { runCatching { talos.clusterMembers() } }
             val stream = streams.next()

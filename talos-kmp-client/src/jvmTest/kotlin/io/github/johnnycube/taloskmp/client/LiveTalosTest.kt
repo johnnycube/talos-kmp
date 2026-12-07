@@ -5,7 +5,9 @@ import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
+import org.junit.Assume.assumeTrue
 import java.io.File
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -16,15 +18,17 @@ import kotlin.time.TimeSource
 /**
  * Against a real cluster: set TALOS_KMP_IT_TALOSCONFIG to a talosconfig (os:reader is enough). Every call of
  * the client runs against every node discovery lists, and the logs of a control plane node are followed for a few
- * seconds. Skipped without it.
+ * seconds. Without it the tests are reported as skipped.
  */
 class LiveTalosTest {
     private val path = System.getenv("TALOS_KMP_IT_TALOSCONFIG")
 
+    @BeforeTest
+    fun onlyWithACluster() = assumeTrue("TALOS_KMP_IT_TALOSCONFIG is not set", !path.isNullOrBlank())
+
     @Test
     fun readsTheClusterThroughTheTalosApi() = runBlocking<Unit> {
-        if (path.isNullOrBlank()) return@runBlocking
-        val context = Talosconfig.parse(File(path).readText()).context()
+        val context = Talosconfig.parse(File(path!!).readText()).context()
         TalosClients.fromContext(context).use { talos ->
             val members = talos.clusterMembers()
             assertTrue(members.isNotEmpty(), "discovery lists the nodes")
@@ -53,8 +57,7 @@ class LiveTalosTest {
 
     @Test
     fun followsServiceLogsAndTheKernelLog() = runBlocking<Unit> {
-        if (path.isNullOrBlank()) return@runBlocking
-        val context = Talosconfig.parse(File(path).readText()).context()
+        val context = Talosconfig.parse(File(path!!).readText()).context()
         TalosClients.fromContext(context).use { talos ->
             val members = talos.clusterMembers()
             for (member in members) {
