@@ -35,20 +35,22 @@ public enum class LogNamespace {
 }
 
 /**
- * Bounds of a log stream, in bytes of UTF-8 text.
+ * Bounds of a log stream, in bytes of UTF-8 text as the node sent it. What the lines take on the heap is more: a
+ * string of text that is not Latin-1 takes two bytes per character, so about double for such a log.
  *
- * @property maxLineBytes the longest line delivered whole. A longer one is cut there (never inside a character) and
- *   marked [LogLine.truncated]; a line without an end cannot grow without bound.
- * @property maxBufferedBytes how much text may wait for a slow collector, each line counting as its bytes plus
- *   [LINE_OVERHEAD_BYTES]. Beyond that the oldest waiting lines are dropped and the next line delivered says how
- *   many ([LogLine.skippedBefore]). The newest line is always kept.
+ * @property maxLineBytes the longest line delivered whole, 4 bytes to 1 MiB. A longer one is cut there (never inside
+ *   a character) and marked [LogLine.truncated]; a line without an end cannot grow without bound.
+ * @property maxBufferedBytes how much text may wait for a slow collector, each line counting as its bytes plus 64.
+ *   Beyond that the oldest waiting lines are dropped and the next line delivered says how many
+ *   ([LogLine.skippedBefore]). The newest line is always kept. This holds for every stream, also for one that is
+ *   not followed: to read a whole log without a gap, make this as large as what is asked for.
  */
 public class LogLimits(
     public val maxLineBytes: Int = DEFAULT_MAX_LINE_BYTES,
     public val maxBufferedBytes: Int = DEFAULT_MAX_BUFFERED_BYTES,
 ) {
     init {
-        require(maxLineBytes >= MIN_LINE_BYTES) { "maxLineBytes must be at least $MIN_LINE_BYTES" }
+        require(maxLineBytes in MIN_LINE_BYTES..MAX_LINE_BYTES) { "maxLineBytes must be $MIN_LINE_BYTES to $MAX_LINE_BYTES" }
         require(maxBufferedBytes > 0) { "maxBufferedBytes must be positive" }
     }
 
@@ -63,14 +65,20 @@ public class LogLimits(
         /** 16 KiB, the longest line the CRI writes to a container log. */
         public const val DEFAULT_MAX_LINE_BYTES: Int = 16 * 1024
 
-        /** 1 MiB, what a node itself keeps of one service log. */
-        public const val DEFAULT_MAX_BUFFERED_BYTES: Int = 1024 * 1024
+        /**
+         * 4 MiB. A node keeps about 1 MiB of one service log; with what a waiting line counts on top of its text
+         * that fits unless the lines are shorter than about 20 bytes on average.
+         */
+        public const val DEFAULT_MAX_BUFFERED_BYTES: Int = 4 * 1024 * 1024
 
         /** What a waiting line counts on top of its text, so that a flood of empty lines is bounded too. */
         public const val LINE_OVERHEAD_BYTES: Int = 64
 
         /** The smallest [maxLineBytes]: room for one UTF-8 character. */
         public const val MIN_LINE_BYTES: Int = 4
+
+        /** The largest [maxLineBytes]. A line is held whole while it is read. */
+        internal const val MAX_LINE_BYTES: Int = 1024 * 1024
 
         /** The defaults. */
         public val DEFAULT: LogLimits = LogLimits()

@@ -77,6 +77,22 @@ class LogLinesTest {
     }
 
     @Test
+    fun aLineOfExactlyTheLimitIsWholeAlsoWithACarriageReturn() {
+        // The carriage return is not text: with it the line has one byte more than the limit before its line feed.
+        val whole = LineSplitter(8).feed("12345678\r\nnext\n".encodeUtf8())
+        assertEquals(listOf("12345678" to false, "next" to false), whole.map { it.text to it.truncated })
+        // The same when the chunk ends between the two.
+        val splitter = LineSplitter(8)
+        assertEquals(emptyList(), splitter.texts("12345678\r"))
+        assertEquals(listOf("12345678" to false), splitter.feed("\n".encodeUtf8()).map { it.text to it.truncated })
+        // A carriage return in a line that goes on is text, and the line is too long.
+        val long = LineSplitter(8)
+        assertEquals(emptyList(), long.texts("12345678\r"))
+        assertEquals(listOf("12345678" to true), long.feed("9\nnext\n".encodeUtf8()).map { it.text to it.truncated }.take(1))
+        assertEquals("12345678", LineSplitter(8).also { it.feed("12345678\r".encodeUtf8()) }.finish()?.text)
+    }
+
+    @Test
     fun aCutNeverSplitsACharacter() {
         // The limit falls inside the three bytes of the euro sign: the cut moves before it.
         val splitter = LineSplitter(8)
@@ -114,6 +130,13 @@ class LogLinesTest {
         val buffer = LineBuffer(10)
         buffer.add(listOf(SplitLine("old", false, 3), SplitLine("new", false, 3)))
         assertEquals(LogLine("new", skippedBefore = 1), buffer.take())
+    }
+
+    @Test
+    fun theBufferCountsBeyondTheRangeOfAnInt() = runTest {
+        val buffer = LineBuffer(Int.MAX_VALUE)
+        buffer.add(listOf(SplitLine("first", false, Int.MAX_VALUE - 10), SplitLine("second", false, Int.MAX_VALUE - 10)))
+        assertEquals(LogLine("second", skippedBefore = 1), buffer.take())
     }
 
     @Test

@@ -447,6 +447,7 @@ class TalosLogStreamTest {
             assertFailsWith<IllegalArgumentException> { talos.logs("kubelet", node = "a,b") }
             assertFailsWith<IllegalArgumentException> { talos.dmesg(node = " ") }
             assertFailsWith<IllegalArgumentException> { LogLimits(maxLineBytes = 3) }
+            assertFailsWith<IllegalArgumentException> { LogLimits(maxLineBytes = 1024 * 1024 + 1) }
             assertFailsWith<IllegalArgumentException> { LogLimits(maxBufferedBytes = 0) }
         }
         assertTrue(apid.requests.isEmpty())

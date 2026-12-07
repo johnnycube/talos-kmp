@@ -12,7 +12,8 @@ import okio.ByteString
  * of a longer UTF-8 sequence) and each line is decoded whole.
  *
  * A line longer than [maxLineBytes] is delivered cut, as soon as it is that long, and the rest of it up to its line
- * feed is skipped: what is held back never exceeds [maxLineBytes] plus one chunk. Not thread-safe.
+ * feed is skipped: what is held back never exceeds [maxLineBytes] plus one chunk. The carriage return of a line
+ * that ends in CR LF is not text and does not count. Not thread-safe.
  */
 internal class LineSplitter(private val maxLineBytes: Int) {
     private val pending = Buffer()
@@ -38,11 +39,15 @@ internal class LineSplitter(private val maxLineBytes: Int) {
                 pending.skip(lineFeed + 1)
                 scanned = 0
                 skipping = false
-            } else if (lineFeed in 0..maxLineBytes) {
+            } else if (lineFeed in 0..maxLineBytes || (lineFeed == maxLineBytes + 1L && endsInCarriageReturn(lineFeed))) {
                 val line = pending.readByteString(lineFeed)
                 pending.skip(1)
                 scanned = 0
                 lines = (lines ?: mutableListOf()).also { it += SplitLine(line.withoutCarriageReturn().utf8(), false, line.size) }
+            } else if (lineFeed < 0 && pending.size == maxLineBytes + 1L && endsInCarriageReturn(pending.size)) {
+                // As long as the limit, then a carriage return: whole if a line feed is next.
+                scanned = pending.size
+                break
             } else if (lineFeed > maxLineBytes || pending.size > maxLineBytes) {
                 val line = pending.readByteString(characterBoundary())
                 scanned = 0
@@ -69,6 +74,8 @@ internal class LineSplitter(private val maxLineBytes: Int) {
         skipping = false
         return last
     }
+
+    private fun endsInCarriageReturn(size: Long): Boolean = pending[size - 1] == CARRIAGE_RETURN
 
     /** Where to cut at or below [maxLineBytes] without splitting a UTF-8 character. */
     private fun characterBoundary(): Long {
@@ -97,7 +104,7 @@ internal class SplitLine(val text: String, val truncated: Boolean, val size: Int
 
 /**
  * What a log stream has read and its collector has not taken yet: at most [maxBytes], counted as each line's bytes
- * plus [LogLimits.LINE_OVERHEAD_BYTES]. When a line does not fit, the oldest go and the next line taken reports how
+ * on the wire plus [LogLimits.LINE_OVERHEAD_BYTES]. When a line does not fit, the oldest go and the next line taken reports how
  * many. The stream is always read at the pace of the node, never at the pace of the collector: a stalled HTTP/2
  * stream would fill the flow-control window of its connection and stall every other call on it.
  */
@@ -110,13 +117,13 @@ internal class LineBuffer(private val maxBytes: Int) {
     private var failure: TalosException? = null
     private val changed = Channel<Unit>(Channel.CONFLATED)
 
-    private class Entry(val text: String, val truncated: Boolean, val cost: Int)
+    private class Entry(val text: String, val truncated: Boolean, val cost: Long)
 
     suspend fun add(added: List<SplitLine>) {
         if (added.isEmpty()) return
         mutex.withLock {
             for (line in added) {
-                val entry = Entry(line.text, line.truncated, line.size + LogLimits.LINE_OVERHEAD_BYTES)
+                val entry = Entry(line.text, line.truncated, line.size.toLong() + LogLimits.LINE_OVERHEAD_BYTES)
                 lines.addLast(entry)
                 bytes += entry.cost
                 while (bytes > maxBytes && lines.size > 1) {
