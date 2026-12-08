@@ -220,5 +220,5 @@ Report vulnerabilities privately, see [SECURITY.md](SECURITY.md).
 
 ## License
 
-Apache License 2.0, see [LICENSE](LICENSE). The vendored Talos protocol definitions are MPL-2.0, see
+Copyright 2026 Johannes Küber. Apache License 2.0, see [LICENSE](LICENSE) and [NOTICE](NOTICE). The vendored Talos protocol definitions are MPL-2.0, see
 `talos-kmp-api/src/commonMain/proto/`.

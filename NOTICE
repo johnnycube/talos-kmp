@@ -1,0 +1,7 @@
+talos-kmp
+Copyright 2026 Johannes Küber
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+This product includes the Talos protocol definitions in talos-kmp-api/src/commonMain/proto,
+which are licensed under the Mozilla Public License, Version 2.0 (see LICENSE-MPL-2.0 there).
