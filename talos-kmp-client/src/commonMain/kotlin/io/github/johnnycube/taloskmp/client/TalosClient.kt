@@ -1,10 +1,12 @@
 package io.github.johnnycube.taloskmp.client
 
 import kotlinx.coroutines.flow.Flow
+import kotlin.time.Duration
 
 /**
- * Read access to the Talos API (apid). Every call goes to one node: [node] names it by address or hostname, as
- * `talosctl --nodes` does; null asks the endpoint itself.
+ * Access to the Talos API (apid): read calls, and the writes [reboot], [shutdown] and [upgrade]. Every call goes to
+ * one node: [node] names it by address or hostname, as `talosctl --nodes` does; null asks the endpoint itself (not
+ * for a write).
  *
  * Calls throw [TalosException]. Closing the client releases its connections and ends its log streams.
  *
@@ -75,6 +77,37 @@ import kotlinx.coroutines.flow.Flow
  * - A client runs a limited number of streams at a time (64 unless it was built otherwise). A further one waits
  *   for a place without sending anything: a followed one for as long as it takes, one without `follow` for the call
  *   timeout, then it is [TalosException.DeadlineExceeded]. Cancelling a collector that waits returns at once.
+ *
+ * ## Writes
+ *
+ * [reboot], [shutdown] and [upgrade] change a machine; nothing else in this client does. Each goes to exactly one
+ * node, which the caller names: no null for "the endpoint", no list.
+ *
+ * - **Roles.** Talos decides by the role of the client certificate (`internal/app/machined/pkg/system/services/
+ *   machined.go`, the same in 1.12, 1.13 and 1.14): [reboot] and [shutdown] need `os:operator` or `os:admin`,
+ *   [upgrade] needs `os:admin`. Any other role is [TalosException.PermissionDenied], before the node does anything.
+ * - **Accepted is not done.** Talos answers as soon as it has started the action ([WriteAccepted]); the action runs
+ *   on the node afterwards. [upgrade] answers later than the others: the node first pulls and checks the image and,
+ *   on a control plane node, the health of etcd.
+ * - **At most once.** The library never repeats a write. It moves on to the next endpoint only when the request
+ *   certainly did not leave: the endpoint could not be reached or its TLS handshake failed
+ *   ([TalosException.Unavailable] when none could). With a `GrpcClient` built elsewhere than in `TalosClients`, the
+ *   library cannot tell that, and every transport failure of a write is an unknown outcome.
+ * - **Three kinds of result.** A [WriteAccepted]: the node took the write. A [TalosException] other than
+ *   [TalosException.UnknownOutcome]: it did not, and nothing happened ([TalosException.PermissionDenied],
+ *   [TalosException.Failed] with the node's reason, such as `FAILED_PRECONDITION` "method is not supported in
+ *   container mode" from a node in docker, [TalosException.Unavailable]). [TalosException.UnknownOutcome]: a timeout,
+ *   a connection that broke after the request was on its way, or a status that does not say; the write may or may
+ *   not have happened. Show it as such, never as a success or a failure, and do not repeat it before looking at the
+ *   node. A coroutine cancelled while its write is under way leaves the same uncertainty; the cancellation is
+ *   rethrown as it is.
+ * - **Following it.** Poll [machineStatus], every few seconds: the stage goes from [MachineStage.RUNNING] to
+ *   [MachineStage.REBOOTING], [MachineStage.SHUTTING_DOWN] or [MachineStage.UPGRADING], then the node cannot be
+ *   reached ([TalosException.Unavailable], [TalosException.DeadlineExceeded]), then it is [MachineStage.BOOTING] and
+ *   finally [MachineStage.RUNNING] and ready again. A shut-down node stays unreachable. After an upgrade, [version]
+ *   says which release runs. A poll that never saw the node leave [MachineStage.RUNNING] does not prove that
+ *   nothing happened: a reboot by kexec can be over between two polls. The node's event stream (`talosctl events`, which carries [WriteAccepted.actorId]) is not
+ *   offered by this library.
  */
 public interface TalosClient : AutoCloseable {
     /** The Talos release of the node (`talosctl version`). */
@@ -180,4 +213,64 @@ public interface TalosClient : AutoCloseable {
         tail: Boolean = false,
         limits: LogLimits = LogLimits.DEFAULT,
     ): Flow<LogLine>
+
+    /**
+     * Reboots [node] (`talosctl reboot`), see "Writes" above. Talos stops the pods and services and restarts; it does
+     * not cordon or drain the Kubernetes node (`talosctl reboot --drain` does that itself, through Kubernetes), and it
+     * does not check etcd: rebooting a control plane node takes its etcd member away until it is back.
+     *
+     * Needs `os:operator` or `os:admin`.
+     *
+     * @throws IllegalArgumentException for a blank [node] or one with whitespace or a comma, before any call.
+     * @throws TalosException.UnknownOutcome when it cannot be told whether the node took the request.
+     */
+    public suspend fun reboot(node: String, mode: RebootMode = RebootMode.DEFAULT): WriteAccepted
+
+    /**
+     * Shuts [node] down (`talosctl shutdown`), see "Writes" above. The machine powers off and stays off: only its
+     * power button, its BMC or its hypervisor brings it back.
+     *
+     * Needs `os:operator` or `os:admin`.
+     *
+     * @param force power off without cordoning and draining the Kubernetes node first.
+     * @throws IllegalArgumentException for a blank [node] or one with whitespace or a comma, before any call.
+     * @throws TalosException.UnknownOutcome when it cannot be told whether the node took the request.
+     */
+    public suspend fun shutdown(node: String, force: Boolean = false): WriteAccepted
+
+    /**
+     * Upgrades [node] to the Talos installer [image] (`talosctl upgrade` of 1.12, `talosctl upgrade --legacy` since
+     * 1.13), see "Writes" above. The node
+     * pulls and checks the image, and on a control plane node checks that etcd is healthy and that no other member
+     * is upgrading, before it answers; then it cordons and drains the Kubernetes node, installs the image and
+     * reboots into it. An image that cannot be pulled, or an unhealthy etcd, is a [TalosException.Failed] and
+     * nothing happened.
+     *
+     * This is `machine.MachineService/Upgrade`, the one upgrade call of Talos 1.12 and the one that does all of
+     * that on the node. Talos marks it deprecated since 1.13 and announces its removal for 1.18; its replacement,
+     * the `LifecycleService`, only installs the image and leaves pulling, draining and rebooting to the client.
+     *
+     * Needs `os:admin`.
+     *
+     * @param image the installer image, for example `ghcr.io/siderolabs/installer:v1.14.7` or an Image Factory
+     *   image with the machine's extensions. Talos checks it; this call only refuses a blank one.
+     * @param stage write the upgrade to be installed during the next boot, and reboot now (`--stage`): for a node
+     *   whose files are in use.
+     * @param force skip the checks of etcd's health and members on a control plane node. Talos warns that this
+     *   may lose data.
+     * @param rebootMode how the node restarts into the new release.
+     * @param timeout how long the node may take to answer. It answers after it has pulled the image, which may
+     *   take minutes on a slow link. When the time is up, the call is [TalosException.UnknownOutcome].
+     * @throws IllegalArgumentException for a blank [node] or one with whitespace or a comma, a blank [image] or a
+     *   [timeout] that is not positive, before any call.
+     * @throws TalosException.UnknownOutcome when it cannot be told whether the node took the request.
+     */
+    public suspend fun upgrade(
+        node: String,
+        image: String,
+        stage: Boolean = false,
+        force: Boolean = false,
+        rebootMode: RebootMode = RebootMode.DEFAULT,
+        timeout: Duration = GrpcTalosClient.DEFAULT_UPGRADE_TIMEOUT,
+    ): WriteAccepted
 }

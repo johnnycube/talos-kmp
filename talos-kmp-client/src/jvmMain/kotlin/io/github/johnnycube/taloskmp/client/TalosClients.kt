@@ -71,13 +71,23 @@ public object TalosClients {
             // TLS 1.3 only, as the sockets already are: OkHttp's default spec would also allow TLS 1.2.
             .connectionSpecs(listOf(TLS_13))
             // A handshake refused for its version becomes a failure of its own, see TalosException.TlsVersionUnsupported.
+            // A call that failed before its request could go out says so: only then may a write move on to the next
+            // endpoint. OkHttp runs the network interceptors once the connection and its TLS handshake are up, right
+            // before it writes the request; a call that never got there sent nothing. (No retries inside OkHttp, see
+            // retryOnConnectionFailure below, so a call passes there once at most.)
             .addInterceptor { chain ->
+                val reached = RequestReached()
                 try {
-                    chain.proceed(chain.request())
+                    chain.proceed(chain.request().newBuilder().tag(RequestReached::class.java, reached).build())
                 } catch (e: IOException) {
                     if (TalosTls.isVersionRefused(e)) throw TlsVersionRefusedException(e)
+                    if (!reached.value) throw RequestNotSentException(e)
                     throw e
                 }
+            }
+            .addNetworkInterceptor { chain ->
+                chain.request().tag(RequestReached::class.java)?.value = true
+                chain.proceed(chain.request())
             }
             // gRPC needs HTTP/2; OkHttp requires HTTP/1.1 in the list, ALPN picks h2 with Talos.
             .protocols(listOf(Protocol.HTTP_2, Protocol.HTTP_1_1))
@@ -153,4 +163,10 @@ public object TalosClients {
      * after 13 minutes. A dead connection is noticed between one and two intervals after it died.
      */
     private val KEEPALIVE: Duration = Duration.parse("6m")
+}
+
+/** Set when a call reached the point where OkHttp writes its request. */
+private class RequestReached {
+    @Volatile
+    var value: Boolean = false
 }

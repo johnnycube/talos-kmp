@@ -1,0 +1,264 @@
+package io.github.johnnycube.taloskmp.client
+
+import dev.talos.api.common.Metadata
+import dev.talos.api.machine.Reboot
+import dev.talos.api.machine.RebootRequest
+import dev.talos.api.machine.RebootResponse
+import dev.talos.api.machine.ShutdownRequest
+import dev.talos.api.machine.UpgradeRequest
+import dev.talos.api.machine.UpgradeResponse
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
+import java.net.ServerSocket
+import java.util.concurrent.TimeUnit
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertIs
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
+
+class TalosWriteTest {
+    private val pki = TestPki()
+    private val apid = FakeApid(pki)
+    private val other = FakeApid(pki)
+
+    private fun identity(role: String): TalosIdentity {
+        val (keys, certificate) = pki.client(role)
+        return TalosIdentity.Pem(TestPki.pem(certificate), TestPki.goEd25519KeyPem(keys))
+    }
+
+    private fun client(
+        vararg endpoints: TalosEndpoint = arrayOf(apid.endpoint),
+        role: String = "os:admin",
+        callTimeout: Duration = 5.seconds,
+    ) = TalosClients.create(endpoints.toList(), TestPki.pem(pki.ca), identity(role), callTimeout = callTimeout)
+
+    @AfterTest
+    fun stop() {
+        apid.close()
+        other.close()
+    }
+
+    @Test
+    fun `reboot goes to the named node with its mode and returns the actor id`() = runBlocking<Unit> {
+        val writes = FakeWrites().also(apid::writes)
+        val (default, powercycle) = client().use { talos ->
+            talos.reboot("192.0.2.111") to talos.reboot("192.0.2.111", RebootMode.POWERCYCLE)
+        }
+
+        val (first, second) = writes.received.toList()
+        assertEquals(FakeWrites.REBOOT, first.method)
+        assertEquals("192.0.2.111", first.node)
+        assertEquals(RebootRequest(mode = RebootRequest.Mode.DEFAULT), first.request)
+        assertEquals(RebootRequest(mode = RebootRequest.Mode.POWERCYCLE), second.request)
+        assertEquals(WriteAccepted(first.actorId!!, ""), default)
+        assertEquals(WriteAccepted(second.actorId!!, ""), powercycle)
+        assertEquals(2, apid.requests.size)
+    }
+
+    @Test
+    fun `shutdown sends force as given`() = runBlocking<Unit> {
+        val writes = FakeWrites().also(apid::writes)
+        val accepted = client().use { talos ->
+            talos.shutdown("n1")
+            talos.shutdown("n1", force = true)
+        }
+
+        assertEquals(listOf(ShutdownRequest(force = false), ShutdownRequest(force = true)), writes.received.map { it.request })
+        assertEquals(writes.received.last().actorId, accepted.actorId)
+    }
+
+    @Test
+    fun `upgrade sends image stage force and reboot mode and returns the ack`() = runBlocking<Unit> {
+        val writes = FakeWrites().also(apid::writes)
+        val image = "ghcr.io/siderolabs/installer:v1.14.7"
+        val accepted = client().use { talos ->
+            talos.upgrade("n1", image)
+            talos.upgrade("n1", image, stage = true, force = true, rebootMode = RebootMode.POWERCYCLE)
+        }
+
+        assertEquals(
+            listOf(
+                UpgradeRequest(image = image),
+                UpgradeRequest(image = image, stage = true, force = true, reboot_mode = UpgradeRequest.RebootMode.POWERCYCLE),
+            ),
+            writes.received.map { it.request },
+        )
+        assertTrue(
+            writes.received.none {
+                (it.request as UpgradeRequest).preserve
+            },
+            "preserve, which skips the etcd checks too, is never set",
+        )
+        assertEquals(WriteAccepted(writes.received.last().actorId!!, "Upgrade request received"), accepted)
+    }
+
+    @Test
+    fun `each role may make the writes Talos allows it`() = runBlocking<Unit> {
+        apid.writes(FakeWrites())
+        val image = "ghcr.io/siderolabs/installer:v1.14.7"
+        suspend fun outcomes(role: String) = client(role = role).use { talos ->
+            listOf(
+                runCatching { talos.reboot("n1") },
+                runCatching { talos.shutdown("n1") },
+                runCatching { talos.upgrade("n1", image) },
+            ).map { result -> result.exceptionOrNull()?.let { it::class.simpleName } ?: "accepted" }
+        }
+
+        assertEquals(List(3) { "PermissionDenied" }, outcomes("os:reader"))
+        assertEquals(listOf("accepted", "accepted", "PermissionDenied"), outcomes("os:operator"))
+        assertEquals(List(3) { "accepted" }, outcomes("os:admin"))
+    }
+
+    @Test
+    fun `a node in docker refuses each write with FAILED_PRECONDITION`() = runBlocking<Unit> {
+        apid.writes(FakeWrites(containerMode = true))
+        client().use { talos ->
+            for (write in listOf<suspend () -> Unit>({ talos.reboot("n1") }, { talos.shutdown("n1") }, { talos.upgrade("n1", "x") })) {
+                val refused = assertFailsWith<TalosException.Failed> { write() }
+                assertEquals("FAILED_PRECONDITION", refused.status)
+                assertEquals("method is not supported in container mode", refused.message)
+            }
+        }
+    }
+
+    @Test
+    fun `a write without exactly one node is refused before any call`() = runBlocking<Unit> {
+        apid.writes(FakeWrites())
+        client().use { talos ->
+            for (node in listOf("", " ", "a,b", "a b", "n1\n")) {
+                assertFailsWith<IllegalArgumentException> { talos.reboot(node) }
+                assertFailsWith<IllegalArgumentException> { talos.shutdown(node) }
+                assertFailsWith<IllegalArgumentException> { talos.upgrade(node, "img") }
+            }
+            assertFailsWith<IllegalArgumentException> { talos.upgrade("n1", " ") }
+            assertFailsWith<IllegalArgumentException> { talos.upgrade("n1", "img", timeout = Duration.ZERO) }
+        }
+        assertTrue(apid.requests.isEmpty())
+    }
+
+    @Test
+    fun `a write that times out is an unknown outcome and is sent once`() = runBlocking<Unit> {
+        apid.on(FakeWrites.REBOOT) {
+            FakeApid.ok(RebootResponse(listOf(Reboot(actor_id = "a")))).newBuilder().headersDelay(3, TimeUnit.SECONDS).build()
+        }
+        val unknown = assertFailsWith<TalosException.UnknownOutcome> {
+            client(apid.endpoint, other.endpoint, callTimeout = 500.milliseconds).use { it.reboot("n1") }
+        }
+
+        assertNull(unknown.status)
+        assertTrue("may have reached n1" in unknown.message!!, unknown.message)
+        assertEquals(1, apid.requests.size)
+        assertTrue(other.requests.isEmpty(), "no other endpoint was asked")
+    }
+
+    @Test
+    fun `a call that breaks after the request is an unknown outcome and is not repeated elsewhere`() = runBlocking<Unit> {
+        val streams = apid.stream(FakeWrites.REBOOT)
+        other.writes(FakeWrites())
+        client(apid.endpoint, other.endpoint).use { talos ->
+            val reboot = async(Dispatchers.Default) { runCatching { talos.reboot("n1") } }
+            streams.next().breakOff()
+            val unknown = assertIs<TalosException.UnknownOutcome>(reboot.await().exceptionOrNull())
+            assertNull(unknown.status)
+            assertIs<TalosException.Unavailable>(unknown.cause)
+        }
+        assertEquals(1, apid.requests.size)
+        assertTrue(other.requests.isEmpty(), "no other endpoint was asked")
+    }
+
+    @Test
+    fun `an unreachable endpoint got nothing so the write goes to the next one once`() = runBlocking<Unit> {
+        val closed = ServerSocket(0).use { TalosEndpoint("127.0.0.1", it.localPort) }
+        val writes = FakeWrites().also(apid::writes)
+        val accepted = client(closed, apid.endpoint).use { it.reboot("n1") }
+
+        assertEquals(writes.received.single().actorId, accepted.actorId)
+        assertEquals(1, apid.requests.size)
+    }
+
+    @Test
+    fun `when no endpoint can be reached nothing was sent and the write is Unavailable`() = runBlocking<Unit> {
+        val closed = ServerSocket(0).use { TalosEndpoint("127.0.0.1", it.localPort) }
+        val unavailable = assertFailsWith<TalosException.Unavailable> { client(closed).use { it.reboot("n1") } }
+        assertTrue("cannot reach" in unavailable.message!!, unavailable.message)
+    }
+
+    @Test
+    fun `a status that does not say whether the node acted is an unknown outcome`() = runBlocking<Unit> {
+        // DEADLINE_EXCEEDED, UNAVAILABLE, CANCELLED, INTERNAL, DATA_LOSS.
+        for ((code, name) in listOf(4 to "DEADLINE_EXCEEDED", 14 to "UNAVAILABLE", 1 to "CANCELLED", 13 to "INTERNAL", 15 to "DATA_LOSS")) {
+            apid.on(FakeWrites.REBOOT) { FakeApid.status(code, "connection error: desc = transport: error reading from server: EOF") }
+            val unknown = assertFailsWith<TalosException.UnknownOutcome> { client().use { it.reboot("n1") } }
+            assertEquals(name, unknown.status)
+            assertIs<TalosException>(unknown.cause)
+        }
+    }
+
+    @Test
+    fun `any other status is the node's refusal`() = runBlocking<Unit> {
+        // Talos answers a failed check of an upgrade with UNKNOWN, the status of a plain Go error.
+        apid.on(FakeWrites.UPGRADE) { FakeApid.status(2, "error validating installer image \"x\": not found") }
+        apid.on(FakeWrites.REBOOT) { FakeApid.status(16, "unauthenticated") }
+        client().use { talos ->
+            val failed = assertFailsWith<TalosException.Failed> { talos.upgrade("n1", "x") }
+            assertEquals("UNKNOWN", failed.status)
+            assertFailsWith<TalosException.Unauthenticated> { talos.reboot("n1") }
+        }
+    }
+
+    @Test
+    fun `an answer that cannot be trusted is an unknown outcome`() = runBlocking<Unit> {
+        // A proxy that reports the node's failure in the metadata, and an OK without a message.
+        apid.answer(FakeWrites.REBOOT, RebootResponse(listOf(Reboot(metadata = Metadata(hostname = "n1", error = "rpc error: EOF")))))
+        apid.answer(FakeWrites.UPGRADE, UpgradeResponse())
+        client().use { talos ->
+            assertIs<TalosException.Failed>(assertFailsWith<TalosException.UnknownOutcome> { talos.reboot("n1") }.cause)
+            assertIs<TalosException.Protocol>(assertFailsWith<TalosException.UnknownOutcome> { talos.upgrade("n1", "x") }.cause)
+        }
+    }
+
+    @Test
+    fun `an upgrade may take longer than the call timeout until its own`() = runBlocking<Unit> {
+        apid.on(FakeWrites.UPGRADE) {
+            FakeApid.ok(UpgradeResponse(listOf(dev.talos.api.machine.Upgrade(ack = "Upgrade request received", actor_id = "a"))))
+                .newBuilder().headersDelay(1500, TimeUnit.MILLISECONDS).build()
+        }
+        client(callTimeout = 500.milliseconds).use { talos ->
+            assertEquals(WriteAccepted("a", "Upgrade request received"), talos.upgrade("n1", "x", timeout = 10.seconds))
+            assertFailsWith<TalosException.UnknownOutcome> { talos.upgrade("n1", "x", timeout = 300.milliseconds) }
+        }
+        assertEquals(2, apid.requests.size)
+    }
+
+    @Test
+    fun `the caller's own timeout around a write stays the caller's`() = runBlocking<Unit> {
+        apid.on(FakeWrites.REBOOT) {
+            FakeApid.ok(RebootResponse(listOf(Reboot(actor_id = "a")))).newBuilder().headersDelay(3, TimeUnit.SECONDS).build()
+        }
+        client(callTimeout = 20.seconds).use { talos ->
+            assertNull(withTimeoutOrNull(300.milliseconds) { talos.reboot("n1") })
+        }
+        assertEquals(1, apid.requests.size)
+    }
+
+    @Test
+    fun `a write over a transport that cannot tell whether it sent is an unknown outcome on any transport failure`() = runBlocking<Unit> {
+        // A GrpcClient built elsewhere than in TalosClients: as far as the client can tell, even an endpoint that
+        // refused the connection may have got the request.
+        val closed = ServerSocket(0).use { TalosEndpoint("127.0.0.1", it.localPort) }
+        val grpc = com.squareup.wire.GrpcClient.Builder().client(okhttp3.OkHttpClient()).baseUrl(closed.baseUrl).build()
+        GrpcTalosClient(listOf(closed to grpc)).use { talos ->
+            assertFailsWith<TalosException.UnknownOutcome> { talos.reboot("n1") }
+            // A read moves on as before: it is not one.
+            assertFailsWith<TalosException.Unavailable> { talos.version("n1") }
+        }
+    }
+}

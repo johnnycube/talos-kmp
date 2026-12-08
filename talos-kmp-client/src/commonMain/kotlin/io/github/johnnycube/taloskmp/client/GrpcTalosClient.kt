@@ -17,6 +17,9 @@ import dev.talos.api.machine.DmesgRequest
 import dev.talos.api.machine.EtcdMemberListRequest
 import dev.talos.api.machine.GrpcMachineServiceClient
 import dev.talos.api.machine.LogsRequest
+import dev.talos.api.machine.RebootRequest
+import dev.talos.api.machine.ShutdownRequest
+import dev.talos.api.machine.UpgradeRequest
 import dev.talos.api.resource.definitions.block.DiskSpec
 import dev.talos.api.resource.definitions.cluster.MemberSpec
 import dev.talos.api.resource.definitions.enums.RuntimeMachineStage
@@ -42,6 +45,7 @@ import okio.ByteString
 import okio.IOException
 import kotlin.concurrent.Volatile
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import dev.talos.api.resource.definitions.block.MountStatusSpec as BlockMountStatusSpec
 import dev.talos.api.resource.definitions.enums.MachineType as ProtoMachineType
@@ -50,11 +54,12 @@ import dev.talos.api.resource.definitions.enums.MachineType as ProtoMachineType
  * How one endpoint is reached.
  *
  * @property calls the [GrpcClient] for every call but a log stream.
- * @property streams the [GrpcClient] for the log streams ([TalosClient.logs], [TalosClient.dmesg]). A followed log
- *   may be quiet for hours and the node sends the response headers only with the first message, so this one must
- *   not time out a read or a whole call. A stream also occupies its transport for as long as it runs: it should
- *   not share a limit on concurrent calls with [calls], and its own limit should not be below the client's
- *   `maxLogStreams`. The same connections may serve both.
+ * @property streams the [GrpcClient] for the log streams ([TalosClient.logs], [TalosClient.dmesg]) and for
+ *   [TalosClient.upgrade]. A followed log may be quiet for hours and the node sends the response headers only with
+ *   the first message; an upgrade is answered only after the node pulled its image. So this one must not time out a
+ *   read or a whole call: the client puts its own deadline around an upgrade. A stream also occupies its transport
+ *   for as long as it runs: it should not share a limit on concurrent calls with [calls], and its own limit should
+ *   not be below the client's `maxLogStreams`. The same connections may serve both.
  */
 public class TalosTransport(
     public val endpoint: TalosEndpoint,
@@ -67,7 +72,9 @@ public class TalosTransport(
 /**
  * [TalosClient] over gRPC. One [TalosTransport] per endpoint: a call goes to the endpoint that answered last and
  * moves on to the next one only when the endpoint itself cannot be reached (connection or TLS failure). A gRPC
- * error is the answer and is not retried elsewhere.
+ * error is the answer and is not retried elsewhere. A write moves on only when its transport says that the request
+ * did not leave (the JVM transport of `TalosClients` does); any other transport failure of a write is
+ * [TalosException.UnknownOutcome], see "Writes" in [TalosClient].
  *
  * The platform factories (`TalosClients` on the JVM) build the [GrpcClient]s with the TLS setup; this class is the
  * protocol logic, so it is also usable with a [GrpcClient] a consumer builds itself.
@@ -328,6 +335,50 @@ public class GrpcTalosClient(
 
     override fun dmesg(node: String?, follow: Boolean, tail: Boolean, limits: LogLimits): Flow<LogLine> =
         lines(node, follow, limits, { GrpcMachineServiceClient(it).Dmesg() }, DmesgRequest(follow = follow, tail = tail))
+
+    override suspend fun reboot(node: String, mode: RebootMode): WriteAccepted {
+        val request = RebootRequest(
+            mode = when (mode) {
+                RebootMode.DEFAULT -> RebootRequest.Mode.DEFAULT
+                RebootMode.POWERCYCLE -> RebootRequest.Mode.POWERCYCLE
+            },
+        )
+        return write(node, callTimeout, longAnswer = false, { GrpcMachineServiceClient(it).Reboot() }, request) { response ->
+            WriteAccepted(single(response.messages, node) { it.metadata }.actor_id, "")
+        }
+    }
+
+    override suspend fun shutdown(node: String, force: Boolean): WriteAccepted =
+        write(node, callTimeout, longAnswer = false, { GrpcMachineServiceClient(it).Shutdown() }, ShutdownRequest(force = force)) {
+            WriteAccepted(single(it.messages, node) { m -> m.metadata }.actor_id, "")
+        }
+
+    override suspend fun upgrade(
+        node: String,
+        image: String,
+        stage: Boolean,
+        force: Boolean,
+        rebootMode: RebootMode,
+        timeout: Duration,
+    ): WriteAccepted {
+        require(image.isNotBlank()) { "the image must not be blank" }
+        require(timeout.isPositive()) { "the timeout must be positive" }
+        val request = UpgradeRequest(
+            image = image,
+            // Talos skips the etcd checks for "preserve" too; it is never set, so only force skips them.
+            preserve = false,
+            stage = stage,
+            force = force,
+            reboot_mode = when (rebootMode) {
+                RebootMode.DEFAULT -> UpgradeRequest.RebootMode.DEFAULT
+                RebootMode.POWERCYCLE -> UpgradeRequest.RebootMode.POWERCYCLE
+            },
+        )
+        return write(node, timeout, longAnswer = true, { GrpcMachineServiceClient(it).Upgrade() }, request) { response ->
+            val message = single(response.messages, node) { it.metadata }
+            WriteAccepted(message.actor_id, message.ack)
+        }
+    }
 
     override fun close() {
         // Once: a second close finds the job complete.
@@ -628,6 +679,81 @@ public class GrpcTalosClient(
         throw unreachable.report()
     }
 
+    /**
+     * A write: sent at most once. It moves on to the next endpoint only when the transport says that the request did
+     * not leave ([RequestNotSentException], or a TLS version refused in the handshake); every other way it can fail
+     * without the node's answer is [TalosException.UnknownOutcome], and so is an answer that cannot be read.
+     *
+     * @param longAnswer use the transport's [TalosTransport.streams], which has no read or call timeout of its own:
+     *   for a call the node answers only after minutes.
+     */
+    private suspend fun <S : Any, R : Any> write(
+        node: String,
+        timeout: Duration,
+        longAnswer: Boolean,
+        call: (GrpcClient) -> GrpcCall<S, R>,
+        request: S,
+        map: (R) -> WriteAccepted,
+    ): WriteAccepted {
+        val metadata = metadataFor(node)
+        val start = preferred
+        val unreachable = mutableListOf<TalosException.Unavailable>()
+        for (offset in transports.indices) {
+            val index = (start + offset) % transports.size
+            val transport = transports[index]
+            val endpoint = transport.endpoint
+            val answer = try {
+                withTimeout(timeout) {
+                    val grpcCall = call(if (longAnswer) transport.streams else transport.calls)
+                    grpcCall.requestMetadata = metadata
+                    grpcCall.execute(request)
+                }
+            } catch (e: TimeoutCancellationException) {
+                // A timeout the caller put around the call is the caller's, as for every call.
+                currentCoroutineContext().ensureActive()
+                throw TalosException.UnknownOutcome("$endpoint did not answer within $timeout; the write may have reached $node")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: GrpcException) {
+                val failure = e.toTalosException(endpoint)
+                if (e.grpcStatus in UNKNOWN_OUTCOME_STATUSES) {
+                    throw TalosException.UnknownOutcome(
+                        "${e.grpcStatus.name} does not say whether $node acted on the write: ${failure.message}",
+                        e.grpcStatus.name,
+                        failure,
+                    )
+                }
+                throw failure
+            } catch (e: IOException) {
+                val why = e.message ?: e::class.simpleName
+                when {
+                    e.isTlsVersionRefused() -> unreachable += tlsVersionUnsupported(endpoint, e)
+                    e.isNotSent() -> unreachable += TalosException.Unavailable("cannot reach $endpoint: $why", e)
+                    else -> throw TalosException.UnknownOutcome(
+                        "the call to $endpoint broke after the write to $node may have left: $why",
+                        cause = TalosException.Unavailable("the call to $endpoint broke: $why", e),
+                    )
+                }
+                // Nothing left: the next endpoint may be reachable.
+                continue
+            } catch (e: Exception) {
+                throw TalosException.UnknownOutcome(
+                    "unexpected answer from $endpoint to the write to $node",
+                    cause = TalosException.Protocol("unexpected answer from $endpoint: ${e::class.simpleName}", e),
+                )
+            }
+            preferred = index
+            return try {
+                map(answer)
+            } catch (e: TalosException) {
+                // The node answered OK, or a proxy reported a failure in the answer: either way, what the node did is
+                // not known for sure.
+                throw TalosException.UnknownOutcome("the answer of $node to the write cannot be trusted: ${e.message}", cause = e)
+            }
+        }
+        throw unreachable.report()
+    }
+
     private fun metadataFor(node: String?): Map<String, String> {
         if (node == null) return emptyMap()
         require(node.isNotBlank() && node.none { it.isWhitespace() || it == ',' }) { "invalid node name" }
@@ -637,6 +763,9 @@ public class GrpcTalosClient(
 
     public companion object {
         public val DEFAULT_CALL_TIMEOUT: Duration = 15.seconds
+
+        /** How long [TalosClient.upgrade] waits for the node's answer unless told otherwise. */
+        public val DEFAULT_UPGRADE_TIMEOUT: Duration = 5.minutes
 
         /** How many log streams one client runs at a time unless told otherwise. */
         public const val DEFAULT_MAX_LOG_STREAMS: Int = 64
@@ -675,6 +804,23 @@ private fun <T : Any> decode(resource: Resource?, adapter: com.squareup.wire.Pro
 /** The size of a listed resource's spec: its protobuf bytes and its YAML characters. */
 private fun ListResponse.specBytes(): Long =
     (resource?.spec?.proto_spec?.size ?: 0).toLong() + (resource?.spec?.yaml_spec?.length ?: 0)
+
+/**
+ * The statuses that do not say whether the node acted on a write: a deadline, a connection lost on the way between
+ * apid and the node, a call cancelled, an error of the transport. Every other status is the node's answer, given
+ * before it acted (a role, a precondition, a failed check of the request).
+ */
+private val UNKNOWN_OUTCOME_STATUSES = setOf(
+    GrpcStatus.DEADLINE_EXCEEDED,
+    GrpcStatus.UNAVAILABLE,
+    GrpcStatus.CANCELLED,
+    GrpcStatus.INTERNAL,
+    GrpcStatus.DATA_LOSS,
+)
+
+/** Whether the transport says that the request did not leave. */
+private fun IOException.isNotSent(): Boolean =
+    generateSequence<Throwable>(this) { it.cause }.take(MAX_CAUSES).any { it is RequestNotSentException }
 
 /** Whether the transport says that the server refused the handshake for its TLS version. */
 private fun IOException.isTlsVersionRefused(): Boolean =

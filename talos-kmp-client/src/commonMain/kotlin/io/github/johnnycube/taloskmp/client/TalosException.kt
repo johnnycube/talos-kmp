@@ -1,5 +1,6 @@
 package io.github.johnnycube.taloskmp.client
 
+import okio.IOException
 import kotlin.coroutines.cancellation.CancellationException
 
 /**
@@ -66,6 +67,20 @@ public sealed class TalosException(message: String, cause: Throwable? = null) : 
 
     /** The server answered with something this library cannot decode. */
     public class Protocol(message: String, cause: Throwable? = null) : TalosException(message, cause)
+
+    /**
+     * A write ([TalosClient.reboot], [TalosClient.shutdown], [TalosClient.upgrade]) may have been carried out, or
+     * not: the request may have reached the node, and no answer says what became of it. The call timed out, the
+     * connection broke after the request was on its way, or the node or a proxy in between answered with a status
+     * that does not say whether the node acted ([status]: `DEADLINE_EXCEEDED`, `UNAVAILABLE`, `CANCELLED`,
+     * `INTERNAL`, `DATA_LOSS`; null for a timeout or a broken connection). [cause] is the failure as a read call
+     * would have reported it.
+     *
+     * Neither success nor failure. The library never repeats a write; a consumer that does so blindly may reboot a
+     * node twice. Look at the node first: see "Writes" in [TalosClient].
+     */
+    public class UnknownOutcome(message: String, public val status: String? = null, cause: Throwable? = null) :
+        TalosException(message, cause)
 }
 
 /**
@@ -81,3 +96,10 @@ internal annotation class TalosExceptionSubclass
  * client turns it into [TalosException.TlsVersionUnsupported]. The JVM transport throws it.
  */
 internal class TlsVersionRefusedException(cause: Throwable) : okio.IOException("the server does not speak TLS 1.3", cause)
+
+/**
+ * A transport's word that a call failed before its request went out: no connection, or its TLS handshake failed.
+ * Only then does a write move on to the next endpoint, see [TalosException.UnknownOutcome]. The JVM transport throws
+ * it; with a transport that does not, every transport failure of a write is an unknown outcome.
+ */
+internal class RequestNotSentException(cause: IOException) : okio.IOException(cause.message ?: cause::class.simpleName, cause)
