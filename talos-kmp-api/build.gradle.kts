@@ -42,6 +42,20 @@ wire {
         "cosi.resource.State#List",
         "talos.resource.definitions.runtime.MachineStatusSpec",
         "talos.resource.definitions.cluster.MemberSpec",
+        "talos.resource.definitions.block.DiskSpec",
+        "talos.resource.definitions.block.MountStatusSpec",
+        "talos.resource.definitions.network.LinkStatusSpec",
+        "talos.resource.definitions.network.AddressStatusSpec",
+    )
+    // The settings of a bond, bridge, VLAN, VRF, veth or WireGuard link are not read: decoded, they are unknown
+    // fields, and their types never become code.
+    prune(
+        "talos.resource.definitions.network.LinkStatusSpec#vlan",
+        "talos.resource.definitions.network.LinkStatusSpec#bridge_master",
+        "talos.resource.definitions.network.LinkStatusSpec#bond_master",
+        "talos.resource.definitions.network.LinkStatusSpec#wireguard",
+        "talos.resource.definitions.network.LinkStatusSpec#vrf_master",
+        "talos.resource.definitions.network.LinkStatusSpec#veth",
     )
     kotlin {
         rpcRole = "client"

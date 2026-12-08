@@ -6,6 +6,13 @@
 // - Show declarations: true
 
 // Library unique name: <io.github.johnnycube:talos-kmp-api>
+open annotation class dev.talos.api.common/RemoveDeprecatedEnumOption : kotlin/Annotation { // dev.talos.api.common/RemoveDeprecatedEnumOption|null[0]
+    constructor <init>(kotlin/String) // dev.talos.api.common/RemoveDeprecatedEnumOption.<init>|<init>(kotlin.String){}[0]
+
+    final val value // dev.talos.api.common/RemoveDeprecatedEnumOption.value|{}value[0]
+        final fun <get-value>(): kotlin/String // dev.talos.api.common/RemoveDeprecatedEnumOption.value.<get-value>|<get-value>(){}[0]
+}
+
 open annotation class dev.talos.api.common/RemoveDeprecatedFieldOption : kotlin/Annotation { // dev.talos.api.common/RemoveDeprecatedFieldOption|null[0]
     constructor <init>(kotlin/String) // dev.talos.api.common/RemoveDeprecatedFieldOption.<init>|<init>(kotlin.String){}[0]
 
@@ -40,6 +47,52 @@ final enum class dev.talos.api.common/ContainerDriver : com.squareup.wire/WireEn
     }
 }
 
+final enum class dev.talos.api.resource.definitions.enums/BlockEncryptionProviderType : com.squareup.wire/WireEnum, kotlin/Enum<dev.talos.api.resource.definitions.enums/BlockEncryptionProviderType> { // dev.talos.api.resource.definitions.enums/BlockEncryptionProviderType|null[0]
+    enum entry ENCRYPTION_PROVIDER_LUKS2 // dev.talos.api.resource.definitions.enums/BlockEncryptionProviderType.ENCRYPTION_PROVIDER_LUKS2|null[0]
+    enum entry ENCRYPTION_PROVIDER_NONE // dev.talos.api.resource.definitions.enums/BlockEncryptionProviderType.ENCRYPTION_PROVIDER_NONE|null[0]
+
+    final val entries // dev.talos.api.resource.definitions.enums/BlockEncryptionProviderType.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<dev.talos.api.resource.definitions.enums/BlockEncryptionProviderType> // dev.talos.api.resource.definitions.enums/BlockEncryptionProviderType.entries.<get-entries>|<get-entries>#static(){}[0]
+    final val value // dev.talos.api.resource.definitions.enums/BlockEncryptionProviderType.value|{}value[0]
+        final fun <get-value>(): kotlin/Int // dev.talos.api.resource.definitions.enums/BlockEncryptionProviderType.value.<get-value>|<get-value>(){}[0]
+
+    final fun valueOf(kotlin/String): dev.talos.api.resource.definitions.enums/BlockEncryptionProviderType // dev.talos.api.resource.definitions.enums/BlockEncryptionProviderType.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<dev.talos.api.resource.definitions.enums/BlockEncryptionProviderType> // dev.talos.api.resource.definitions.enums/BlockEncryptionProviderType.values|values#static(){}[0]
+
+    final object Companion { // dev.talos.api.resource.definitions.enums/BlockEncryptionProviderType.Companion|null[0]
+        final val ADAPTER // dev.talos.api.resource.definitions.enums/BlockEncryptionProviderType.Companion.ADAPTER|{}ADAPTER[0]
+            final fun <get-ADAPTER>(): com.squareup.wire/ProtoAdapter<dev.talos.api.resource.definitions.enums/BlockEncryptionProviderType> // dev.talos.api.resource.definitions.enums/BlockEncryptionProviderType.Companion.ADAPTER.<get-ADAPTER>|<get-ADAPTER>(){}[0]
+
+        final fun fromValue(kotlin/Int): dev.talos.api.resource.definitions.enums/BlockEncryptionProviderType? // dev.talos.api.resource.definitions.enums/BlockEncryptionProviderType.Companion.fromValue|fromValue(kotlin.Int){}[0]
+    }
+}
+
+final enum class dev.talos.api.resource.definitions.enums/BlockFilesystemType : com.squareup.wire/WireEnum, kotlin/Enum<dev.talos.api.resource.definitions.enums/BlockFilesystemType> { // dev.talos.api.resource.definitions.enums/BlockFilesystemType|null[0]
+    enum entry FILESYSTEM_TYPE_BTRFS // dev.talos.api.resource.definitions.enums/BlockFilesystemType.FILESYSTEM_TYPE_BTRFS|null[0]
+    enum entry FILESYSTEM_TYPE_EXT4 // dev.talos.api.resource.definitions.enums/BlockFilesystemType.FILESYSTEM_TYPE_EXT4|null[0]
+    enum entry FILESYSTEM_TYPE_ISO9660 // dev.talos.api.resource.definitions.enums/BlockFilesystemType.FILESYSTEM_TYPE_ISO9660|null[0]
+    enum entry FILESYSTEM_TYPE_NONE // dev.talos.api.resource.definitions.enums/BlockFilesystemType.FILESYSTEM_TYPE_NONE|null[0]
+    enum entry FILESYSTEM_TYPE_SWAP // dev.talos.api.resource.definitions.enums/BlockFilesystemType.FILESYSTEM_TYPE_SWAP|null[0]
+    enum entry FILESYSTEM_TYPE_VFAT // dev.talos.api.resource.definitions.enums/BlockFilesystemType.FILESYSTEM_TYPE_VFAT|null[0]
+    enum entry FILESYSTEM_TYPE_VIRTIOFS // dev.talos.api.resource.definitions.enums/BlockFilesystemType.FILESYSTEM_TYPE_VIRTIOFS|null[0]
+    enum entry FILESYSTEM_TYPE_XFS // dev.talos.api.resource.definitions.enums/BlockFilesystemType.FILESYSTEM_TYPE_XFS|null[0]
+
+    final val entries // dev.talos.api.resource.definitions.enums/BlockFilesystemType.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<dev.talos.api.resource.definitions.enums/BlockFilesystemType> // dev.talos.api.resource.definitions.enums/BlockFilesystemType.entries.<get-entries>|<get-entries>#static(){}[0]
+    final val value // dev.talos.api.resource.definitions.enums/BlockFilesystemType.value|{}value[0]
+        final fun <get-value>(): kotlin/Int // dev.talos.api.resource.definitions.enums/BlockFilesystemType.value.<get-value>|<get-value>(){}[0]
+
+    final fun valueOf(kotlin/String): dev.talos.api.resource.definitions.enums/BlockFilesystemType // dev.talos.api.resource.definitions.enums/BlockFilesystemType.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<dev.talos.api.resource.definitions.enums/BlockFilesystemType> // dev.talos.api.resource.definitions.enums/BlockFilesystemType.values|values#static(){}[0]
+
+    final object Companion { // dev.talos.api.resource.definitions.enums/BlockFilesystemType.Companion|null[0]
+        final val ADAPTER // dev.talos.api.resource.definitions.enums/BlockFilesystemType.Companion.ADAPTER|{}ADAPTER[0]
+            final fun <get-ADAPTER>(): com.squareup.wire/ProtoAdapter<dev.talos.api.resource.definitions.enums/BlockFilesystemType> // dev.talos.api.resource.definitions.enums/BlockFilesystemType.Companion.ADAPTER.<get-ADAPTER>|<get-ADAPTER>(){}[0]
+
+        final fun fromValue(kotlin/Int): dev.talos.api.resource.definitions.enums/BlockFilesystemType? // dev.talos.api.resource.definitions.enums/BlockFilesystemType.Companion.fromValue|fromValue(kotlin.Int){}[0]
+    }
+}
+
 final enum class dev.talos.api.resource.definitions.enums/MachineType : com.squareup.wire/WireEnum, kotlin/Enum<dev.talos.api.resource.definitions.enums/MachineType> { // dev.talos.api.resource.definitions.enums/MachineType|null[0]
     enum entry TYPE_CONTROL_PLANE // dev.talos.api.resource.definitions.enums/MachineType.TYPE_CONTROL_PLANE|null[0]
     enum entry TYPE_INIT // dev.talos.api.resource.definitions.enums/MachineType.TYPE_INIT|null[0]
@@ -59,6 +112,217 @@ final enum class dev.talos.api.resource.definitions.enums/MachineType : com.squa
             final fun <get-ADAPTER>(): com.squareup.wire/ProtoAdapter<dev.talos.api.resource.definitions.enums/MachineType> // dev.talos.api.resource.definitions.enums/MachineType.Companion.ADAPTER.<get-ADAPTER>|<get-ADAPTER>(){}[0]
 
         final fun fromValue(kotlin/Int): dev.talos.api.resource.definitions.enums/MachineType? // dev.talos.api.resource.definitions.enums/MachineType.Companion.fromValue|fromValue(kotlin.Int){}[0]
+    }
+}
+
+final enum class dev.talos.api.resource.definitions.enums/NethelpersDuplex : com.squareup.wire/WireEnum, kotlin/Enum<dev.talos.api.resource.definitions.enums/NethelpersDuplex> { // dev.talos.api.resource.definitions.enums/NethelpersDuplex|null[0]
+    enum entry FULL // dev.talos.api.resource.definitions.enums/NethelpersDuplex.FULL|null[0]
+    enum entry HALF // dev.talos.api.resource.definitions.enums/NethelpersDuplex.HALF|null[0]
+    enum entry UNKNOWN // dev.talos.api.resource.definitions.enums/NethelpersDuplex.UNKNOWN|null[0]
+
+    final val entries // dev.talos.api.resource.definitions.enums/NethelpersDuplex.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<dev.talos.api.resource.definitions.enums/NethelpersDuplex> // dev.talos.api.resource.definitions.enums/NethelpersDuplex.entries.<get-entries>|<get-entries>#static(){}[0]
+    final val value // dev.talos.api.resource.definitions.enums/NethelpersDuplex.value|{}value[0]
+        final fun <get-value>(): kotlin/Int // dev.talos.api.resource.definitions.enums/NethelpersDuplex.value.<get-value>|<get-value>(){}[0]
+
+    final fun valueOf(kotlin/String): dev.talos.api.resource.definitions.enums/NethelpersDuplex // dev.talos.api.resource.definitions.enums/NethelpersDuplex.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<dev.talos.api.resource.definitions.enums/NethelpersDuplex> // dev.talos.api.resource.definitions.enums/NethelpersDuplex.values|values#static(){}[0]
+
+    final object Companion { // dev.talos.api.resource.definitions.enums/NethelpersDuplex.Companion|null[0]
+        final val ADAPTER // dev.talos.api.resource.definitions.enums/NethelpersDuplex.Companion.ADAPTER|{}ADAPTER[0]
+            final fun <get-ADAPTER>(): com.squareup.wire/ProtoAdapter<dev.talos.api.resource.definitions.enums/NethelpersDuplex> // dev.talos.api.resource.definitions.enums/NethelpersDuplex.Companion.ADAPTER.<get-ADAPTER>|<get-ADAPTER>(){}[0]
+
+        final fun fromValue(kotlin/Int): dev.talos.api.resource.definitions.enums/NethelpersDuplex? // dev.talos.api.resource.definitions.enums/NethelpersDuplex.Companion.fromValue|fromValue(kotlin.Int){}[0]
+    }
+}
+
+final enum class dev.talos.api.resource.definitions.enums/NethelpersFamily : com.squareup.wire/WireEnum, kotlin/Enum<dev.talos.api.resource.definitions.enums/NethelpersFamily> { // dev.talos.api.resource.definitions.enums/NethelpersFamily|null[0]
+    enum entry FAMILY_INET4 // dev.talos.api.resource.definitions.enums/NethelpersFamily.FAMILY_INET4|null[0]
+    enum entry FAMILY_INET6 // dev.talos.api.resource.definitions.enums/NethelpersFamily.FAMILY_INET6|null[0]
+    enum entry NETHELPERS_FAMILY_UNSPECIFIED // dev.talos.api.resource.definitions.enums/NethelpersFamily.NETHELPERS_FAMILY_UNSPECIFIED|null[0]
+
+    final val entries // dev.talos.api.resource.definitions.enums/NethelpersFamily.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<dev.talos.api.resource.definitions.enums/NethelpersFamily> // dev.talos.api.resource.definitions.enums/NethelpersFamily.entries.<get-entries>|<get-entries>#static(){}[0]
+    final val value // dev.talos.api.resource.definitions.enums/NethelpersFamily.value|{}value[0]
+        final fun <get-value>(): kotlin/Int // dev.talos.api.resource.definitions.enums/NethelpersFamily.value.<get-value>|<get-value>(){}[0]
+
+    final fun valueOf(kotlin/String): dev.talos.api.resource.definitions.enums/NethelpersFamily // dev.talos.api.resource.definitions.enums/NethelpersFamily.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<dev.talos.api.resource.definitions.enums/NethelpersFamily> // dev.talos.api.resource.definitions.enums/NethelpersFamily.values|values#static(){}[0]
+
+    final object Companion { // dev.talos.api.resource.definitions.enums/NethelpersFamily.Companion|null[0]
+        final val ADAPTER // dev.talos.api.resource.definitions.enums/NethelpersFamily.Companion.ADAPTER|{}ADAPTER[0]
+            final fun <get-ADAPTER>(): com.squareup.wire/ProtoAdapter<dev.talos.api.resource.definitions.enums/NethelpersFamily> // dev.talos.api.resource.definitions.enums/NethelpersFamily.Companion.ADAPTER.<get-ADAPTER>|<get-ADAPTER>(){}[0]
+
+        final fun fromValue(kotlin/Int): dev.talos.api.resource.definitions.enums/NethelpersFamily? // dev.talos.api.resource.definitions.enums/NethelpersFamily.Companion.fromValue|fromValue(kotlin.Int){}[0]
+    }
+}
+
+final enum class dev.talos.api.resource.definitions.enums/NethelpersLinkType : com.squareup.wire/WireEnum, kotlin/Enum<dev.talos.api.resource.definitions.enums/NethelpersLinkType> { // dev.talos.api.resource.definitions.enums/NethelpersLinkType|null[0]
+    enum entry LINK6_LOWPAN // dev.talos.api.resource.definitions.enums/NethelpersLinkType.LINK6_LOWPAN|null[0]
+    enum entry LINK_ADAPT // dev.talos.api.resource.definitions.enums/NethelpersLinkType.LINK_ADAPT|null[0]
+    enum entry LINK_ARCNET // dev.talos.api.resource.definitions.enums/NethelpersLinkType.LINK_ARCNET|null[0]
+    enum entry LINK_ASH // dev.talos.api.resource.definitions.enums/NethelpersLinkType.LINK_ASH|null[0]
+    enum entry LINK_ATALK // dev.talos.api.resource.definitions.enums/NethelpersLinkType.LINK_ATALK|null[0]
+    enum entry LINK_ATM // dev.talos.api.resource.definitions.enums/NethelpersLinkType.LINK_ATM|null[0]
+    enum entry LINK_AX25 // dev.talos.api.resource.definitions.enums/NethelpersLinkType.LINK_AX25|null[0]
+    enum entry LINK_BIF // dev.talos.api.resource.definitions.enums/NethelpersLinkType.LINK_BIF|null[0]
+    enum entry LINK_CAIF // dev.talos.api.resource.definitions.enums/NethelpersLinkType.LINK_CAIF|null[0]
+    enum entry LINK_CAN // dev.talos.api.resource.definitions.enums/NethelpersLinkType.LINK_CAN|null[0]
+    enum entry LINK_CHAOS // dev.talos.api.resource.definitions.enums/NethelpersLinkType.LINK_CHAOS|null[0]
+    enum entry LINK_CISCO // dev.talos.api.resource.definitions.enums/NethelpersLinkType.LINK_CISCO|null[0]
+    enum entry LINK_CSLIP // dev.talos.api.resource.definitions.enums/NethelpersLinkType.LINK_CSLIP|null[0]
+    enum entry LINK_CSLIP6 // dev.talos.api.resource.definitions.enums/NethelpersLinkType.LINK_CSLIP6|null[0]
+    enum entry LINK_DDCMP // dev.talos.api.resource.definitions.enums/NethelpersLinkType.LINK_DDCMP|null[0]
+    enum entry LINK_DLCI // dev.talos.api.resource.definitions.enums/NethelpersLinkType.LINK_DLCI|null[0]
+    enum entry LINK_ECONET // dev.talos.api.resource.definitions.enums/NethelpersLinkType.LINK_ECONET|null[0]
+    enum entry LINK_EETHER // dev.talos.api.resource.definitions.enums/NethelpersLinkType.LINK_EETHER|null[0]
+    enum entry LINK_ETHER // dev.talos.api.resource.definitions.enums/NethelpersLinkType.LINK_ETHER|null[0]
+    enum entry LINK_EUI64 // dev.talos.api.resource.definitions.enums/NethelpersLinkType.LINK_EUI64|null[0]
+    enum entry LINK_FCAL // dev.talos.api.resource.definitions.enums/NethelpersLinkType.LINK_FCAL|null[0]
+    enum entry LINK_FCFABRIC // dev.talos.api.resource.definitions.enums/NethelpersLinkType.LINK_FCFABRIC|null[0]
+    enum entry LINK_FCFABRIC1 // dev.talos.api.resource.definitions.enums/NethelpersLinkType.LINK_FCFABRIC1|null[0]
+    enum entry LINK_FCFABRIC10 // dev.talos.api.resource.definitions.enums/NethelpersLinkType.LINK_FCFABRIC10|null[0]
+    enum entry LINK_FCFABRIC11 // dev.talos.api.resource.definitions.enums/NethelpersLinkType.LINK_FCFABRIC11|null[0]
+    enum entry LINK_FCFABRIC12 // dev.talos.api.resource.definitions.enums/NethelpersLinkType.LINK_FCFABRIC12|null[0]
+    enum entry LINK_FCFABRIC2 // dev.talos.api.resource.definitions.enums/NethelpersLinkType.LINK_FCFABRIC2|null[0]
+    enum entry LINK_FCFABRIC3 // dev.talos.api.resource.definitions.enums/NethelpersLinkType.LINK_FCFABRIC3|null[0]
+    enum entry LINK_FCFABRIC4 // dev.talos.api.resource.definitions.enums/NethelpersLinkType.LINK_FCFABRIC4|null[0]
+    enum entry LINK_FCFABRIC5 // dev.talos.api.resource.definitions.enums/NethelpersLinkType.LINK_FCFABRIC5|null[0]
+    enum entry LINK_FCFABRIC6 // dev.talos.api.resource.definitions.enums/NethelpersLinkType.LINK_FCFABRIC6|null[0]
+    enum entry LINK_FCFABRIC7 // dev.talos.api.resource.definitions.enums/NethelpersLinkType.LINK_FCFABRIC7|null[0]
+    enum entry LINK_FCFABRIC8 // dev.talos.api.resource.definitions.enums/NethelpersLinkType.LINK_FCFABRIC8|null[0]
+    enum entry LINK_FCFABRIC9 // dev.talos.api.resource.definitions.enums/NethelpersLinkType.LINK_FCFABRIC9|null[0]
+    enum entry LINK_FCPL // dev.talos.api.resource.definitions.enums/NethelpersLinkType.LINK_FCPL|null[0]
+    enum entry LINK_FCPP // dev.talos.api.resource.definitions.enums/NethelpersLinkType.LINK_FCPP|null[0]
+    enum entry LINK_FDDI // dev.talos.api.resource.definitions.enums/NethelpersLinkType.LINK_FDDI|null[0]
+    enum entry LINK_FRAD // dev.talos.api.resource.definitions.enums/NethelpersLinkType.LINK_FRAD|null[0]
+    enum entry LINK_HDLC // dev.talos.api.resource.definitions.enums/NethelpersLinkType.LINK_HDLC|null[0]
+    enum entry LINK_HIPPI // dev.talos.api.resource.definitions.enums/NethelpersLinkType.LINK_HIPPI|null[0]
+    enum entry LINK_HWX25 // dev.talos.api.resource.definitions.enums/NethelpersLinkType.LINK_HWX25|null[0]
+    enum entry LINK_IEE802 // dev.talos.api.resource.definitions.enums/NethelpersLinkType.LINK_IEE802|null[0]
+    enum entry LINK_IEE80211 // dev.talos.api.resource.definitions.enums/NethelpersLinkType.LINK_IEE80211|null[0]
+    enum entry LINK_IEE8021154 // dev.talos.api.resource.definitions.enums/NethelpersLinkType.LINK_IEE8021154|null[0]
+    enum entry LINK_IEE8021154MONITOR // dev.talos.api.resource.definitions.enums/NethelpersLinkType.LINK_IEE8021154MONITOR|null[0]
+    enum entry LINK_IEE80211PRISM // dev.talos.api.resource.definitions.enums/NethelpersLinkType.LINK_IEE80211PRISM|null[0]
+    enum entry LINK_IEE80211_RADIOTAP // dev.talos.api.resource.definitions.enums/NethelpersLinkType.LINK_IEE80211_RADIOTAP|null[0]
+    enum entry LINK_IEE802TR // dev.talos.api.resource.definitions.enums/NethelpersLinkType.LINK_IEE802TR|null[0]
+    enum entry LINK_IEEE1394 // dev.talos.api.resource.definitions.enums/NethelpersLinkType.LINK_IEEE1394|null[0]
+    enum entry LINK_INFINIBAND // dev.talos.api.resource.definitions.enums/NethelpersLinkType.LINK_INFINIBAND|null[0]
+    enum entry LINK_IP6GRE // dev.talos.api.resource.definitions.enums/NethelpersLinkType.LINK_IP6GRE|null[0]
+    enum entry LINK_IPDDP // dev.talos.api.resource.definitions.enums/NethelpersLinkType.LINK_IPDDP|null[0]
+    enum entry LINK_IPGRE // dev.talos.api.resource.definitions.enums/NethelpersLinkType.LINK_IPGRE|null[0]
+    enum entry LINK_IRDA // dev.talos.api.resource.definitions.enums/NethelpersLinkType.LINK_IRDA|null[0]
+    enum entry LINK_LAPB // dev.talos.api.resource.definitions.enums/NethelpersLinkType.LINK_LAPB|null[0]
+    enum entry LINK_LOCALTLK // dev.talos.api.resource.definitions.enums/NethelpersLinkType.LINK_LOCALTLK|null[0]
+    enum entry LINK_LOOPBCK // dev.talos.api.resource.definitions.enums/NethelpersLinkType.LINK_LOOPBCK|null[0]
+    enum entry LINK_METRICOM // dev.talos.api.resource.definitions.enums/NethelpersLinkType.LINK_METRICOM|null[0]
+    enum entry LINK_NETLINK // dev.talos.api.resource.definitions.enums/NethelpersLinkType.LINK_NETLINK|null[0]
+    enum entry LINK_NETROM // dev.talos.api.resource.definitions.enums/NethelpersLinkType.LINK_NETROM|null[0]
+    enum entry LINK_NONE // dev.talos.api.resource.definitions.enums/NethelpersLinkType.LINK_NONE|null[0]
+    enum entry LINK_PHONET // dev.talos.api.resource.definitions.enums/NethelpersLinkType.LINK_PHONET|null[0]
+    enum entry LINK_PHONETPIPE // dev.talos.api.resource.definitions.enums/NethelpersLinkType.LINK_PHONETPIPE|null[0]
+    enum entry LINK_PIMREG // dev.talos.api.resource.definitions.enums/NethelpersLinkType.LINK_PIMREG|null[0]
+    enum entry LINK_PPP // dev.talos.api.resource.definitions.enums/NethelpersLinkType.LINK_PPP|null[0]
+    enum entry LINK_PRONET // dev.talos.api.resource.definitions.enums/NethelpersLinkType.LINK_PRONET|null[0]
+    enum entry LINK_RAWHDLC // dev.talos.api.resource.definitions.enums/NethelpersLinkType.LINK_RAWHDLC|null[0]
+    enum entry LINK_ROSE // dev.talos.api.resource.definitions.enums/NethelpersLinkType.LINK_ROSE|null[0]
+    enum entry LINK_RSRVD // dev.talos.api.resource.definitions.enums/NethelpersLinkType.LINK_RSRVD|null[0]
+    enum entry LINK_SIT // dev.talos.api.resource.definitions.enums/NethelpersLinkType.LINK_SIT|null[0]
+    enum entry LINK_SKIP // dev.talos.api.resource.definitions.enums/NethelpersLinkType.LINK_SKIP|null[0]
+    enum entry LINK_SLIP // dev.talos.api.resource.definitions.enums/NethelpersLinkType.LINK_SLIP|null[0]
+    enum entry LINK_SLIP6 // dev.talos.api.resource.definitions.enums/NethelpersLinkType.LINK_SLIP6|null[0]
+    enum entry LINK_TUNNEL // dev.talos.api.resource.definitions.enums/NethelpersLinkType.LINK_TUNNEL|null[0]
+    enum entry LINK_TUNNEL6 // dev.talos.api.resource.definitions.enums/NethelpersLinkType.LINK_TUNNEL6|null[0]
+    enum entry LINK_VOID // dev.talos.api.resource.definitions.enums/NethelpersLinkType.LINK_VOID|null[0]
+    enum entry LINK_X25 // dev.talos.api.resource.definitions.enums/NethelpersLinkType.LINK_X25|null[0]
+
+    final val entries // dev.talos.api.resource.definitions.enums/NethelpersLinkType.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<dev.talos.api.resource.definitions.enums/NethelpersLinkType> // dev.talos.api.resource.definitions.enums/NethelpersLinkType.entries.<get-entries>|<get-entries>#static(){}[0]
+    final val value // dev.talos.api.resource.definitions.enums/NethelpersLinkType.value|{}value[0]
+        final fun <get-value>(): kotlin/Int // dev.talos.api.resource.definitions.enums/NethelpersLinkType.value.<get-value>|<get-value>(){}[0]
+
+    final fun valueOf(kotlin/String): dev.talos.api.resource.definitions.enums/NethelpersLinkType // dev.talos.api.resource.definitions.enums/NethelpersLinkType.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<dev.talos.api.resource.definitions.enums/NethelpersLinkType> // dev.talos.api.resource.definitions.enums/NethelpersLinkType.values|values#static(){}[0]
+
+    final object Companion { // dev.talos.api.resource.definitions.enums/NethelpersLinkType.Companion|null[0]
+        final val ADAPTER // dev.talos.api.resource.definitions.enums/NethelpersLinkType.Companion.ADAPTER|{}ADAPTER[0]
+            final fun <get-ADAPTER>(): com.squareup.wire/ProtoAdapter<dev.talos.api.resource.definitions.enums/NethelpersLinkType> // dev.talos.api.resource.definitions.enums/NethelpersLinkType.Companion.ADAPTER.<get-ADAPTER>|<get-ADAPTER>(){}[0]
+
+        final fun fromValue(kotlin/Int): dev.talos.api.resource.definitions.enums/NethelpersLinkType? // dev.talos.api.resource.definitions.enums/NethelpersLinkType.Companion.fromValue|fromValue(kotlin.Int){}[0]
+    }
+}
+
+final enum class dev.talos.api.resource.definitions.enums/NethelpersOperationalState : com.squareup.wire/WireEnum, kotlin/Enum<dev.talos.api.resource.definitions.enums/NethelpersOperationalState> { // dev.talos.api.resource.definitions.enums/NethelpersOperationalState|null[0]
+    enum entry OPER_STATE_DORMANT // dev.talos.api.resource.definitions.enums/NethelpersOperationalState.OPER_STATE_DORMANT|null[0]
+    enum entry OPER_STATE_DOWN // dev.talos.api.resource.definitions.enums/NethelpersOperationalState.OPER_STATE_DOWN|null[0]
+    enum entry OPER_STATE_LOWER_LAYER_DOWN // dev.talos.api.resource.definitions.enums/NethelpersOperationalState.OPER_STATE_LOWER_LAYER_DOWN|null[0]
+    enum entry OPER_STATE_NOT_PRESENT // dev.talos.api.resource.definitions.enums/NethelpersOperationalState.OPER_STATE_NOT_PRESENT|null[0]
+    enum entry OPER_STATE_TESTING // dev.talos.api.resource.definitions.enums/NethelpersOperationalState.OPER_STATE_TESTING|null[0]
+    enum entry OPER_STATE_UNKNOWN // dev.talos.api.resource.definitions.enums/NethelpersOperationalState.OPER_STATE_UNKNOWN|null[0]
+    enum entry OPER_STATE_UP // dev.talos.api.resource.definitions.enums/NethelpersOperationalState.OPER_STATE_UP|null[0]
+
+    final val entries // dev.talos.api.resource.definitions.enums/NethelpersOperationalState.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<dev.talos.api.resource.definitions.enums/NethelpersOperationalState> // dev.talos.api.resource.definitions.enums/NethelpersOperationalState.entries.<get-entries>|<get-entries>#static(){}[0]
+    final val value // dev.talos.api.resource.definitions.enums/NethelpersOperationalState.value|{}value[0]
+        final fun <get-value>(): kotlin/Int // dev.talos.api.resource.definitions.enums/NethelpersOperationalState.value.<get-value>|<get-value>(){}[0]
+
+    final fun valueOf(kotlin/String): dev.talos.api.resource.definitions.enums/NethelpersOperationalState // dev.talos.api.resource.definitions.enums/NethelpersOperationalState.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<dev.talos.api.resource.definitions.enums/NethelpersOperationalState> // dev.talos.api.resource.definitions.enums/NethelpersOperationalState.values|values#static(){}[0]
+
+    final object Companion { // dev.talos.api.resource.definitions.enums/NethelpersOperationalState.Companion|null[0]
+        final val ADAPTER // dev.talos.api.resource.definitions.enums/NethelpersOperationalState.Companion.ADAPTER|{}ADAPTER[0]
+            final fun <get-ADAPTER>(): com.squareup.wire/ProtoAdapter<dev.talos.api.resource.definitions.enums/NethelpersOperationalState> // dev.talos.api.resource.definitions.enums/NethelpersOperationalState.Companion.ADAPTER.<get-ADAPTER>|<get-ADAPTER>(){}[0]
+
+        final fun fromValue(kotlin/Int): dev.talos.api.resource.definitions.enums/NethelpersOperationalState? // dev.talos.api.resource.definitions.enums/NethelpersOperationalState.Companion.fromValue|fromValue(kotlin.Int){}[0]
+    }
+}
+
+final enum class dev.talos.api.resource.definitions.enums/NethelpersPort : com.squareup.wire/WireEnum, kotlin/Enum<dev.talos.api.resource.definitions.enums/NethelpersPort> { // dev.talos.api.resource.definitions.enums/NethelpersPort|null[0]
+    enum entry AUI // dev.talos.api.resource.definitions.enums/NethelpersPort.AUI|null[0]
+    enum entry BNC // dev.talos.api.resource.definitions.enums/NethelpersPort.BNC|null[0]
+    enum entry DIRECT_ATTACH // dev.talos.api.resource.definitions.enums/NethelpersPort.DIRECT_ATTACH|null[0]
+    enum entry FIBRE // dev.talos.api.resource.definitions.enums/NethelpersPort.FIBRE|null[0]
+    enum entry MII // dev.talos.api.resource.definitions.enums/NethelpersPort.MII|null[0]
+    enum entry NONE // dev.talos.api.resource.definitions.enums/NethelpersPort.NONE|null[0]
+    enum entry OTHER // dev.talos.api.resource.definitions.enums/NethelpersPort.OTHER|null[0]
+    enum entry TWISTED_PAIR // dev.talos.api.resource.definitions.enums/NethelpersPort.TWISTED_PAIR|null[0]
+
+    final val entries // dev.talos.api.resource.definitions.enums/NethelpersPort.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<dev.talos.api.resource.definitions.enums/NethelpersPort> // dev.talos.api.resource.definitions.enums/NethelpersPort.entries.<get-entries>|<get-entries>#static(){}[0]
+    final val value // dev.talos.api.resource.definitions.enums/NethelpersPort.value|{}value[0]
+        final fun <get-value>(): kotlin/Int // dev.talos.api.resource.definitions.enums/NethelpersPort.value.<get-value>|<get-value>(){}[0]
+
+    final fun valueOf(kotlin/String): dev.talos.api.resource.definitions.enums/NethelpersPort // dev.talos.api.resource.definitions.enums/NethelpersPort.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<dev.talos.api.resource.definitions.enums/NethelpersPort> // dev.talos.api.resource.definitions.enums/NethelpersPort.values|values#static(){}[0]
+
+    final object Companion { // dev.talos.api.resource.definitions.enums/NethelpersPort.Companion|null[0]
+        final val ADAPTER // dev.talos.api.resource.definitions.enums/NethelpersPort.Companion.ADAPTER|{}ADAPTER[0]
+            final fun <get-ADAPTER>(): com.squareup.wire/ProtoAdapter<dev.talos.api.resource.definitions.enums/NethelpersPort> // dev.talos.api.resource.definitions.enums/NethelpersPort.Companion.ADAPTER.<get-ADAPTER>|<get-ADAPTER>(){}[0]
+
+        final fun fromValue(kotlin/Int): dev.talos.api.resource.definitions.enums/NethelpersPort? // dev.talos.api.resource.definitions.enums/NethelpersPort.Companion.fromValue|fromValue(kotlin.Int){}[0]
+    }
+}
+
+final enum class dev.talos.api.resource.definitions.enums/NethelpersScope : com.squareup.wire/WireEnum, kotlin/Enum<dev.talos.api.resource.definitions.enums/NethelpersScope> { // dev.talos.api.resource.definitions.enums/NethelpersScope|null[0]
+    enum entry SCOPE_GLOBAL // dev.talos.api.resource.definitions.enums/NethelpersScope.SCOPE_GLOBAL|null[0]
+    enum entry SCOPE_HOST // dev.talos.api.resource.definitions.enums/NethelpersScope.SCOPE_HOST|null[0]
+    enum entry SCOPE_LINK // dev.talos.api.resource.definitions.enums/NethelpersScope.SCOPE_LINK|null[0]
+    enum entry SCOPE_NOWHERE // dev.talos.api.resource.definitions.enums/NethelpersScope.SCOPE_NOWHERE|null[0]
+    enum entry SCOPE_SITE // dev.talos.api.resource.definitions.enums/NethelpersScope.SCOPE_SITE|null[0]
+
+    final val entries // dev.talos.api.resource.definitions.enums/NethelpersScope.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<dev.talos.api.resource.definitions.enums/NethelpersScope> // dev.talos.api.resource.definitions.enums/NethelpersScope.entries.<get-entries>|<get-entries>#static(){}[0]
+    final val value // dev.talos.api.resource.definitions.enums/NethelpersScope.value|{}value[0]
+        final fun <get-value>(): kotlin/Int // dev.talos.api.resource.definitions.enums/NethelpersScope.value.<get-value>|<get-value>(){}[0]
+
+    final fun valueOf(kotlin/String): dev.talos.api.resource.definitions.enums/NethelpersScope // dev.talos.api.resource.definitions.enums/NethelpersScope.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<dev.talos.api.resource.definitions.enums/NethelpersScope> // dev.talos.api.resource.definitions.enums/NethelpersScope.values|values#static(){}[0]
+
+    final object Companion { // dev.talos.api.resource.definitions.enums/NethelpersScope.Companion|null[0]
+        final val ADAPTER // dev.talos.api.resource.definitions.enums/NethelpersScope.Companion.ADAPTER|{}ADAPTER[0]
+            final fun <get-ADAPTER>(): com.squareup.wire/ProtoAdapter<dev.talos.api.resource.definitions.enums/NethelpersScope> // dev.talos.api.resource.definitions.enums/NethelpersScope.Companion.ADAPTER.<get-ADAPTER>|<get-ADAPTER>(){}[0]
+
+        final fun fromValue(kotlin/Int): dev.talos.api.resource.definitions.enums/NethelpersScope? // dev.talos.api.resource.definitions.enums/NethelpersScope.Companion.fromValue|fromValue(kotlin.Int){}[0]
     }
 }
 
@@ -343,6 +607,26 @@ final class dev.talos.api.common/NetIP : com.squareup.wire/Message<dev.talos.api
     final object Companion { // dev.talos.api.common/NetIP.Companion|null[0]
         final val ADAPTER // dev.talos.api.common/NetIP.Companion.ADAPTER|{}ADAPTER[0]
             final fun <get-ADAPTER>(): com.squareup.wire/ProtoAdapter<dev.talos.api.common/NetIP> // dev.talos.api.common/NetIP.Companion.ADAPTER.<get-ADAPTER>|<get-ADAPTER>(){}[0]
+    }
+}
+
+final class dev.talos.api.common/NetIPPrefix : com.squareup.wire/Message<dev.talos.api.common/NetIPPrefix, kotlin/Nothing> { // dev.talos.api.common/NetIPPrefix|null[0]
+    constructor <init>(okio/ByteString = ..., kotlin/Int = ..., okio/ByteString = ...) // dev.talos.api.common/NetIPPrefix.<init>|<init>(okio.ByteString;kotlin.Int;okio.ByteString){}[0]
+
+    final val ip // dev.talos.api.common/NetIPPrefix.ip|{}ip[0]
+        final fun <get-ip>(): okio/ByteString // dev.talos.api.common/NetIPPrefix.ip.<get-ip>|<get-ip>(){}[0]
+    final val prefix_length // dev.talos.api.common/NetIPPrefix.prefix_length|{}prefix_length[0]
+        final fun <get-prefix_length>(): kotlin/Int // dev.talos.api.common/NetIPPrefix.prefix_length.<get-prefix_length>|<get-prefix_length>(){}[0]
+
+    final fun copy(okio/ByteString = ..., kotlin/Int = ..., okio/ByteString = ...): dev.talos.api.common/NetIPPrefix // dev.talos.api.common/NetIPPrefix.copy|copy(okio.ByteString;kotlin.Int;okio.ByteString){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // dev.talos.api.common/NetIPPrefix.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // dev.talos.api.common/NetIPPrefix.hashCode|hashCode(){}[0]
+    final fun newBuilder(): kotlin/Nothing // dev.talos.api.common/NetIPPrefix.newBuilder|newBuilder(){}[0]
+    final fun toString(): kotlin/String // dev.talos.api.common/NetIPPrefix.toString|toString(){}[0]
+
+    final object Companion { // dev.talos.api.common/NetIPPrefix.Companion|null[0]
+        final val ADAPTER // dev.talos.api.common/NetIPPrefix.Companion.ADAPTER|{}ADAPTER[0]
+            final fun <get-ADAPTER>(): com.squareup.wire/ProtoAdapter<dev.talos.api.common/NetIPPrefix> // dev.talos.api.common/NetIPPrefix.Companion.ADAPTER.<get-ADAPTER>|<get-ADAPTER>(){}[0]
     }
 }
 
@@ -1069,6 +1353,126 @@ final class dev.talos.api.machine/VersionResponse : com.squareup.wire/Message<de
     }
 }
 
+final class dev.talos.api.resource.definitions.block/DiskSpec : com.squareup.wire/Message<dev.talos.api.resource.definitions.block/DiskSpec, kotlin/Nothing> { // dev.talos.api.resource.definitions.block/DiskSpec|null[0]
+    constructor <init>(kotlin/Long = ..., kotlin/Long = ..., kotlin/Long = ..., kotlin/Boolean = ..., kotlin/String = ..., kotlin/String = ..., kotlin/String = ..., kotlin/String = ..., kotlin/String = ..., kotlin/String = ..., kotlin/String = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/String = ..., kotlin/String = ..., kotlin.collections/List<kotlin/String> = ..., kotlin/String = ..., kotlin.collections/List<kotlin/String> = ..., kotlin/String = ..., okio/ByteString = ...) // dev.talos.api.resource.definitions.block/DiskSpec.<init>|<init>(kotlin.Long;kotlin.Long;kotlin.Long;kotlin.Boolean;kotlin.String;kotlin.String;kotlin.String;kotlin.String;kotlin.String;kotlin.String;kotlin.String;kotlin.Boolean;kotlin.Boolean;kotlin.String;kotlin.String;kotlin.collections.List<kotlin.String>;kotlin.String;kotlin.collections.List<kotlin.String>;kotlin.String;okio.ByteString){}[0]
+
+    final val bus_path // dev.talos.api.resource.definitions.block/DiskSpec.bus_path|{}bus_path[0]
+        final fun <get-bus_path>(): kotlin/String // dev.talos.api.resource.definitions.block/DiskSpec.bus_path.<get-bus_path>|<get-bus_path>(){}[0]
+    final val cdrom // dev.talos.api.resource.definitions.block/DiskSpec.cdrom|{}cdrom[0]
+        final fun <get-cdrom>(): kotlin/Boolean // dev.talos.api.resource.definitions.block/DiskSpec.cdrom.<get-cdrom>|<get-cdrom>(){}[0]
+    final val dev_path // dev.talos.api.resource.definitions.block/DiskSpec.dev_path|{}dev_path[0]
+        final fun <get-dev_path>(): kotlin/String // dev.talos.api.resource.definitions.block/DiskSpec.dev_path.<get-dev_path>|<get-dev_path>(){}[0]
+    final val firmware_version // dev.talos.api.resource.definitions.block/DiskSpec.firmware_version|{}firmware_version[0]
+        final fun <get-firmware_version>(): kotlin/String // dev.talos.api.resource.definitions.block/DiskSpec.firmware_version.<get-firmware_version>|<get-firmware_version>(){}[0]
+    final val io_size // dev.talos.api.resource.definitions.block/DiskSpec.io_size|{}io_size[0]
+        final fun <get-io_size>(): kotlin/Long // dev.talos.api.resource.definitions.block/DiskSpec.io_size.<get-io_size>|<get-io_size>(){}[0]
+    final val modalias // dev.talos.api.resource.definitions.block/DiskSpec.modalias|{}modalias[0]
+        final fun <get-modalias>(): kotlin/String // dev.talos.api.resource.definitions.block/DiskSpec.modalias.<get-modalias>|<get-modalias>(){}[0]
+    final val model // dev.talos.api.resource.definitions.block/DiskSpec.model|{}model[0]
+        final fun <get-model>(): kotlin/String // dev.talos.api.resource.definitions.block/DiskSpec.model.<get-model>|<get-model>(){}[0]
+    final val pretty_size // dev.talos.api.resource.definitions.block/DiskSpec.pretty_size|{}pretty_size[0]
+        final fun <get-pretty_size>(): kotlin/String // dev.talos.api.resource.definitions.block/DiskSpec.pretty_size.<get-pretty_size>|<get-pretty_size>(){}[0]
+    final val readonly // dev.talos.api.resource.definitions.block/DiskSpec.readonly|{}readonly[0]
+        final fun <get-readonly>(): kotlin/Boolean // dev.talos.api.resource.definitions.block/DiskSpec.readonly.<get-readonly>|<get-readonly>(){}[0]
+    final val rotational // dev.talos.api.resource.definitions.block/DiskSpec.rotational|{}rotational[0]
+        final fun <get-rotational>(): kotlin/Boolean // dev.talos.api.resource.definitions.block/DiskSpec.rotational.<get-rotational>|<get-rotational>(){}[0]
+    final val secondary_disks // dev.talos.api.resource.definitions.block/DiskSpec.secondary_disks|{}secondary_disks[0]
+        final fun <get-secondary_disks>(): kotlin.collections/List<kotlin/String> // dev.talos.api.resource.definitions.block/DiskSpec.secondary_disks.<get-secondary_disks>|<get-secondary_disks>(){}[0]
+    final val sector_size // dev.talos.api.resource.definitions.block/DiskSpec.sector_size|{}sector_size[0]
+        final fun <get-sector_size>(): kotlin/Long // dev.talos.api.resource.definitions.block/DiskSpec.sector_size.<get-sector_size>|<get-sector_size>(){}[0]
+    final val serial // dev.talos.api.resource.definitions.block/DiskSpec.serial|{}serial[0]
+        final fun <get-serial>(): kotlin/String // dev.talos.api.resource.definitions.block/DiskSpec.serial.<get-serial>|<get-serial>(){}[0]
+    final val size // dev.talos.api.resource.definitions.block/DiskSpec.size|{}size[0]
+        final fun <get-size>(): kotlin/Long // dev.talos.api.resource.definitions.block/DiskSpec.size.<get-size>|<get-size>(){}[0]
+    final val sub_system // dev.talos.api.resource.definitions.block/DiskSpec.sub_system|{}sub_system[0]
+        final fun <get-sub_system>(): kotlin/String // dev.talos.api.resource.definitions.block/DiskSpec.sub_system.<get-sub_system>|<get-sub_system>(){}[0]
+    final val symlinks // dev.talos.api.resource.definitions.block/DiskSpec.symlinks|{}symlinks[0]
+        final fun <get-symlinks>(): kotlin.collections/List<kotlin/String> // dev.talos.api.resource.definitions.block/DiskSpec.symlinks.<get-symlinks>|<get-symlinks>(){}[0]
+    final val transport // dev.talos.api.resource.definitions.block/DiskSpec.transport|{}transport[0]
+        final fun <get-transport>(): kotlin/String // dev.talos.api.resource.definitions.block/DiskSpec.transport.<get-transport>|<get-transport>(){}[0]
+    final val uuid // dev.talos.api.resource.definitions.block/DiskSpec.uuid|{}uuid[0]
+        final fun <get-uuid>(): kotlin/String // dev.talos.api.resource.definitions.block/DiskSpec.uuid.<get-uuid>|<get-uuid>(){}[0]
+    final val wwid // dev.talos.api.resource.definitions.block/DiskSpec.wwid|{}wwid[0]
+        final fun <get-wwid>(): kotlin/String // dev.talos.api.resource.definitions.block/DiskSpec.wwid.<get-wwid>|<get-wwid>(){}[0]
+
+    final fun copy(kotlin/Long = ..., kotlin/Long = ..., kotlin/Long = ..., kotlin/Boolean = ..., kotlin/String = ..., kotlin/String = ..., kotlin/String = ..., kotlin/String = ..., kotlin/String = ..., kotlin/String = ..., kotlin/String = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/String = ..., kotlin/String = ..., kotlin.collections/List<kotlin/String> = ..., kotlin/String = ..., kotlin.collections/List<kotlin/String> = ..., kotlin/String = ..., okio/ByteString = ...): dev.talos.api.resource.definitions.block/DiskSpec // dev.talos.api.resource.definitions.block/DiskSpec.copy|copy(kotlin.Long;kotlin.Long;kotlin.Long;kotlin.Boolean;kotlin.String;kotlin.String;kotlin.String;kotlin.String;kotlin.String;kotlin.String;kotlin.String;kotlin.Boolean;kotlin.Boolean;kotlin.String;kotlin.String;kotlin.collections.List<kotlin.String>;kotlin.String;kotlin.collections.List<kotlin.String>;kotlin.String;okio.ByteString){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // dev.talos.api.resource.definitions.block/DiskSpec.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // dev.talos.api.resource.definitions.block/DiskSpec.hashCode|hashCode(){}[0]
+    final fun newBuilder(): kotlin/Nothing // dev.talos.api.resource.definitions.block/DiskSpec.newBuilder|newBuilder(){}[0]
+    final fun toString(): kotlin/String // dev.talos.api.resource.definitions.block/DiskSpec.toString|toString(){}[0]
+
+    final object Companion { // dev.talos.api.resource.definitions.block/DiskSpec.Companion|null[0]
+        final val ADAPTER // dev.talos.api.resource.definitions.block/DiskSpec.Companion.ADAPTER|{}ADAPTER[0]
+            final fun <get-ADAPTER>(): com.squareup.wire/ProtoAdapter<dev.talos.api.resource.definitions.block/DiskSpec> // dev.talos.api.resource.definitions.block/DiskSpec.Companion.ADAPTER.<get-ADAPTER>|<get-ADAPTER>(){}[0]
+    }
+}
+
+final class dev.talos.api.resource.definitions.block/MountRequestSpec : com.squareup.wire/Message<dev.talos.api.resource.definitions.block/MountRequestSpec, kotlin/Nothing> { // dev.talos.api.resource.definitions.block/MountRequestSpec|null[0]
+    constructor <init>(kotlin/String = ..., kotlin/String = ..., kotlin.collections/List<kotlin/String> = ..., kotlin.collections/List<kotlin/String> = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., okio/ByteString = ...) // dev.talos.api.resource.definitions.block/MountRequestSpec.<init>|<init>(kotlin.String;kotlin.String;kotlin.collections.List<kotlin.String>;kotlin.collections.List<kotlin.String>;kotlin.Boolean;kotlin.Boolean;kotlin.Boolean;kotlin.Boolean;kotlin.Boolean;okio.ByteString){}[0]
+
+    final val detached // dev.talos.api.resource.definitions.block/MountRequestSpec.detached|{}detached[0]
+        final fun <get-detached>(): kotlin/Boolean // dev.talos.api.resource.definitions.block/MountRequestSpec.detached.<get-detached>|<get-detached>(){}[0]
+    final val disable_access_time // dev.talos.api.resource.definitions.block/MountRequestSpec.disable_access_time|{}disable_access_time[0]
+        final fun <get-disable_access_time>(): kotlin/Boolean // dev.talos.api.resource.definitions.block/MountRequestSpec.disable_access_time.<get-disable_access_time>|<get-disable_access_time>(){}[0]
+    final val no_exec // dev.talos.api.resource.definitions.block/MountRequestSpec.no_exec|{}no_exec[0]
+        final fun <get-no_exec>(): kotlin/Boolean // dev.talos.api.resource.definitions.block/MountRequestSpec.no_exec.<get-no_exec>|<get-no_exec>(){}[0]
+    final val parent_mount_id // dev.talos.api.resource.definitions.block/MountRequestSpec.parent_mount_id|{}parent_mount_id[0]
+        final fun <get-parent_mount_id>(): kotlin/String // dev.talos.api.resource.definitions.block/MountRequestSpec.parent_mount_id.<get-parent_mount_id>|<get-parent_mount_id>(){}[0]
+    final val read_only // dev.talos.api.resource.definitions.block/MountRequestSpec.read_only|{}read_only[0]
+        final fun <get-read_only>(): kotlin/Boolean // dev.talos.api.resource.definitions.block/MountRequestSpec.read_only.<get-read_only>|<get-read_only>(){}[0]
+    final val requester_i_ds // dev.talos.api.resource.definitions.block/MountRequestSpec.requester_i_ds|{}requester_i_ds[0]
+        final fun <get-requester_i_ds>(): kotlin.collections/List<kotlin/String> // dev.talos.api.resource.definitions.block/MountRequestSpec.requester_i_ds.<get-requester_i_ds>|<get-requester_i_ds>(){}[0]
+    final val requesters // dev.talos.api.resource.definitions.block/MountRequestSpec.requesters|{}requesters[0]
+        final fun <get-requesters>(): kotlin.collections/List<kotlin/String> // dev.talos.api.resource.definitions.block/MountRequestSpec.requesters.<get-requesters>|<get-requesters>(){}[0]
+    final val secure // dev.talos.api.resource.definitions.block/MountRequestSpec.secure|{}secure[0]
+        final fun <get-secure>(): kotlin/Boolean // dev.talos.api.resource.definitions.block/MountRequestSpec.secure.<get-secure>|<get-secure>(){}[0]
+    final val volume_id // dev.talos.api.resource.definitions.block/MountRequestSpec.volume_id|{}volume_id[0]
+        final fun <get-volume_id>(): kotlin/String // dev.talos.api.resource.definitions.block/MountRequestSpec.volume_id.<get-volume_id>|<get-volume_id>(){}[0]
+
+    final fun copy(kotlin/String = ..., kotlin/String = ..., kotlin.collections/List<kotlin/String> = ..., kotlin.collections/List<kotlin/String> = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., okio/ByteString = ...): dev.talos.api.resource.definitions.block/MountRequestSpec // dev.talos.api.resource.definitions.block/MountRequestSpec.copy|copy(kotlin.String;kotlin.String;kotlin.collections.List<kotlin.String>;kotlin.collections.List<kotlin.String>;kotlin.Boolean;kotlin.Boolean;kotlin.Boolean;kotlin.Boolean;kotlin.Boolean;okio.ByteString){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // dev.talos.api.resource.definitions.block/MountRequestSpec.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // dev.talos.api.resource.definitions.block/MountRequestSpec.hashCode|hashCode(){}[0]
+    final fun newBuilder(): kotlin/Nothing // dev.talos.api.resource.definitions.block/MountRequestSpec.newBuilder|newBuilder(){}[0]
+    final fun toString(): kotlin/String // dev.talos.api.resource.definitions.block/MountRequestSpec.toString|toString(){}[0]
+
+    final object Companion { // dev.talos.api.resource.definitions.block/MountRequestSpec.Companion|null[0]
+        final val ADAPTER // dev.talos.api.resource.definitions.block/MountRequestSpec.Companion.ADAPTER|{}ADAPTER[0]
+            final fun <get-ADAPTER>(): com.squareup.wire/ProtoAdapter<dev.talos.api.resource.definitions.block/MountRequestSpec> // dev.talos.api.resource.definitions.block/MountRequestSpec.Companion.ADAPTER.<get-ADAPTER>|<get-ADAPTER>(){}[0]
+    }
+}
+
+final class dev.talos.api.resource.definitions.block/MountStatusSpec : com.squareup.wire/Message<dev.talos.api.resource.definitions.block/MountStatusSpec, kotlin/Nothing> { // dev.talos.api.resource.definitions.block/MountStatusSpec|null[0]
+    constructor <init>(dev.talos.api.resource.definitions.block/MountRequestSpec? = ..., kotlin/String = ..., kotlin/String = ..., dev.talos.api.resource.definitions.enums/BlockFilesystemType = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., dev.talos.api.resource.definitions.enums/BlockEncryptionProviderType = ..., kotlin/Boolean = ..., okio/ByteString = ...) // dev.talos.api.resource.definitions.block/MountStatusSpec.<init>|<init>(dev.talos.api.resource.definitions.block.MountRequestSpec?;kotlin.String;kotlin.String;dev.talos.api.resource.definitions.enums.BlockFilesystemType;kotlin.Boolean;kotlin.Boolean;dev.talos.api.resource.definitions.enums.BlockEncryptionProviderType;kotlin.Boolean;okio.ByteString){}[0]
+
+    final val detached // dev.talos.api.resource.definitions.block/MountStatusSpec.detached|{}detached[0]
+        final fun <get-detached>(): kotlin/Boolean // dev.talos.api.resource.definitions.block/MountStatusSpec.detached.<get-detached>|<get-detached>(){}[0]
+    final val encryption_provider // dev.talos.api.resource.definitions.block/MountStatusSpec.encryption_provider|{}encryption_provider[0]
+        final fun <get-encryption_provider>(): dev.talos.api.resource.definitions.enums/BlockEncryptionProviderType // dev.talos.api.resource.definitions.block/MountStatusSpec.encryption_provider.<get-encryption_provider>|<get-encryption_provider>(){}[0]
+    final val filesystem // dev.talos.api.resource.definitions.block/MountStatusSpec.filesystem|{}filesystem[0]
+        final fun <get-filesystem>(): dev.talos.api.resource.definitions.enums/BlockFilesystemType // dev.talos.api.resource.definitions.block/MountStatusSpec.filesystem.<get-filesystem>|<get-filesystem>(){}[0]
+    final val project_quota_support // dev.talos.api.resource.definitions.block/MountStatusSpec.project_quota_support|{}project_quota_support[0]
+        final fun <get-project_quota_support>(): kotlin/Boolean // dev.talos.api.resource.definitions.block/MountStatusSpec.project_quota_support.<get-project_quota_support>|<get-project_quota_support>(){}[0]
+    final val read_only // dev.talos.api.resource.definitions.block/MountStatusSpec.read_only|{}read_only[0]
+        final fun <get-read_only>(): kotlin/Boolean // dev.talos.api.resource.definitions.block/MountStatusSpec.read_only.<get-read_only>|<get-read_only>(){}[0]
+    final val source // dev.talos.api.resource.definitions.block/MountStatusSpec.source|{}source[0]
+        final fun <get-source>(): kotlin/String // dev.talos.api.resource.definitions.block/MountStatusSpec.source.<get-source>|<get-source>(){}[0]
+    final val spec // dev.talos.api.resource.definitions.block/MountStatusSpec.spec|{}spec[0]
+        final fun <get-spec>(): dev.talos.api.resource.definitions.block/MountRequestSpec? // dev.talos.api.resource.definitions.block/MountStatusSpec.spec.<get-spec>|<get-spec>(){}[0]
+    final val target // dev.talos.api.resource.definitions.block/MountStatusSpec.target|{}target[0]
+        final fun <get-target>(): kotlin/String // dev.talos.api.resource.definitions.block/MountStatusSpec.target.<get-target>|<get-target>(){}[0]
+
+    final fun copy(dev.talos.api.resource.definitions.block/MountRequestSpec? = ..., kotlin/String = ..., kotlin/String = ..., dev.talos.api.resource.definitions.enums/BlockFilesystemType = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., dev.talos.api.resource.definitions.enums/BlockEncryptionProviderType = ..., kotlin/Boolean = ..., okio/ByteString = ...): dev.talos.api.resource.definitions.block/MountStatusSpec // dev.talos.api.resource.definitions.block/MountStatusSpec.copy|copy(dev.talos.api.resource.definitions.block.MountRequestSpec?;kotlin.String;kotlin.String;dev.talos.api.resource.definitions.enums.BlockFilesystemType;kotlin.Boolean;kotlin.Boolean;dev.talos.api.resource.definitions.enums.BlockEncryptionProviderType;kotlin.Boolean;okio.ByteString){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // dev.talos.api.resource.definitions.block/MountStatusSpec.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // dev.talos.api.resource.definitions.block/MountStatusSpec.hashCode|hashCode(){}[0]
+    final fun newBuilder(): kotlin/Nothing // dev.talos.api.resource.definitions.block/MountStatusSpec.newBuilder|newBuilder(){}[0]
+    final fun toString(): kotlin/String // dev.talos.api.resource.definitions.block/MountStatusSpec.toString|toString(){}[0]
+
+    final object Companion { // dev.talos.api.resource.definitions.block/MountStatusSpec.Companion|null[0]
+        final val ADAPTER // dev.talos.api.resource.definitions.block/MountStatusSpec.Companion.ADAPTER|{}ADAPTER[0]
+            final fun <get-ADAPTER>(): com.squareup.wire/ProtoAdapter<dev.talos.api.resource.definitions.block/MountStatusSpec> // dev.talos.api.resource.definitions.block/MountStatusSpec.Companion.ADAPTER.<get-ADAPTER>|<get-ADAPTER>(){}[0]
+    }
+}
+
 final class dev.talos.api.resource.definitions.cluster/ControlPlane : com.squareup.wire/Message<dev.talos.api.resource.definitions.cluster/ControlPlane, kotlin/Nothing> { // dev.talos.api.resource.definitions.cluster/ControlPlane|null[0]
     constructor <init>(kotlin/Long = ..., okio/ByteString = ...) // dev.talos.api.resource.definitions.cluster/ControlPlane.<init>|<init>(kotlin.Long;okio.ByteString){}[0]
 
@@ -1112,6 +1516,116 @@ final class dev.talos.api.resource.definitions.cluster/MemberSpec : com.squareup
     final object Companion { // dev.talos.api.resource.definitions.cluster/MemberSpec.Companion|null[0]
         final val ADAPTER // dev.talos.api.resource.definitions.cluster/MemberSpec.Companion.ADAPTER|{}ADAPTER[0]
             final fun <get-ADAPTER>(): com.squareup.wire/ProtoAdapter<dev.talos.api.resource.definitions.cluster/MemberSpec> // dev.talos.api.resource.definitions.cluster/MemberSpec.Companion.ADAPTER.<get-ADAPTER>|<get-ADAPTER>(){}[0]
+    }
+}
+
+final class dev.talos.api.resource.definitions.network/AddressStatusSpec : com.squareup.wire/Message<dev.talos.api.resource.definitions.network/AddressStatusSpec, kotlin/Nothing> { // dev.talos.api.resource.definitions.network/AddressStatusSpec|null[0]
+    constructor <init>(dev.talos.api.common/NetIPPrefix? = ..., dev.talos.api.common/NetIP? = ..., dev.talos.api.common/NetIP? = ..., dev.talos.api.common/NetIP? = ..., dev.talos.api.common/NetIP? = ..., kotlin/Int = ..., kotlin/String = ..., dev.talos.api.resource.definitions.enums/NethelpersFamily = ..., dev.talos.api.resource.definitions.enums/NethelpersScope = ..., kotlin/Int = ..., kotlin/Int = ..., okio/ByteString = ...) // dev.talos.api.resource.definitions.network/AddressStatusSpec.<init>|<init>(dev.talos.api.common.NetIPPrefix?;dev.talos.api.common.NetIP?;dev.talos.api.common.NetIP?;dev.talos.api.common.NetIP?;dev.talos.api.common.NetIP?;kotlin.Int;kotlin.String;dev.talos.api.resource.definitions.enums.NethelpersFamily;dev.talos.api.resource.definitions.enums.NethelpersScope;kotlin.Int;kotlin.Int;okio.ByteString){}[0]
+
+    final val address // dev.talos.api.resource.definitions.network/AddressStatusSpec.address|{}address[0]
+        final fun <get-address>(): dev.talos.api.common/NetIPPrefix? // dev.talos.api.resource.definitions.network/AddressStatusSpec.address.<get-address>|<get-address>(){}[0]
+    final val anycast // dev.talos.api.resource.definitions.network/AddressStatusSpec.anycast|{}anycast[0]
+        final fun <get-anycast>(): dev.talos.api.common/NetIP? // dev.talos.api.resource.definitions.network/AddressStatusSpec.anycast.<get-anycast>|<get-anycast>(){}[0]
+    final val broadcast // dev.talos.api.resource.definitions.network/AddressStatusSpec.broadcast|{}broadcast[0]
+        final fun <get-broadcast>(): dev.talos.api.common/NetIP? // dev.talos.api.resource.definitions.network/AddressStatusSpec.broadcast.<get-broadcast>|<get-broadcast>(){}[0]
+    final val family // dev.talos.api.resource.definitions.network/AddressStatusSpec.family|{}family[0]
+        final fun <get-family>(): dev.talos.api.resource.definitions.enums/NethelpersFamily // dev.talos.api.resource.definitions.network/AddressStatusSpec.family.<get-family>|<get-family>(){}[0]
+    final val flags // dev.talos.api.resource.definitions.network/AddressStatusSpec.flags|{}flags[0]
+        final fun <get-flags>(): kotlin/Int // dev.talos.api.resource.definitions.network/AddressStatusSpec.flags.<get-flags>|<get-flags>(){}[0]
+    final val link_index // dev.talos.api.resource.definitions.network/AddressStatusSpec.link_index|{}link_index[0]
+        final fun <get-link_index>(): kotlin/Int // dev.talos.api.resource.definitions.network/AddressStatusSpec.link_index.<get-link_index>|<get-link_index>(){}[0]
+    final val link_name // dev.talos.api.resource.definitions.network/AddressStatusSpec.link_name|{}link_name[0]
+        final fun <get-link_name>(): kotlin/String // dev.talos.api.resource.definitions.network/AddressStatusSpec.link_name.<get-link_name>|<get-link_name>(){}[0]
+    final val local // dev.talos.api.resource.definitions.network/AddressStatusSpec.local|{}local[0]
+        final fun <get-local>(): dev.talos.api.common/NetIP? // dev.talos.api.resource.definitions.network/AddressStatusSpec.local.<get-local>|<get-local>(){}[0]
+    final val multicast // dev.talos.api.resource.definitions.network/AddressStatusSpec.multicast|{}multicast[0]
+        final fun <get-multicast>(): dev.talos.api.common/NetIP? // dev.talos.api.resource.definitions.network/AddressStatusSpec.multicast.<get-multicast>|<get-multicast>(){}[0]
+    final val priority // dev.talos.api.resource.definitions.network/AddressStatusSpec.priority|{}priority[0]
+        final fun <get-priority>(): kotlin/Int // dev.talos.api.resource.definitions.network/AddressStatusSpec.priority.<get-priority>|<get-priority>(){}[0]
+    final val scope // dev.talos.api.resource.definitions.network/AddressStatusSpec.scope|{}scope[0]
+        final fun <get-scope>(): dev.talos.api.resource.definitions.enums/NethelpersScope // dev.talos.api.resource.definitions.network/AddressStatusSpec.scope.<get-scope>|<get-scope>(){}[0]
+
+    final fun copy(dev.talos.api.common/NetIPPrefix? = ..., dev.talos.api.common/NetIP? = ..., dev.talos.api.common/NetIP? = ..., dev.talos.api.common/NetIP? = ..., dev.talos.api.common/NetIP? = ..., kotlin/Int = ..., kotlin/String = ..., dev.talos.api.resource.definitions.enums/NethelpersFamily = ..., dev.talos.api.resource.definitions.enums/NethelpersScope = ..., kotlin/Int = ..., kotlin/Int = ..., okio/ByteString = ...): dev.talos.api.resource.definitions.network/AddressStatusSpec // dev.talos.api.resource.definitions.network/AddressStatusSpec.copy|copy(dev.talos.api.common.NetIPPrefix?;dev.talos.api.common.NetIP?;dev.talos.api.common.NetIP?;dev.talos.api.common.NetIP?;dev.talos.api.common.NetIP?;kotlin.Int;kotlin.String;dev.talos.api.resource.definitions.enums.NethelpersFamily;dev.talos.api.resource.definitions.enums.NethelpersScope;kotlin.Int;kotlin.Int;okio.ByteString){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // dev.talos.api.resource.definitions.network/AddressStatusSpec.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // dev.talos.api.resource.definitions.network/AddressStatusSpec.hashCode|hashCode(){}[0]
+    final fun newBuilder(): kotlin/Nothing // dev.talos.api.resource.definitions.network/AddressStatusSpec.newBuilder|newBuilder(){}[0]
+    final fun toString(): kotlin/String // dev.talos.api.resource.definitions.network/AddressStatusSpec.toString|toString(){}[0]
+
+    final object Companion { // dev.talos.api.resource.definitions.network/AddressStatusSpec.Companion|null[0]
+        final val ADAPTER // dev.talos.api.resource.definitions.network/AddressStatusSpec.Companion.ADAPTER|{}ADAPTER[0]
+            final fun <get-ADAPTER>(): com.squareup.wire/ProtoAdapter<dev.talos.api.resource.definitions.network/AddressStatusSpec> // dev.talos.api.resource.definitions.network/AddressStatusSpec.Companion.ADAPTER.<get-ADAPTER>|<get-ADAPTER>(){}[0]
+    }
+}
+
+final class dev.talos.api.resource.definitions.network/LinkStatusSpec : com.squareup.wire/Message<dev.talos.api.resource.definitions.network/LinkStatusSpec, kotlin/Nothing> { // dev.talos.api.resource.definitions.network/LinkStatusSpec|null[0]
+    constructor <init>(kotlin/Int = ..., dev.talos.api.resource.definitions.enums/NethelpersLinkType = ..., kotlin/Int = ..., kotlin/Int = ..., okio/ByteString = ..., okio/ByteString = ..., kotlin/Int = ..., kotlin/String = ..., kotlin/Int = ..., dev.talos.api.resource.definitions.enums/NethelpersOperationalState = ..., kotlin/String = ..., kotlin/String = ..., kotlin/String = ..., kotlin/String = ..., kotlin/String = ..., kotlin/String = ..., kotlin/String = ..., kotlin/String = ..., kotlin/String = ..., kotlin/String = ..., kotlin/String = ..., kotlin/Boolean = ..., kotlin/Long = ..., dev.talos.api.resource.definitions.enums/NethelpersPort = ..., dev.talos.api.resource.definitions.enums/NethelpersDuplex = ..., okio/ByteString = ..., kotlin/String = ..., kotlin.collections/List<kotlin/String> = ..., okio/ByteString = ...) // dev.talos.api.resource.definitions.network/LinkStatusSpec.<init>|<init>(kotlin.Int;dev.talos.api.resource.definitions.enums.NethelpersLinkType;kotlin.Int;kotlin.Int;okio.ByteString;okio.ByteString;kotlin.Int;kotlin.String;kotlin.Int;dev.talos.api.resource.definitions.enums.NethelpersOperationalState;kotlin.String;kotlin.String;kotlin.String;kotlin.String;kotlin.String;kotlin.String;kotlin.String;kotlin.String;kotlin.String;kotlin.String;kotlin.String;kotlin.Boolean;kotlin.Long;dev.talos.api.resource.definitions.enums.NethelpersPort;dev.talos.api.resource.definitions.enums.NethelpersDuplex;okio.ByteString;kotlin.String;kotlin.collections.List<kotlin.String>;okio.ByteString){}[0]
+
+    final val alias // dev.talos.api.resource.definitions.network/LinkStatusSpec.alias|{}alias[0]
+        final fun <get-alias>(): kotlin/String // dev.talos.api.resource.definitions.network/LinkStatusSpec.alias.<get-alias>|<get-alias>(){}[0]
+    final val alt_names // dev.talos.api.resource.definitions.network/LinkStatusSpec.alt_names|{}alt_names[0]
+        final fun <get-alt_names>(): kotlin.collections/List<kotlin/String> // dev.talos.api.resource.definitions.network/LinkStatusSpec.alt_names.<get-alt_names>|<get-alt_names>(){}[0]
+    final val broadcast_addr // dev.talos.api.resource.definitions.network/LinkStatusSpec.broadcast_addr|{}broadcast_addr[0]
+        final fun <get-broadcast_addr>(): okio/ByteString // dev.talos.api.resource.definitions.network/LinkStatusSpec.broadcast_addr.<get-broadcast_addr>|<get-broadcast_addr>(){}[0]
+    final val bus_path // dev.talos.api.resource.definitions.network/LinkStatusSpec.bus_path|{}bus_path[0]
+        final fun <get-bus_path>(): kotlin/String // dev.talos.api.resource.definitions.network/LinkStatusSpec.bus_path.<get-bus_path>|<get-bus_path>(){}[0]
+    final val driver // dev.talos.api.resource.definitions.network/LinkStatusSpec.driver|{}driver[0]
+        final fun <get-driver>(): kotlin/String // dev.talos.api.resource.definitions.network/LinkStatusSpec.driver.<get-driver>|<get-driver>(){}[0]
+    final val driver_version // dev.talos.api.resource.definitions.network/LinkStatusSpec.driver_version|{}driver_version[0]
+        final fun <get-driver_version>(): kotlin/String // dev.talos.api.resource.definitions.network/LinkStatusSpec.driver_version.<get-driver_version>|<get-driver_version>(){}[0]
+    final val duplex // dev.talos.api.resource.definitions.network/LinkStatusSpec.duplex|{}duplex[0]
+        final fun <get-duplex>(): dev.talos.api.resource.definitions.enums/NethelpersDuplex // dev.talos.api.resource.definitions.network/LinkStatusSpec.duplex.<get-duplex>|<get-duplex>(){}[0]
+    final val firmware_version // dev.talos.api.resource.definitions.network/LinkStatusSpec.firmware_version|{}firmware_version[0]
+        final fun <get-firmware_version>(): kotlin/String // dev.talos.api.resource.definitions.network/LinkStatusSpec.firmware_version.<get-firmware_version>|<get-firmware_version>(){}[0]
+    final val flags // dev.talos.api.resource.definitions.network/LinkStatusSpec.flags|{}flags[0]
+        final fun <get-flags>(): kotlin/Int // dev.talos.api.resource.definitions.network/LinkStatusSpec.flags.<get-flags>|<get-flags>(){}[0]
+    final val hardware_addr // dev.talos.api.resource.definitions.network/LinkStatusSpec.hardware_addr|{}hardware_addr[0]
+        final fun <get-hardware_addr>(): okio/ByteString // dev.talos.api.resource.definitions.network/LinkStatusSpec.hardware_addr.<get-hardware_addr>|<get-hardware_addr>(){}[0]
+    final val index // dev.talos.api.resource.definitions.network/LinkStatusSpec.index|{}index[0]
+        final fun <get-index>(): kotlin/Int // dev.talos.api.resource.definitions.network/LinkStatusSpec.index.<get-index>|<get-index>(){}[0]
+    final val kind // dev.talos.api.resource.definitions.network/LinkStatusSpec.kind|{}kind[0]
+        final fun <get-kind>(): kotlin/String // dev.talos.api.resource.definitions.network/LinkStatusSpec.kind.<get-kind>|<get-kind>(){}[0]
+    final val link_index // dev.talos.api.resource.definitions.network/LinkStatusSpec.link_index|{}link_index[0]
+        final fun <get-link_index>(): kotlin/Int // dev.talos.api.resource.definitions.network/LinkStatusSpec.link_index.<get-link_index>|<get-link_index>(){}[0]
+    final val link_state // dev.talos.api.resource.definitions.network/LinkStatusSpec.link_state|{}link_state[0]
+        final fun <get-link_state>(): kotlin/Boolean // dev.talos.api.resource.definitions.network/LinkStatusSpec.link_state.<get-link_state>|<get-link_state>(){}[0]
+    final val master_index // dev.talos.api.resource.definitions.network/LinkStatusSpec.master_index|{}master_index[0]
+        final fun <get-master_index>(): kotlin/Int // dev.talos.api.resource.definitions.network/LinkStatusSpec.master_index.<get-master_index>|<get-master_index>(){}[0]
+    final val mtu // dev.talos.api.resource.definitions.network/LinkStatusSpec.mtu|{}mtu[0]
+        final fun <get-mtu>(): kotlin/Int // dev.talos.api.resource.definitions.network/LinkStatusSpec.mtu.<get-mtu>|<get-mtu>(){}[0]
+    final val operational_state // dev.talos.api.resource.definitions.network/LinkStatusSpec.operational_state|{}operational_state[0]
+        final fun <get-operational_state>(): dev.talos.api.resource.definitions.enums/NethelpersOperationalState // dev.talos.api.resource.definitions.network/LinkStatusSpec.operational_state.<get-operational_state>|<get-operational_state>(){}[0]
+    final val pciid // dev.talos.api.resource.definitions.network/LinkStatusSpec.pciid|{}pciid[0]
+        final fun <get-pciid>(): kotlin/String // dev.talos.api.resource.definitions.network/LinkStatusSpec.pciid.<get-pciid>|<get-pciid>(){}[0]
+    final val permanent_addr // dev.talos.api.resource.definitions.network/LinkStatusSpec.permanent_addr|{}permanent_addr[0]
+        final fun <get-permanent_addr>(): okio/ByteString // dev.talos.api.resource.definitions.network/LinkStatusSpec.permanent_addr.<get-permanent_addr>|<get-permanent_addr>(){}[0]
+    final val port // dev.talos.api.resource.definitions.network/LinkStatusSpec.port|{}port[0]
+        final fun <get-port>(): dev.talos.api.resource.definitions.enums/NethelpersPort // dev.talos.api.resource.definitions.network/LinkStatusSpec.port.<get-port>|<get-port>(){}[0]
+    final val product // dev.talos.api.resource.definitions.network/LinkStatusSpec.product|{}product[0]
+        final fun <get-product>(): kotlin/String // dev.talos.api.resource.definitions.network/LinkStatusSpec.product.<get-product>|<get-product>(){}[0]
+    final val product_id // dev.talos.api.resource.definitions.network/LinkStatusSpec.product_id|{}product_id[0]
+        final fun <get-product_id>(): kotlin/String // dev.talos.api.resource.definitions.network/LinkStatusSpec.product_id.<get-product_id>|<get-product_id>(){}[0]
+    final val queue_disc // dev.talos.api.resource.definitions.network/LinkStatusSpec.queue_disc|{}queue_disc[0]
+        final fun <get-queue_disc>(): kotlin/String // dev.talos.api.resource.definitions.network/LinkStatusSpec.queue_disc.<get-queue_disc>|<get-queue_disc>(){}[0]
+    final val slave_kind // dev.talos.api.resource.definitions.network/LinkStatusSpec.slave_kind|{}slave_kind[0]
+        final fun <get-slave_kind>(): kotlin/String // dev.talos.api.resource.definitions.network/LinkStatusSpec.slave_kind.<get-slave_kind>|<get-slave_kind>(){}[0]
+    final val speed_megabits // dev.talos.api.resource.definitions.network/LinkStatusSpec.speed_megabits|{}speed_megabits[0]
+        final fun <get-speed_megabits>(): kotlin/Long // dev.talos.api.resource.definitions.network/LinkStatusSpec.speed_megabits.<get-speed_megabits>|<get-speed_megabits>(){}[0]
+    final val type // dev.talos.api.resource.definitions.network/LinkStatusSpec.type|{}type[0]
+        final fun <get-type>(): dev.talos.api.resource.definitions.enums/NethelpersLinkType // dev.talos.api.resource.definitions.network/LinkStatusSpec.type.<get-type>|<get-type>(){}[0]
+    final val vendor // dev.talos.api.resource.definitions.network/LinkStatusSpec.vendor|{}vendor[0]
+        final fun <get-vendor>(): kotlin/String // dev.talos.api.resource.definitions.network/LinkStatusSpec.vendor.<get-vendor>|<get-vendor>(){}[0]
+    final val vendor_id // dev.talos.api.resource.definitions.network/LinkStatusSpec.vendor_id|{}vendor_id[0]
+        final fun <get-vendor_id>(): kotlin/String // dev.talos.api.resource.definitions.network/LinkStatusSpec.vendor_id.<get-vendor_id>|<get-vendor_id>(){}[0]
+
+    final fun copy(kotlin/Int = ..., dev.talos.api.resource.definitions.enums/NethelpersLinkType = ..., kotlin/Int = ..., kotlin/Int = ..., okio/ByteString = ..., okio/ByteString = ..., kotlin/Int = ..., kotlin/String = ..., kotlin/Int = ..., dev.talos.api.resource.definitions.enums/NethelpersOperationalState = ..., kotlin/String = ..., kotlin/String = ..., kotlin/String = ..., kotlin/String = ..., kotlin/String = ..., kotlin/String = ..., kotlin/String = ..., kotlin/String = ..., kotlin/String = ..., kotlin/String = ..., kotlin/String = ..., kotlin/Boolean = ..., kotlin/Long = ..., dev.talos.api.resource.definitions.enums/NethelpersPort = ..., dev.talos.api.resource.definitions.enums/NethelpersDuplex = ..., okio/ByteString = ..., kotlin/String = ..., kotlin.collections/List<kotlin/String> = ..., okio/ByteString = ...): dev.talos.api.resource.definitions.network/LinkStatusSpec // dev.talos.api.resource.definitions.network/LinkStatusSpec.copy|copy(kotlin.Int;dev.talos.api.resource.definitions.enums.NethelpersLinkType;kotlin.Int;kotlin.Int;okio.ByteString;okio.ByteString;kotlin.Int;kotlin.String;kotlin.Int;dev.talos.api.resource.definitions.enums.NethelpersOperationalState;kotlin.String;kotlin.String;kotlin.String;kotlin.String;kotlin.String;kotlin.String;kotlin.String;kotlin.String;kotlin.String;kotlin.String;kotlin.String;kotlin.Boolean;kotlin.Long;dev.talos.api.resource.definitions.enums.NethelpersPort;dev.talos.api.resource.definitions.enums.NethelpersDuplex;okio.ByteString;kotlin.String;kotlin.collections.List<kotlin.String>;okio.ByteString){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // dev.talos.api.resource.definitions.network/LinkStatusSpec.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // dev.talos.api.resource.definitions.network/LinkStatusSpec.hashCode|hashCode(){}[0]
+    final fun newBuilder(): kotlin/Nothing // dev.talos.api.resource.definitions.network/LinkStatusSpec.newBuilder|newBuilder(){}[0]
+    final fun toString(): kotlin/String // dev.talos.api.resource.definitions.network/LinkStatusSpec.toString|toString(){}[0]
+
+    final object Companion { // dev.talos.api.resource.definitions.network/LinkStatusSpec.Companion|null[0]
+        final val ADAPTER // dev.talos.api.resource.definitions.network/LinkStatusSpec.Companion.ADAPTER|{}ADAPTER[0]
+            final fun <get-ADAPTER>(): com.squareup.wire/ProtoAdapter<dev.talos.api.resource.definitions.network/LinkStatusSpec> // dev.talos.api.resource.definitions.network/LinkStatusSpec.Companion.ADAPTER.<get-ADAPTER>|<get-ADAPTER>(){}[0]
     }
 }
 

@@ -251,6 +251,30 @@ public final class dev/talos/api/common/NetIP : com/squareup/wire/Message {
 public final class dev/talos/api/common/NetIP$Companion {
 }
 
+public final class dev/talos/api/common/NetIPPrefix : com/squareup/wire/Message {
+	public static final field ADAPTER Lcom/squareup/wire/ProtoAdapter;
+	public static final field Companion Ldev/talos/api/common/NetIPPrefix$Companion;
+	public fun <init> ()V
+	public fun <init> (Lokio/ByteString;ILokio/ByteString;)V
+	public synthetic fun <init> (Lokio/ByteString;ILokio/ByteString;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun copy (Lokio/ByteString;ILokio/ByteString;)Ldev/talos/api/common/NetIPPrefix;
+	public static synthetic fun copy$default (Ldev/talos/api/common/NetIPPrefix;Lokio/ByteString;ILokio/ByteString;ILjava/lang/Object;)Ldev/talos/api/common/NetIPPrefix;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getIp ()Lokio/ByteString;
+	public final fun getPrefix_length ()I
+	public fun hashCode ()I
+	public synthetic fun newBuilder ()Lcom/squareup/wire/Message$Builder;
+	public synthetic fun newBuilder ()Ljava/lang/Void;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/talos/api/common/NetIPPrefix$Companion {
+}
+
+public abstract interface annotation class dev/talos/api/common/RemoveDeprecatedEnumOption : java/lang/annotation/Annotation {
+	public abstract fun value ()Ljava/lang/String;
+}
+
 public abstract interface annotation class dev/talos/api/common/RemoveDeprecatedFieldOption : java/lang/annotation/Annotation {
 	public abstract fun value ()Ljava/lang/String;
 }
@@ -930,6 +954,96 @@ public final class dev/talos/api/machine/VersionResponse : com/squareup/wire/Mes
 public final class dev/talos/api/machine/VersionResponse$Companion {
 }
 
+public final class dev/talos/api/resource/definitions/block/DiskSpec : com/squareup/wire/Message {
+	public static final field ADAPTER Lcom/squareup/wire/ProtoAdapter;
+	public static final field Companion Ldev/talos/api/resource/definitions/block/DiskSpec$Companion;
+	public fun <init> ()V
+	public fun <init> (JJJZLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZZLjava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Lokio/ByteString;)V
+	public synthetic fun <init> (JJJZLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZZLjava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Lokio/ByteString;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun copy (JJJZLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZZLjava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Lokio/ByteString;)Ldev/talos/api/resource/definitions/block/DiskSpec;
+	public static synthetic fun copy$default (Ldev/talos/api/resource/definitions/block/DiskSpec;JJJZLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZZLjava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Lokio/ByteString;ILjava/lang/Object;)Ldev/talos/api/resource/definitions/block/DiskSpec;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBus_path ()Ljava/lang/String;
+	public final fun getCdrom ()Z
+	public final fun getDev_path ()Ljava/lang/String;
+	public final fun getFirmware_version ()Ljava/lang/String;
+	public final fun getIo_size ()J
+	public final fun getModalias ()Ljava/lang/String;
+	public final fun getModel ()Ljava/lang/String;
+	public final fun getPretty_size ()Ljava/lang/String;
+	public final fun getReadonly ()Z
+	public final fun getRotational ()Z
+	public final fun getSecondary_disks ()Ljava/util/List;
+	public final fun getSector_size ()J
+	public final fun getSerial ()Ljava/lang/String;
+	public final fun getSize ()J
+	public final fun getSub_system ()Ljava/lang/String;
+	public final fun getSymlinks ()Ljava/util/List;
+	public final fun getTransport ()Ljava/lang/String;
+	public final fun getUuid ()Ljava/lang/String;
+	public final fun getWwid ()Ljava/lang/String;
+	public fun hashCode ()I
+	public synthetic fun newBuilder ()Lcom/squareup/wire/Message$Builder;
+	public synthetic fun newBuilder ()Ljava/lang/Void;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/talos/api/resource/definitions/block/DiskSpec$Companion {
+}
+
+public final class dev/talos/api/resource/definitions/block/MountRequestSpec : com/squareup/wire/Message {
+	public static final field ADAPTER Lcom/squareup/wire/ProtoAdapter;
+	public static final field Companion Ldev/talos/api/resource/definitions/block/MountRequestSpec$Companion;
+	public fun <init> ()V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/util/List;ZZZZZLokio/ByteString;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/util/List;ZZZZZLokio/ByteString;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/util/List;ZZZZZLokio/ByteString;)Ldev/talos/api/resource/definitions/block/MountRequestSpec;
+	public static synthetic fun copy$default (Ldev/talos/api/resource/definitions/block/MountRequestSpec;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/util/List;ZZZZZLokio/ByteString;ILjava/lang/Object;)Ldev/talos/api/resource/definitions/block/MountRequestSpec;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDetached ()Z
+	public final fun getDisable_access_time ()Z
+	public final fun getNo_exec ()Z
+	public final fun getParent_mount_id ()Ljava/lang/String;
+	public final fun getRead_only ()Z
+	public final fun getRequester_i_ds ()Ljava/util/List;
+	public final fun getRequesters ()Ljava/util/List;
+	public final fun getSecure ()Z
+	public final fun getVolume_id ()Ljava/lang/String;
+	public fun hashCode ()I
+	public synthetic fun newBuilder ()Lcom/squareup/wire/Message$Builder;
+	public synthetic fun newBuilder ()Ljava/lang/Void;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/talos/api/resource/definitions/block/MountRequestSpec$Companion {
+}
+
+public final class dev/talos/api/resource/definitions/block/MountStatusSpec : com/squareup/wire/Message {
+	public static final field ADAPTER Lcom/squareup/wire/ProtoAdapter;
+	public static final field Companion Ldev/talos/api/resource/definitions/block/MountStatusSpec$Companion;
+	public fun <init> ()V
+	public fun <init> (Ldev/talos/api/resource/definitions/block/MountRequestSpec;Ljava/lang/String;Ljava/lang/String;Ldev/talos/api/resource/definitions/enums/BlockFilesystemType;ZZLdev/talos/api/resource/definitions/enums/BlockEncryptionProviderType;ZLokio/ByteString;)V
+	public synthetic fun <init> (Ldev/talos/api/resource/definitions/block/MountRequestSpec;Ljava/lang/String;Ljava/lang/String;Ldev/talos/api/resource/definitions/enums/BlockFilesystemType;ZZLdev/talos/api/resource/definitions/enums/BlockEncryptionProviderType;ZLokio/ByteString;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun copy (Ldev/talos/api/resource/definitions/block/MountRequestSpec;Ljava/lang/String;Ljava/lang/String;Ldev/talos/api/resource/definitions/enums/BlockFilesystemType;ZZLdev/talos/api/resource/definitions/enums/BlockEncryptionProviderType;ZLokio/ByteString;)Ldev/talos/api/resource/definitions/block/MountStatusSpec;
+	public static synthetic fun copy$default (Ldev/talos/api/resource/definitions/block/MountStatusSpec;Ldev/talos/api/resource/definitions/block/MountRequestSpec;Ljava/lang/String;Ljava/lang/String;Ldev/talos/api/resource/definitions/enums/BlockFilesystemType;ZZLdev/talos/api/resource/definitions/enums/BlockEncryptionProviderType;ZLokio/ByteString;ILjava/lang/Object;)Ldev/talos/api/resource/definitions/block/MountStatusSpec;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDetached ()Z
+	public final fun getEncryption_provider ()Ldev/talos/api/resource/definitions/enums/BlockEncryptionProviderType;
+	public final fun getFilesystem ()Ldev/talos/api/resource/definitions/enums/BlockFilesystemType;
+	public final fun getProject_quota_support ()Z
+	public final fun getRead_only ()Z
+	public final fun getSource ()Ljava/lang/String;
+	public final fun getSpec ()Ldev/talos/api/resource/definitions/block/MountRequestSpec;
+	public final fun getTarget ()Ljava/lang/String;
+	public fun hashCode ()I
+	public synthetic fun newBuilder ()Lcom/squareup/wire/Message$Builder;
+	public synthetic fun newBuilder ()Ljava/lang/Void;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/talos/api/resource/definitions/block/MountStatusSpec$Companion {
+}
+
 public final class dev/talos/api/resource/definitions/cluster/ControlPlane : com/squareup/wire/Message {
 	public static final field ADAPTER Lcom/squareup/wire/ProtoAdapter;
 	public static final field Companion Ldev/talos/api/resource/definitions/cluster/ControlPlane$Companion;
@@ -973,6 +1087,44 @@ public final class dev/talos/api/resource/definitions/cluster/MemberSpec : com/s
 public final class dev/talos/api/resource/definitions/cluster/MemberSpec$Companion {
 }
 
+public final class dev/talos/api/resource/definitions/enums/BlockEncryptionProviderType : java/lang/Enum, com/squareup/wire/WireEnum {
+	public static final field ADAPTER Lcom/squareup/wire/ProtoAdapter;
+	public static final field Companion Ldev/talos/api/resource/definitions/enums/BlockEncryptionProviderType$Companion;
+	public static final field ENCRYPTION_PROVIDER_LUKS2 Ldev/talos/api/resource/definitions/enums/BlockEncryptionProviderType;
+	public static final field ENCRYPTION_PROVIDER_NONE Ldev/talos/api/resource/definitions/enums/BlockEncryptionProviderType;
+	public static final fun fromValue (I)Ldev/talos/api/resource/definitions/enums/BlockEncryptionProviderType;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public fun getValue ()I
+	public static fun valueOf (Ljava/lang/String;)Ldev/talos/api/resource/definitions/enums/BlockEncryptionProviderType;
+	public static fun values ()[Ldev/talos/api/resource/definitions/enums/BlockEncryptionProviderType;
+}
+
+public final class dev/talos/api/resource/definitions/enums/BlockEncryptionProviderType$Companion {
+	public final fun fromValue (I)Ldev/talos/api/resource/definitions/enums/BlockEncryptionProviderType;
+}
+
+public final class dev/talos/api/resource/definitions/enums/BlockFilesystemType : java/lang/Enum, com/squareup/wire/WireEnum {
+	public static final field ADAPTER Lcom/squareup/wire/ProtoAdapter;
+	public static final field Companion Ldev/talos/api/resource/definitions/enums/BlockFilesystemType$Companion;
+	public static final field FILESYSTEM_TYPE_BTRFS Ldev/talos/api/resource/definitions/enums/BlockFilesystemType;
+	public static final field FILESYSTEM_TYPE_EXT4 Ldev/talos/api/resource/definitions/enums/BlockFilesystemType;
+	public static final field FILESYSTEM_TYPE_ISO9660 Ldev/talos/api/resource/definitions/enums/BlockFilesystemType;
+	public static final field FILESYSTEM_TYPE_NONE Ldev/talos/api/resource/definitions/enums/BlockFilesystemType;
+	public static final field FILESYSTEM_TYPE_SWAP Ldev/talos/api/resource/definitions/enums/BlockFilesystemType;
+	public static final field FILESYSTEM_TYPE_VFAT Ldev/talos/api/resource/definitions/enums/BlockFilesystemType;
+	public static final field FILESYSTEM_TYPE_VIRTIOFS Ldev/talos/api/resource/definitions/enums/BlockFilesystemType;
+	public static final field FILESYSTEM_TYPE_XFS Ldev/talos/api/resource/definitions/enums/BlockFilesystemType;
+	public static final fun fromValue (I)Ldev/talos/api/resource/definitions/enums/BlockFilesystemType;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public fun getValue ()I
+	public static fun valueOf (Ljava/lang/String;)Ldev/talos/api/resource/definitions/enums/BlockFilesystemType;
+	public static fun values ()[Ldev/talos/api/resource/definitions/enums/BlockFilesystemType;
+}
+
+public final class dev/talos/api/resource/definitions/enums/BlockFilesystemType$Companion {
+	public final fun fromValue (I)Ldev/talos/api/resource/definitions/enums/BlockFilesystemType;
+}
+
 public final class dev/talos/api/resource/definitions/enums/MachineType : java/lang/Enum, com/squareup/wire/WireEnum {
 	public static final field ADAPTER Lcom/squareup/wire/ProtoAdapter;
 	public static final field Companion Ldev/talos/api/resource/definitions/enums/MachineType$Companion;
@@ -989,6 +1141,193 @@ public final class dev/talos/api/resource/definitions/enums/MachineType : java/l
 
 public final class dev/talos/api/resource/definitions/enums/MachineType$Companion {
 	public final fun fromValue (I)Ldev/talos/api/resource/definitions/enums/MachineType;
+}
+
+public final class dev/talos/api/resource/definitions/enums/NethelpersDuplex : java/lang/Enum, com/squareup/wire/WireEnum {
+	public static final field ADAPTER Lcom/squareup/wire/ProtoAdapter;
+	public static final field Companion Ldev/talos/api/resource/definitions/enums/NethelpersDuplex$Companion;
+	public static final field FULL Ldev/talos/api/resource/definitions/enums/NethelpersDuplex;
+	public static final field HALF Ldev/talos/api/resource/definitions/enums/NethelpersDuplex;
+	public static final field UNKNOWN Ldev/talos/api/resource/definitions/enums/NethelpersDuplex;
+	public static final fun fromValue (I)Ldev/talos/api/resource/definitions/enums/NethelpersDuplex;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public fun getValue ()I
+	public static fun valueOf (Ljava/lang/String;)Ldev/talos/api/resource/definitions/enums/NethelpersDuplex;
+	public static fun values ()[Ldev/talos/api/resource/definitions/enums/NethelpersDuplex;
+}
+
+public final class dev/talos/api/resource/definitions/enums/NethelpersDuplex$Companion {
+	public final fun fromValue (I)Ldev/talos/api/resource/definitions/enums/NethelpersDuplex;
+}
+
+public final class dev/talos/api/resource/definitions/enums/NethelpersFamily : java/lang/Enum, com/squareup/wire/WireEnum {
+	public static final field ADAPTER Lcom/squareup/wire/ProtoAdapter;
+	public static final field Companion Ldev/talos/api/resource/definitions/enums/NethelpersFamily$Companion;
+	public static final field FAMILY_INET4 Ldev/talos/api/resource/definitions/enums/NethelpersFamily;
+	public static final field FAMILY_INET6 Ldev/talos/api/resource/definitions/enums/NethelpersFamily;
+	public static final field NETHELPERS_FAMILY_UNSPECIFIED Ldev/talos/api/resource/definitions/enums/NethelpersFamily;
+	public static final fun fromValue (I)Ldev/talos/api/resource/definitions/enums/NethelpersFamily;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public fun getValue ()I
+	public static fun valueOf (Ljava/lang/String;)Ldev/talos/api/resource/definitions/enums/NethelpersFamily;
+	public static fun values ()[Ldev/talos/api/resource/definitions/enums/NethelpersFamily;
+}
+
+public final class dev/talos/api/resource/definitions/enums/NethelpersFamily$Companion {
+	public final fun fromValue (I)Ldev/talos/api/resource/definitions/enums/NethelpersFamily;
+}
+
+public final class dev/talos/api/resource/definitions/enums/NethelpersLinkType : java/lang/Enum, com/squareup/wire/WireEnum {
+	public static final field ADAPTER Lcom/squareup/wire/ProtoAdapter;
+	public static final field Companion Ldev/talos/api/resource/definitions/enums/NethelpersLinkType$Companion;
+	public static final field LINK6_LOWPAN Ldev/talos/api/resource/definitions/enums/NethelpersLinkType;
+	public static final field LINK_ADAPT Ldev/talos/api/resource/definitions/enums/NethelpersLinkType;
+	public static final field LINK_ARCNET Ldev/talos/api/resource/definitions/enums/NethelpersLinkType;
+	public static final field LINK_ASH Ldev/talos/api/resource/definitions/enums/NethelpersLinkType;
+	public static final field LINK_ATALK Ldev/talos/api/resource/definitions/enums/NethelpersLinkType;
+	public static final field LINK_ATM Ldev/talos/api/resource/definitions/enums/NethelpersLinkType;
+	public static final field LINK_AX25 Ldev/talos/api/resource/definitions/enums/NethelpersLinkType;
+	public static final field LINK_BIF Ldev/talos/api/resource/definitions/enums/NethelpersLinkType;
+	public static final field LINK_CAIF Ldev/talos/api/resource/definitions/enums/NethelpersLinkType;
+	public static final field LINK_CAN Ldev/talos/api/resource/definitions/enums/NethelpersLinkType;
+	public static final field LINK_CHAOS Ldev/talos/api/resource/definitions/enums/NethelpersLinkType;
+	public static final field LINK_CISCO Ldev/talos/api/resource/definitions/enums/NethelpersLinkType;
+	public static final field LINK_CSLIP Ldev/talos/api/resource/definitions/enums/NethelpersLinkType;
+	public static final field LINK_CSLIP6 Ldev/talos/api/resource/definitions/enums/NethelpersLinkType;
+	public static final field LINK_DDCMP Ldev/talos/api/resource/definitions/enums/NethelpersLinkType;
+	public static final field LINK_DLCI Ldev/talos/api/resource/definitions/enums/NethelpersLinkType;
+	public static final field LINK_ECONET Ldev/talos/api/resource/definitions/enums/NethelpersLinkType;
+	public static final field LINK_EETHER Ldev/talos/api/resource/definitions/enums/NethelpersLinkType;
+	public static final field LINK_ETHER Ldev/talos/api/resource/definitions/enums/NethelpersLinkType;
+	public static final field LINK_EUI64 Ldev/talos/api/resource/definitions/enums/NethelpersLinkType;
+	public static final field LINK_FCAL Ldev/talos/api/resource/definitions/enums/NethelpersLinkType;
+	public static final field LINK_FCFABRIC Ldev/talos/api/resource/definitions/enums/NethelpersLinkType;
+	public static final field LINK_FCFABRIC1 Ldev/talos/api/resource/definitions/enums/NethelpersLinkType;
+	public static final field LINK_FCFABRIC10 Ldev/talos/api/resource/definitions/enums/NethelpersLinkType;
+	public static final field LINK_FCFABRIC11 Ldev/talos/api/resource/definitions/enums/NethelpersLinkType;
+	public static final field LINK_FCFABRIC12 Ldev/talos/api/resource/definitions/enums/NethelpersLinkType;
+	public static final field LINK_FCFABRIC2 Ldev/talos/api/resource/definitions/enums/NethelpersLinkType;
+	public static final field LINK_FCFABRIC3 Ldev/talos/api/resource/definitions/enums/NethelpersLinkType;
+	public static final field LINK_FCFABRIC4 Ldev/talos/api/resource/definitions/enums/NethelpersLinkType;
+	public static final field LINK_FCFABRIC5 Ldev/talos/api/resource/definitions/enums/NethelpersLinkType;
+	public static final field LINK_FCFABRIC6 Ldev/talos/api/resource/definitions/enums/NethelpersLinkType;
+	public static final field LINK_FCFABRIC7 Ldev/talos/api/resource/definitions/enums/NethelpersLinkType;
+	public static final field LINK_FCFABRIC8 Ldev/talos/api/resource/definitions/enums/NethelpersLinkType;
+	public static final field LINK_FCFABRIC9 Ldev/talos/api/resource/definitions/enums/NethelpersLinkType;
+	public static final field LINK_FCPL Ldev/talos/api/resource/definitions/enums/NethelpersLinkType;
+	public static final field LINK_FCPP Ldev/talos/api/resource/definitions/enums/NethelpersLinkType;
+	public static final field LINK_FDDI Ldev/talos/api/resource/definitions/enums/NethelpersLinkType;
+	public static final field LINK_FRAD Ldev/talos/api/resource/definitions/enums/NethelpersLinkType;
+	public static final field LINK_HDLC Ldev/talos/api/resource/definitions/enums/NethelpersLinkType;
+	public static final field LINK_HIPPI Ldev/talos/api/resource/definitions/enums/NethelpersLinkType;
+	public static final field LINK_HWX25 Ldev/talos/api/resource/definitions/enums/NethelpersLinkType;
+	public static final field LINK_IEE802 Ldev/talos/api/resource/definitions/enums/NethelpersLinkType;
+	public static final field LINK_IEE80211 Ldev/talos/api/resource/definitions/enums/NethelpersLinkType;
+	public static final field LINK_IEE8021154 Ldev/talos/api/resource/definitions/enums/NethelpersLinkType;
+	public static final field LINK_IEE8021154MONITOR Ldev/talos/api/resource/definitions/enums/NethelpersLinkType;
+	public static final field LINK_IEE80211PRISM Ldev/talos/api/resource/definitions/enums/NethelpersLinkType;
+	public static final field LINK_IEE80211_RADIOTAP Ldev/talos/api/resource/definitions/enums/NethelpersLinkType;
+	public static final field LINK_IEE802TR Ldev/talos/api/resource/definitions/enums/NethelpersLinkType;
+	public static final field LINK_IEEE1394 Ldev/talos/api/resource/definitions/enums/NethelpersLinkType;
+	public static final field LINK_INFINIBAND Ldev/talos/api/resource/definitions/enums/NethelpersLinkType;
+	public static final field LINK_IP6GRE Ldev/talos/api/resource/definitions/enums/NethelpersLinkType;
+	public static final field LINK_IPDDP Ldev/talos/api/resource/definitions/enums/NethelpersLinkType;
+	public static final field LINK_IPGRE Ldev/talos/api/resource/definitions/enums/NethelpersLinkType;
+	public static final field LINK_IRDA Ldev/talos/api/resource/definitions/enums/NethelpersLinkType;
+	public static final field LINK_LAPB Ldev/talos/api/resource/definitions/enums/NethelpersLinkType;
+	public static final field LINK_LOCALTLK Ldev/talos/api/resource/definitions/enums/NethelpersLinkType;
+	public static final field LINK_LOOPBCK Ldev/talos/api/resource/definitions/enums/NethelpersLinkType;
+	public static final field LINK_METRICOM Ldev/talos/api/resource/definitions/enums/NethelpersLinkType;
+	public static final field LINK_NETLINK Ldev/talos/api/resource/definitions/enums/NethelpersLinkType;
+	public static final field LINK_NETROM Ldev/talos/api/resource/definitions/enums/NethelpersLinkType;
+	public static final field LINK_NONE Ldev/talos/api/resource/definitions/enums/NethelpersLinkType;
+	public static final field LINK_PHONET Ldev/talos/api/resource/definitions/enums/NethelpersLinkType;
+	public static final field LINK_PHONETPIPE Ldev/talos/api/resource/definitions/enums/NethelpersLinkType;
+	public static final field LINK_PIMREG Ldev/talos/api/resource/definitions/enums/NethelpersLinkType;
+	public static final field LINK_PPP Ldev/talos/api/resource/definitions/enums/NethelpersLinkType;
+	public static final field LINK_PRONET Ldev/talos/api/resource/definitions/enums/NethelpersLinkType;
+	public static final field LINK_RAWHDLC Ldev/talos/api/resource/definitions/enums/NethelpersLinkType;
+	public static final field LINK_ROSE Ldev/talos/api/resource/definitions/enums/NethelpersLinkType;
+	public static final field LINK_RSRVD Ldev/talos/api/resource/definitions/enums/NethelpersLinkType;
+	public static final field LINK_SIT Ldev/talos/api/resource/definitions/enums/NethelpersLinkType;
+	public static final field LINK_SKIP Ldev/talos/api/resource/definitions/enums/NethelpersLinkType;
+	public static final field LINK_SLIP Ldev/talos/api/resource/definitions/enums/NethelpersLinkType;
+	public static final field LINK_SLIP6 Ldev/talos/api/resource/definitions/enums/NethelpersLinkType;
+	public static final field LINK_TUNNEL Ldev/talos/api/resource/definitions/enums/NethelpersLinkType;
+	public static final field LINK_TUNNEL6 Ldev/talos/api/resource/definitions/enums/NethelpersLinkType;
+	public static final field LINK_VOID Ldev/talos/api/resource/definitions/enums/NethelpersLinkType;
+	public static final field LINK_X25 Ldev/talos/api/resource/definitions/enums/NethelpersLinkType;
+	public static final fun fromValue (I)Ldev/talos/api/resource/definitions/enums/NethelpersLinkType;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public fun getValue ()I
+	public static fun valueOf (Ljava/lang/String;)Ldev/talos/api/resource/definitions/enums/NethelpersLinkType;
+	public static fun values ()[Ldev/talos/api/resource/definitions/enums/NethelpersLinkType;
+}
+
+public final class dev/talos/api/resource/definitions/enums/NethelpersLinkType$Companion {
+	public final fun fromValue (I)Ldev/talos/api/resource/definitions/enums/NethelpersLinkType;
+}
+
+public final class dev/talos/api/resource/definitions/enums/NethelpersOperationalState : java/lang/Enum, com/squareup/wire/WireEnum {
+	public static final field ADAPTER Lcom/squareup/wire/ProtoAdapter;
+	public static final field Companion Ldev/talos/api/resource/definitions/enums/NethelpersOperationalState$Companion;
+	public static final field OPER_STATE_DORMANT Ldev/talos/api/resource/definitions/enums/NethelpersOperationalState;
+	public static final field OPER_STATE_DOWN Ldev/talos/api/resource/definitions/enums/NethelpersOperationalState;
+	public static final field OPER_STATE_LOWER_LAYER_DOWN Ldev/talos/api/resource/definitions/enums/NethelpersOperationalState;
+	public static final field OPER_STATE_NOT_PRESENT Ldev/talos/api/resource/definitions/enums/NethelpersOperationalState;
+	public static final field OPER_STATE_TESTING Ldev/talos/api/resource/definitions/enums/NethelpersOperationalState;
+	public static final field OPER_STATE_UNKNOWN Ldev/talos/api/resource/definitions/enums/NethelpersOperationalState;
+	public static final field OPER_STATE_UP Ldev/talos/api/resource/definitions/enums/NethelpersOperationalState;
+	public static final fun fromValue (I)Ldev/talos/api/resource/definitions/enums/NethelpersOperationalState;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public fun getValue ()I
+	public static fun valueOf (Ljava/lang/String;)Ldev/talos/api/resource/definitions/enums/NethelpersOperationalState;
+	public static fun values ()[Ldev/talos/api/resource/definitions/enums/NethelpersOperationalState;
+}
+
+public final class dev/talos/api/resource/definitions/enums/NethelpersOperationalState$Companion {
+	public final fun fromValue (I)Ldev/talos/api/resource/definitions/enums/NethelpersOperationalState;
+}
+
+public final class dev/talos/api/resource/definitions/enums/NethelpersPort : java/lang/Enum, com/squareup/wire/WireEnum {
+	public static final field ADAPTER Lcom/squareup/wire/ProtoAdapter;
+	public static final field AUI Ldev/talos/api/resource/definitions/enums/NethelpersPort;
+	public static final field BNC Ldev/talos/api/resource/definitions/enums/NethelpersPort;
+	public static final field Companion Ldev/talos/api/resource/definitions/enums/NethelpersPort$Companion;
+	public static final field DIRECT_ATTACH Ldev/talos/api/resource/definitions/enums/NethelpersPort;
+	public static final field FIBRE Ldev/talos/api/resource/definitions/enums/NethelpersPort;
+	public static final field MII Ldev/talos/api/resource/definitions/enums/NethelpersPort;
+	public static final field NONE Ldev/talos/api/resource/definitions/enums/NethelpersPort;
+	public static final field OTHER Ldev/talos/api/resource/definitions/enums/NethelpersPort;
+	public static final field TWISTED_PAIR Ldev/talos/api/resource/definitions/enums/NethelpersPort;
+	public static final fun fromValue (I)Ldev/talos/api/resource/definitions/enums/NethelpersPort;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public fun getValue ()I
+	public static fun valueOf (Ljava/lang/String;)Ldev/talos/api/resource/definitions/enums/NethelpersPort;
+	public static fun values ()[Ldev/talos/api/resource/definitions/enums/NethelpersPort;
+}
+
+public final class dev/talos/api/resource/definitions/enums/NethelpersPort$Companion {
+	public final fun fromValue (I)Ldev/talos/api/resource/definitions/enums/NethelpersPort;
+}
+
+public final class dev/talos/api/resource/definitions/enums/NethelpersScope : java/lang/Enum, com/squareup/wire/WireEnum {
+	public static final field ADAPTER Lcom/squareup/wire/ProtoAdapter;
+	public static final field Companion Ldev/talos/api/resource/definitions/enums/NethelpersScope$Companion;
+	public static final field SCOPE_GLOBAL Ldev/talos/api/resource/definitions/enums/NethelpersScope;
+	public static final field SCOPE_HOST Ldev/talos/api/resource/definitions/enums/NethelpersScope;
+	public static final field SCOPE_LINK Ldev/talos/api/resource/definitions/enums/NethelpersScope;
+	public static final field SCOPE_NOWHERE Ldev/talos/api/resource/definitions/enums/NethelpersScope;
+	public static final field SCOPE_SITE Ldev/talos/api/resource/definitions/enums/NethelpersScope;
+	public static final fun fromValue (I)Ldev/talos/api/resource/definitions/enums/NethelpersScope;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public fun getValue ()I
+	public static fun valueOf (Ljava/lang/String;)Ldev/talos/api/resource/definitions/enums/NethelpersScope;
+	public static fun values ()[Ldev/talos/api/resource/definitions/enums/NethelpersScope;
+}
+
+public final class dev/talos/api/resource/definitions/enums/NethelpersScope$Companion {
+	public final fun fromValue (I)Ldev/talos/api/resource/definitions/enums/NethelpersScope;
 }
 
 public final class dev/talos/api/resource/definitions/enums/RuntimeMachineStage : java/lang/Enum, com/squareup/wire/WireEnum {
@@ -1012,6 +1351,81 @@ public final class dev/talos/api/resource/definitions/enums/RuntimeMachineStage 
 
 public final class dev/talos/api/resource/definitions/enums/RuntimeMachineStage$Companion {
 	public final fun fromValue (I)Ldev/talos/api/resource/definitions/enums/RuntimeMachineStage;
+}
+
+public final class dev/talos/api/resource/definitions/network/AddressStatusSpec : com/squareup/wire/Message {
+	public static final field ADAPTER Lcom/squareup/wire/ProtoAdapter;
+	public static final field Companion Ldev/talos/api/resource/definitions/network/AddressStatusSpec$Companion;
+	public fun <init> ()V
+	public fun <init> (Ldev/talos/api/common/NetIPPrefix;Ldev/talos/api/common/NetIP;Ldev/talos/api/common/NetIP;Ldev/talos/api/common/NetIP;Ldev/talos/api/common/NetIP;ILjava/lang/String;Ldev/talos/api/resource/definitions/enums/NethelpersFamily;Ldev/talos/api/resource/definitions/enums/NethelpersScope;IILokio/ByteString;)V
+	public synthetic fun <init> (Ldev/talos/api/common/NetIPPrefix;Ldev/talos/api/common/NetIP;Ldev/talos/api/common/NetIP;Ldev/talos/api/common/NetIP;Ldev/talos/api/common/NetIP;ILjava/lang/String;Ldev/talos/api/resource/definitions/enums/NethelpersFamily;Ldev/talos/api/resource/definitions/enums/NethelpersScope;IILokio/ByteString;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun copy (Ldev/talos/api/common/NetIPPrefix;Ldev/talos/api/common/NetIP;Ldev/talos/api/common/NetIP;Ldev/talos/api/common/NetIP;Ldev/talos/api/common/NetIP;ILjava/lang/String;Ldev/talos/api/resource/definitions/enums/NethelpersFamily;Ldev/talos/api/resource/definitions/enums/NethelpersScope;IILokio/ByteString;)Ldev/talos/api/resource/definitions/network/AddressStatusSpec;
+	public static synthetic fun copy$default (Ldev/talos/api/resource/definitions/network/AddressStatusSpec;Ldev/talos/api/common/NetIPPrefix;Ldev/talos/api/common/NetIP;Ldev/talos/api/common/NetIP;Ldev/talos/api/common/NetIP;Ldev/talos/api/common/NetIP;ILjava/lang/String;Ldev/talos/api/resource/definitions/enums/NethelpersFamily;Ldev/talos/api/resource/definitions/enums/NethelpersScope;IILokio/ByteString;ILjava/lang/Object;)Ldev/talos/api/resource/definitions/network/AddressStatusSpec;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAddress ()Ldev/talos/api/common/NetIPPrefix;
+	public final fun getAnycast ()Ldev/talos/api/common/NetIP;
+	public final fun getBroadcast ()Ldev/talos/api/common/NetIP;
+	public final fun getFamily ()Ldev/talos/api/resource/definitions/enums/NethelpersFamily;
+	public final fun getFlags ()I
+	public final fun getLink_index ()I
+	public final fun getLink_name ()Ljava/lang/String;
+	public final fun getLocal ()Ldev/talos/api/common/NetIP;
+	public final fun getMulticast ()Ldev/talos/api/common/NetIP;
+	public final fun getPriority ()I
+	public final fun getScope ()Ldev/talos/api/resource/definitions/enums/NethelpersScope;
+	public fun hashCode ()I
+	public synthetic fun newBuilder ()Lcom/squareup/wire/Message$Builder;
+	public synthetic fun newBuilder ()Ljava/lang/Void;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/talos/api/resource/definitions/network/AddressStatusSpec$Companion {
+}
+
+public final class dev/talos/api/resource/definitions/network/LinkStatusSpec : com/squareup/wire/Message {
+	public static final field ADAPTER Lcom/squareup/wire/ProtoAdapter;
+	public static final field Companion Ldev/talos/api/resource/definitions/network/LinkStatusSpec$Companion;
+	public fun <init> ()V
+	public fun <init> (ILdev/talos/api/resource/definitions/enums/NethelpersLinkType;IILokio/ByteString;Lokio/ByteString;ILjava/lang/String;ILdev/talos/api/resource/definitions/enums/NethelpersOperationalState;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZJLdev/talos/api/resource/definitions/enums/NethelpersPort;Ldev/talos/api/resource/definitions/enums/NethelpersDuplex;Lokio/ByteString;Ljava/lang/String;Ljava/util/List;Lokio/ByteString;)V
+	public synthetic fun <init> (ILdev/talos/api/resource/definitions/enums/NethelpersLinkType;IILokio/ByteString;Lokio/ByteString;ILjava/lang/String;ILdev/talos/api/resource/definitions/enums/NethelpersOperationalState;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZJLdev/talos/api/resource/definitions/enums/NethelpersPort;Ldev/talos/api/resource/definitions/enums/NethelpersDuplex;Lokio/ByteString;Ljava/lang/String;Ljava/util/List;Lokio/ByteString;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun copy (ILdev/talos/api/resource/definitions/enums/NethelpersLinkType;IILokio/ByteString;Lokio/ByteString;ILjava/lang/String;ILdev/talos/api/resource/definitions/enums/NethelpersOperationalState;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZJLdev/talos/api/resource/definitions/enums/NethelpersPort;Ldev/talos/api/resource/definitions/enums/NethelpersDuplex;Lokio/ByteString;Ljava/lang/String;Ljava/util/List;Lokio/ByteString;)Ldev/talos/api/resource/definitions/network/LinkStatusSpec;
+	public static synthetic fun copy$default (Ldev/talos/api/resource/definitions/network/LinkStatusSpec;ILdev/talos/api/resource/definitions/enums/NethelpersLinkType;IILokio/ByteString;Lokio/ByteString;ILjava/lang/String;ILdev/talos/api/resource/definitions/enums/NethelpersOperationalState;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZJLdev/talos/api/resource/definitions/enums/NethelpersPort;Ldev/talos/api/resource/definitions/enums/NethelpersDuplex;Lokio/ByteString;Ljava/lang/String;Ljava/util/List;Lokio/ByteString;ILjava/lang/Object;)Ldev/talos/api/resource/definitions/network/LinkStatusSpec;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAlias ()Ljava/lang/String;
+	public final fun getAlt_names ()Ljava/util/List;
+	public final fun getBroadcast_addr ()Lokio/ByteString;
+	public final fun getBus_path ()Ljava/lang/String;
+	public final fun getDriver ()Ljava/lang/String;
+	public final fun getDriver_version ()Ljava/lang/String;
+	public final fun getDuplex ()Ldev/talos/api/resource/definitions/enums/NethelpersDuplex;
+	public final fun getFirmware_version ()Ljava/lang/String;
+	public final fun getFlags ()I
+	public final fun getHardware_addr ()Lokio/ByteString;
+	public final fun getIndex ()I
+	public final fun getKind ()Ljava/lang/String;
+	public final fun getLink_index ()I
+	public final fun getLink_state ()Z
+	public final fun getMaster_index ()I
+	public final fun getMtu ()I
+	public final fun getOperational_state ()Ldev/talos/api/resource/definitions/enums/NethelpersOperationalState;
+	public final fun getPciid ()Ljava/lang/String;
+	public final fun getPermanent_addr ()Lokio/ByteString;
+	public final fun getPort ()Ldev/talos/api/resource/definitions/enums/NethelpersPort;
+	public final fun getProduct ()Ljava/lang/String;
+	public final fun getProduct_id ()Ljava/lang/String;
+	public final fun getQueue_disc ()Ljava/lang/String;
+	public final fun getSlave_kind ()Ljava/lang/String;
+	public final fun getSpeed_megabits ()J
+	public final fun getType ()Ldev/talos/api/resource/definitions/enums/NethelpersLinkType;
+	public final fun getVendor ()Ljava/lang/String;
+	public final fun getVendor_id ()Ljava/lang/String;
+	public fun hashCode ()I
+	public synthetic fun newBuilder ()Lcom/squareup/wire/Message$Builder;
+	public synthetic fun newBuilder ()Ljava/lang/Void;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/talos/api/resource/definitions/network/LinkStatusSpec$Companion {
 }
 
 public final class dev/talos/api/resource/definitions/runtime/MachineStatusSpec : com/squareup/wire/Message {
