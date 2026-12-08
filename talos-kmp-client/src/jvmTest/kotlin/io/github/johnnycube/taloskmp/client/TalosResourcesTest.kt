@@ -5,6 +5,7 @@ import com.squareup.wire.Message
 import com.squareup.wire.ProtoWriter
 import cosi.resource.GetRequest
 import cosi.resource.ListRequest
+import cosi.resource.ListResponse
 import dev.talos.api.common.NetIP
 import dev.talos.api.common.NetIPPrefix
 import dev.talos.api.resource.definitions.block.DiskSpec
@@ -18,6 +19,8 @@ import dev.talos.api.resource.definitions.enums.NethelpersScope
 import dev.talos.api.resource.definitions.network.AddressStatusSpec
 import dev.talos.api.resource.definitions.network.LinkStatusSpec
 import kotlinx.coroutines.runBlocking
+import mockwebserver3.MockResponse
+import okhttp3.Headers.Companion.headersOf
 import okio.Buffer
 import okio.ByteString.Companion.toByteString
 import java.net.ServerSocket
@@ -272,6 +275,38 @@ class TalosResourcesTest {
             assertEquals(listOf("a", "b"), talos.resources("runtime", "Versions.runtime.talos.dev").map { it.metadata.id })
             assertEquals(emptyList(), talos.resources("runtime", "Volumes.block.talos.dev"))
         }
+    }
+
+    /** A List answer of [count] disks in one body, ended by [status] and [message]. */
+    private fun listOfDisks(count: Int, status: Int = 0, message: String? = null): MockResponse {
+        val body = Buffer()
+        repeat(count) {
+            val bytes = ListResponse(disk("d$it", DiskSpec(dev_path = "/dev/d$it"))).encode()
+            body.writeByte(0).writeInt(bytes.size).write(bytes)
+        }
+        val trailers = when (message) {
+            null -> headersOf("grpc-status", "$status")
+            else -> headersOf("grpc-status", "$status", "grpc-message", message)
+        }
+        return MockResponse.Builder().addHeader("content-type", "application/grpc").body(body).trailers(trailers).build()
+    }
+
+    @Test
+    fun `a list of 10,000 resources passes and one more is a protocol failure`() = runBlocking<Unit> {
+        apid.on("/cosi.resource.State/List") { listOfDisks(10_000) }
+        val talos = TalosClients.create(listOf(apid.endpoint), TestPki.pem(pki.ca), identity, callTimeout = 30.seconds)
+        talos.use {
+            assertEquals(10_000, it.resources("runtime", "Disks.block.talos.dev").size)
+            apid.on("/cosi.resource.State/List") { listOfDisks(10_001) }
+            assertFailsWith<TalosException.Protocol> { it.disks() }
+        }
+    }
+
+    @Test
+    fun `a list that fails after some resources is the failure, not a part of the list`() = runBlocking<Unit> {
+        apid.on("/cosi.resource.State/List") { listOfDisks(3, status = 13, message = "boom") }
+        val error = assertFailsWith<TalosException.Failed> { client().use { it.resources("runtime", "Disks.block.talos.dev") } }
+        assertEquals("INTERNAL" to "boom", error.status to error.message)
     }
 
     @Test
