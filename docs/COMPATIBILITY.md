@@ -75,6 +75,8 @@ replaces this with a recorded version per run.
    requests reach the node and pass or fail its role check as expected; **a reboot, shutdown or upgrade that a node
    carries out has never run against this library**, because Talos does none of them in docker. The answer of an
    accepted write (`actor_id`, `ack`) is decoded in the unit tests only. Not "tested": no result files are committed.
+   After these runs the test's guard was tightened (writes only to nodes in docker on 1.12 or newer, for every role,
+   where before `os:reader` alone was enough); in docker that sends the same writes, and it has not run live since.
 
 `ci.yml` does not set `TALOS_KMP_IT_TALOSCONFIG`, so the build skips the live test. The workflow
 `compatibility.yml` runs it against every supported minor, see "The test matrix".
@@ -87,9 +89,10 @@ a GitHub-hosted runner, with one control plane and one worker node, and runs `Li
 every node discovery lists (the etcd calls against every control plane node), so a result says which call works on
 which minor. One more test closes a client while it follows a log and fails on a warning in the log, and one asks
 for resources that are not there or not allowed (an unknown type, a missing resource, a secret, an unknown namespace)
-and checks the failure of each. The writes are sent to every node where they cannot change anything: with
-`os:reader`, as in the matrix, Talos refuses them for the role. With another role the test sends them only when every
-node runs in docker, where Talos refuses them in container mode, and is skipped against any other cluster.
+and checks the failure of each. The writes are sent only when every node runs in docker (platform `container`) and
+reports Talos 1.12 or newer: Talos refuses them there in container mode, after the role check, whatever the role.
+Against any other cluster the three tests are skipped, also with `os:reader`: Talos 1.6 to 1.11 run apid without
+RBAC unless it is turned on, so a reader certificate there may reboot.
 
 It runs every Monday on `main`, on every push to `main` that changes the library, its build or the test setup, and by
 hand ("Run workflow", with an optional branch, tag or commit). Not on pull requests: one run takes about 10 minutes
@@ -246,8 +249,8 @@ Built, see "The test matrix" above: `compatibility.yml` with `talosctl cluster c
 - **The test changed first.** `LiveTalosTest` has one test per call. It still skips when `TALOS_KMP_IT_TALOSCONFIG`
   is not set, so `./gradlew build` stays hermetic; in the matrix a skipped test fails the job.
 - **Role:** the matrix runs with an `os:reader` talosconfig, made from the cluster's admin talosconfig with
-  `talosctl config new --roles os:reader`. The writes (reboot, shutdown, upgrade) are refused to it, which the test
-  checks. The same tests with `os:operator` and `os:admin` ran by hand (5); the matrix does not run them yet.
+  `talosctl config new --roles os:reader`. The writes (reboot, shutdown, upgrade) are refused to it for its role,
+  which the test checks. The same tests with `os:operator` and `os:admin` ran by hand (5); the matrix does not run them yet.
 - **Fixtures:** none. The cluster is the fixture; the etcd calls run on the control plane node.
 - **The gate before a tag:** talos-kmp has no release workflow; its tags are made by hand, and poctos builds
   against the tag named in its `.github/talos-kmp-ref`. Until the library has a release workflow that calls
