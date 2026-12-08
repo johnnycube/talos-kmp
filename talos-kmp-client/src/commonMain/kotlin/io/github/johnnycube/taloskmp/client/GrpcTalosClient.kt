@@ -3,6 +3,7 @@ package io.github.johnnycube.taloskmp.client
 import com.squareup.wire.GrpcCall
 import com.squareup.wire.GrpcClient
 import com.squareup.wire.GrpcException
+import com.squareup.wire.GrpcMethod
 import com.squareup.wire.GrpcStatus
 import com.squareup.wire.GrpcStreamingCall
 import cosi.resource.GetRequest
@@ -18,8 +19,11 @@ import dev.talos.api.machine.EtcdMemberListRequest
 import dev.talos.api.machine.GrpcMachineServiceClient
 import dev.talos.api.machine.LogsRequest
 import dev.talos.api.machine.RebootRequest
+import dev.talos.api.machine.RebootResponse
 import dev.talos.api.machine.ShutdownRequest
+import dev.talos.api.machine.ShutdownResponse
 import dev.talos.api.machine.UpgradeRequest
+import dev.talos.api.machine.UpgradeResponse
 import dev.talos.api.resource.definitions.block.DiskSpec
 import dev.talos.api.resource.definitions.cluster.MemberSpec
 import dev.talos.api.resource.definitions.enums.RuntimeMachineStage
@@ -343,14 +347,14 @@ public class GrpcTalosClient(
                 RebootMode.POWERCYCLE -> RebootRequest.Mode.POWERCYCLE
             },
         )
-        return write(node, callTimeout, longAnswer = false, { GrpcMachineServiceClient(it).Reboot() }, request) { response ->
-            WriteAccepted(single(response.messages, node) { it.metadata }.actor_id, "")
+        return write(node, callTimeout, longAnswer = false, unknownIsRefusal = true, REBOOT, request) { response ->
+            WriteAccepted(only(response.messages, node) { it.metadata }.actor_id, "")
         }
     }
 
     override suspend fun shutdown(node: String, force: Boolean): WriteAccepted =
-        write(node, callTimeout, longAnswer = false, { GrpcMachineServiceClient(it).Shutdown() }, ShutdownRequest(force = force)) {
-            WriteAccepted(single(it.messages, node) { m -> m.metadata }.actor_id, "")
+        write(node, callTimeout, longAnswer = false, unknownIsRefusal = true, SHUTDOWN, ShutdownRequest(force = force)) {
+            WriteAccepted(only(it.messages, node) { m -> m.metadata }.actor_id, "")
         }
 
     override suspend fun upgrade(
@@ -374,8 +378,10 @@ public class GrpcTalosClient(
                 RebootMode.POWERCYCLE -> UpgradeRequest.RebootMode.POWERCYCLE
             },
         )
-        return write(node, timeout, longAnswer = true, { GrpcMachineServiceClient(it).Upgrade() }, request) { response ->
-            val message = single(response.messages, node) { it.metadata }
+        // A staged upgrade writes its image to the node's META before it can fail: an UNKNOWN then may have left
+        // that behind, and the next reboot installs it.
+        return write(node, timeout, longAnswer = true, unknownIsRefusal = !stage, UPGRADE, request) { response ->
+            val message = only(response.messages, node) { it.metadata }
             WriteAccepted(message.actor_id, message.ack)
         }
     }
@@ -681,17 +687,21 @@ public class GrpcTalosClient(
 
     /**
      * A write: sent at most once. It moves on to the next endpoint only when the transport says that the request did
-     * not leave ([RequestNotSentException], or a TLS version refused in the handshake); every other way it can fail
-     * without the node's answer is [TalosException.UnknownOutcome], and so is an answer that cannot be read.
+     * not leave ([RequestNotSentException], or a TLS version refused in the handshake). A status is a refusal only
+     * when it is one of [REFUSAL_STATUSES], or `UNKNOWN` with [unknownIsRefusal]; every other status, every other
+     * way the call can fail and an answer that cannot be read are [TalosException.UnknownOutcome].
      *
      * @param longAnswer use the transport's [TalosTransport.streams], which has no read or call timeout of its own:
      *   for a call the node answers only after minutes.
+     * @param unknownIsRefusal whether `UNKNOWN`, the status of a plain error of a Talos handler, means that nothing
+     *   happened: true for a call whose handler fails only before it acts.
      */
     private suspend fun <S : Any, R : Any> write(
         node: String,
         timeout: Duration,
         longAnswer: Boolean,
-        call: (GrpcClient) -> GrpcCall<S, R>,
+        unknownIsRefusal: Boolean,
+        method: GrpcMethod<S, R>,
         request: S,
         map: (R) -> WriteAccepted,
     ): WriteAccepted {
@@ -704,22 +714,23 @@ public class GrpcTalosClient(
             val endpoint = transport.endpoint
             val answer = try {
                 withTimeout(timeout) {
-                    val grpcCall = call(if (longAnswer) transport.streams else transport.calls)
+                    val grpcCall = (if (longAnswer) transport.streams else transport.calls).newCall(method)
                     grpcCall.requestMetadata = metadata
                     grpcCall.execute(request)
                 }
             } catch (e: TimeoutCancellationException) {
                 // A timeout the caller put around the call is the caller's, as for every call.
                 currentCoroutineContext().ensureActive()
-                throw TalosException.UnknownOutcome("$endpoint did not answer within $timeout; the write may have reached $node")
+                throw TalosException.UnknownOutcome(null, "$endpoint did not answer within $timeout; the write may have reached $node")
             } catch (e: CancellationException) {
                 throw e
             } catch (e: GrpcException) {
                 val failure = e.toTalosException(endpoint)
-                if (e.grpcStatus in UNKNOWN_OUTCOME_STATUSES) {
+                val refused = e.grpcStatus in REFUSAL_STATUSES || (unknownIsRefusal && e.grpcStatus == GrpcStatus.UNKNOWN)
+                if (!refused) {
                     throw TalosException.UnknownOutcome(
-                        "${e.grpcStatus.name} does not say whether $node acted on the write: ${failure.message}",
                         e.grpcStatus.name,
+                        "${e.grpcStatus.name} does not say whether $node acted on the write: ${failure.message}",
                         failure,
                     )
                 }
@@ -730,16 +741,18 @@ public class GrpcTalosClient(
                     e.isTlsVersionRefused() -> unreachable += tlsVersionUnsupported(endpoint, e)
                     e.isNotSent() -> unreachable += TalosException.Unavailable("cannot reach $endpoint: $why", e)
                     else -> throw TalosException.UnknownOutcome(
+                        null,
                         "the call to $endpoint broke after the write to $node may have left: $why",
-                        cause = TalosException.Unavailable("the call to $endpoint broke: $why", e),
+                        TalosException.Unavailable("the call to $endpoint broke: $why", e),
                     )
                 }
                 // Nothing left: the next endpoint may be reachable.
                 continue
             } catch (e: Exception) {
                 throw TalosException.UnknownOutcome(
+                    null,
                     "unexpected answer from $endpoint to the write to $node",
-                    cause = TalosException.Protocol("unexpected answer from $endpoint: ${e::class.simpleName}", e),
+                    TalosException.Protocol("unexpected answer from $endpoint: ${e::class.simpleName}", e),
                 )
             }
             preferred = index
@@ -748,7 +761,7 @@ public class GrpcTalosClient(
             } catch (e: TalosException) {
                 // The node answered OK, or a proxy reported a failure in the answer: either way, what the node did is
                 // not known for sure.
-                throw TalosException.UnknownOutcome("the answer of $node to the write cannot be trusted: ${e.message}", cause = e)
+                throw TalosException.UnknownOutcome(null, "the answer of $node to the write cannot be trusted: ${e.message}", e)
             }
         }
         throw unreachable.report()
@@ -756,7 +769,9 @@ public class GrpcTalosClient(
 
     private fun metadataFor(node: String?): Map<String, String> {
         if (node == null) return emptyMap()
-        require(node.isNotBlank() && node.none { it.isWhitespace() || it == ',' }) { "invalid node name" }
+        // Printable ASCII without a comma: a name or an address, never a list. Anything else could not even be sent
+        // as gRPC metadata, and a write would fail after it had been counted as sent.
+        require(node.isNotEmpty() && node.all { it in '!'..'~' && it != ',' }) { "invalid node name" }
         // apid proxies the call to this one node. "nodes" (plural) would fan out and aggregate.
         return mapOf("node" to node)
     }
@@ -806,17 +821,38 @@ private fun ListResponse.specBytes(): Long =
     (resource?.spec?.proto_spec?.size ?: 0).toLong() + (resource?.spec?.yaml_spec?.length ?: 0)
 
 /**
- * The statuses that do not say whether the node acted on a write: a deadline, a connection lost on the way between
- * apid and the node, a call cancelled, an error of the transport. Every other status is the node's answer, given
- * before it acted (a role, a precondition, a failed check of the request).
+ * The statuses that are the node's refusal of a write, given before it acted: the role, the client certificate, a
+ * precondition such as container mode, an invalid request, a call or node the server does not have. Every other
+ * status leaves the outcome of a write unknown (`UNKNOWN` aside for some calls, see `write`): a deadline, a connection
+ * lost between apid and the node, a call cancelled, an error of the transport, and statuses that Talos does not use
+ * for these calls (`RESOURCE_EXHAUSTED`, `ABORTED`, ...), whose meaning for them nobody checked.
  */
-private val UNKNOWN_OUTCOME_STATUSES = setOf(
-    GrpcStatus.DEADLINE_EXCEEDED,
-    GrpcStatus.UNAVAILABLE,
-    GrpcStatus.CANCELLED,
-    GrpcStatus.INTERNAL,
-    GrpcStatus.DATA_LOSS,
+private val REFUSAL_STATUSES = setOf(
+    GrpcStatus.PERMISSION_DENIED,
+    GrpcStatus.UNAUTHENTICATED,
+    GrpcStatus.FAILED_PRECONDITION,
+    GrpcStatus.INVALID_ARGUMENT,
+    GrpcStatus.UNIMPLEMENTED,
+    GrpcStatus.NOT_FOUND,
 )
+
+/**
+ * The write methods of `machine.MachineService`. They are built here, not generated into `GrpcMachineServiceClient`
+ * of talos-kmp-api, so that nothing public sends a write around `GrpcTalosClient.write` and its rules.
+ */
+private val REBOOT = GrpcMethod("/machine.MachineService/Reboot", RebootRequest.ADAPTER, RebootResponse.ADAPTER)
+private val SHUTDOWN = GrpcMethod("/machine.MachineService/Shutdown", ShutdownRequest.ADAPTER, ShutdownResponse.ADAPTER)
+private val UPGRADE = GrpcMethod("/machine.MachineService/Upgrade", UpgradeRequest.ADAPTER, UpgradeResponse.ADAPTER)
+
+/**
+ * The one message of the answer to a write, which apid sends for a call to one node; none or more than one is
+ * [TalosException.Protocol]. An error in its metadata is [TalosException.Failed], as in [single].
+ */
+@Suppress("DEPRECATION")
+private fun <M> only(messages: List<M>, node: String, metadata: (M) -> Metadata?): M {
+    if (messages.size != 1) throw TalosException.Protocol("the answer for $node has ${messages.size} messages, not one")
+    return single(messages, node, metadata)
+}
 
 /** Whether the transport says that the request did not leave. */
 private fun IOException.isNotSent(): Boolean =

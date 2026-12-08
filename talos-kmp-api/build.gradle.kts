@@ -38,9 +38,14 @@ wire {
         "machine.MachineService#Logs",
         "machine.MachineService#LogsContainers",
         "machine.MachineService#Dmesg",
-        "machine.MachineService#Reboot",
-        "machine.MachineService#Shutdown",
-        "machine.MachineService#Upgrade",
+        // The writes: their messages only. The client builds their calls itself, so the generated
+        // GrpcMachineServiceClient has no write method that would go around the client's rules.
+        "machine.RebootRequest",
+        "machine.RebootResponse",
+        "machine.ShutdownRequest",
+        "machine.ShutdownResponse",
+        "machine.UpgradeRequest",
+        "machine.UpgradeResponse",
         "cosi.resource.State#Get",
         "cosi.resource.State#List",
         "talos.resource.definitions.runtime.MachineStatusSpec",

@@ -694,7 +694,7 @@ sealed class io.github.johnnycube.taloskmp.client/TalosException : kotlin/Except
     }
 
     final class UnknownOutcome : io.github.johnnycube.taloskmp.client/TalosException { // io.github.johnnycube.taloskmp.client/TalosException.UnknownOutcome|null[0]
-        constructor <init>(kotlin/String, kotlin/String? = ..., kotlin/Throwable? = ...) // io.github.johnnycube.taloskmp.client/TalosException.UnknownOutcome.<init>|<init>(kotlin.String;kotlin.String?;kotlin.Throwable?){}[0]
+        constructor <init>(kotlin/String?, kotlin/String, kotlin/Throwable? = ...) // io.github.johnnycube.taloskmp.client/TalosException.UnknownOutcome.<init>|<init>(kotlin.String?;kotlin.String;kotlin.Throwable?){}[0]
 
         final val status // io.github.johnnycube.taloskmp.client/TalosException.UnknownOutcome.status|{}status[0]
             final fun <get-status>(): kotlin/String? // io.github.johnnycube.taloskmp.client/TalosException.UnknownOutcome.status.<get-status>|<get-status>(){}[0]

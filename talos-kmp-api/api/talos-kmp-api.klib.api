@@ -27,13 +27,6 @@ open annotation class dev.talos.api.common/RemoveDeprecatedMessageOption : kotli
         final fun <get-value>(): kotlin/String // dev.talos.api.common/RemoveDeprecatedMessageOption.value.<get-value>|<get-value>(){}[0]
 }
 
-open annotation class dev.talos.api.common/RemoveDeprecatedMethodOption : kotlin/Annotation { // dev.talos.api.common/RemoveDeprecatedMethodOption|null[0]
-    constructor <init>(kotlin/String) // dev.talos.api.common/RemoveDeprecatedMethodOption.<init>|<init>(kotlin.String){}[0]
-
-    final val value // dev.talos.api.common/RemoveDeprecatedMethodOption.value|{}value[0]
-        final fun <get-value>(): kotlin/String // dev.talos.api.common/RemoveDeprecatedMethodOption.value.<get-value>|<get-value>(){}[0]
-}
-
 final enum class dev.talos.api.common/ContainerDriver : com.squareup.wire/WireEnum, kotlin/Enum<dev.talos.api.common/ContainerDriver> { // dev.talos.api.common/ContainerDriver|null[0]
     enum entry CONTAINERD // dev.talos.api.common/ContainerDriver.CONTAINERD|null[0]
     enum entry CRI // dev.talos.api.common/ContainerDriver.CRI|null[0]
@@ -374,10 +367,7 @@ abstract interface dev.talos.api.machine/MachineServiceClient : com.squareup.wir
     abstract fun Logs(): com.squareup.wire/GrpcStreamingCall<dev.talos.api.machine/LogsRequest, dev.talos.api.common/Data> // dev.talos.api.machine/MachineServiceClient.Logs|Logs(){}[0]
     abstract fun LogsContainers(): com.squareup.wire/GrpcCall<kotlin/Unit, dev.talos.api.machine/LogsContainersResponse> // dev.talos.api.machine/MachineServiceClient.LogsContainers|LogsContainers(){}[0]
     abstract fun Memory(): com.squareup.wire/GrpcCall<kotlin/Unit, dev.talos.api.machine/MemoryResponse> // dev.talos.api.machine/MachineServiceClient.Memory|Memory(){}[0]
-    abstract fun Reboot(): com.squareup.wire/GrpcCall<dev.talos.api.machine/RebootRequest, dev.talos.api.machine/RebootResponse> // dev.talos.api.machine/MachineServiceClient.Reboot|Reboot(){}[0]
     abstract fun ServiceList(): com.squareup.wire/GrpcCall<kotlin/Unit, dev.talos.api.machine/ServiceListResponse> // dev.talos.api.machine/MachineServiceClient.ServiceList|ServiceList(){}[0]
-    abstract fun Shutdown(): com.squareup.wire/GrpcCall<dev.talos.api.machine/ShutdownRequest, dev.talos.api.machine/ShutdownResponse> // dev.talos.api.machine/MachineServiceClient.Shutdown|Shutdown(){}[0]
-    abstract fun Upgrade(): com.squareup.wire/GrpcCall<dev.talos.api.machine/UpgradeRequest, dev.talos.api.machine/UpgradeResponse> // dev.talos.api.machine/MachineServiceClient.Upgrade|Upgrade(){}[0]
     abstract fun Version(): com.squareup.wire/GrpcCall<kotlin/Unit, dev.talos.api.machine/VersionResponse> // dev.talos.api.machine/MachineServiceClient.Version|Version(){}[0]
 }
 
@@ -849,10 +839,7 @@ final class dev.talos.api.machine/GrpcMachineServiceClient : dev.talos.api.machi
     final fun Logs(): com.squareup.wire/GrpcStreamingCall<dev.talos.api.machine/LogsRequest, dev.talos.api.common/Data> // dev.talos.api.machine/GrpcMachineServiceClient.Logs|Logs(){}[0]
     final fun LogsContainers(): com.squareup.wire/GrpcCall<kotlin/Unit, dev.talos.api.machine/LogsContainersResponse> // dev.talos.api.machine/GrpcMachineServiceClient.LogsContainers|LogsContainers(){}[0]
     final fun Memory(): com.squareup.wire/GrpcCall<kotlin/Unit, dev.talos.api.machine/MemoryResponse> // dev.talos.api.machine/GrpcMachineServiceClient.Memory|Memory(){}[0]
-    final fun Reboot(): com.squareup.wire/GrpcCall<dev.talos.api.machine/RebootRequest, dev.talos.api.machine/RebootResponse> // dev.talos.api.machine/GrpcMachineServiceClient.Reboot|Reboot(){}[0]
     final fun ServiceList(): com.squareup.wire/GrpcCall<kotlin/Unit, dev.talos.api.machine/ServiceListResponse> // dev.talos.api.machine/GrpcMachineServiceClient.ServiceList|ServiceList(){}[0]
-    final fun Shutdown(): com.squareup.wire/GrpcCall<dev.talos.api.machine/ShutdownRequest, dev.talos.api.machine/ShutdownResponse> // dev.talos.api.machine/GrpcMachineServiceClient.Shutdown|Shutdown(){}[0]
-    final fun Upgrade(): com.squareup.wire/GrpcCall<dev.talos.api.machine/UpgradeRequest, dev.talos.api.machine/UpgradeResponse> // dev.talos.api.machine/GrpcMachineServiceClient.Upgrade|Upgrade(){}[0]
     final fun Version(): com.squareup.wire/GrpcCall<kotlin/Unit, dev.talos.api.machine/VersionResponse> // dev.talos.api.machine/GrpcMachineServiceClient.Version|Version(){}[0]
 }
 

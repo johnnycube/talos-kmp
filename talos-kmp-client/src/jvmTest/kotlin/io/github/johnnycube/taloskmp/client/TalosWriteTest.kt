@@ -7,10 +7,14 @@ import dev.talos.api.machine.RebootResponse
 import dev.talos.api.machine.ShutdownRequest
 import dev.talos.api.machine.UpgradeRequest
 import dev.talos.api.machine.UpgradeResponse
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.withTimeout
 import mockwebserver3.MockResponse
 import java.net.ServerSocket
 import java.util.concurrent.TimeUnit
@@ -135,13 +139,15 @@ class TalosWriteTest {
     fun `a write without exactly one node is refused before any call`() = runBlocking<Unit> {
         apid.writes(FakeWrites())
         client().use { talos ->
-            for (node in listOf("", " ", "a,b", "a b", "n1\n")) {
+            for (node in listOf("", " ", "a,b", "a b", "n1\n", "nöde", "n1\u0000", "n1\u007f", "\u202en1")) {
                 assertFailsWith<IllegalArgumentException> { talos.reboot(node) }
                 assertFailsWith<IllegalArgumentException> { talos.shutdown(node) }
                 assertFailsWith<IllegalArgumentException> { talos.upgrade(node, "img") }
             }
             assertFailsWith<IllegalArgumentException> { talos.upgrade("n1", " ") }
             assertFailsWith<IllegalArgumentException> { talos.upgrade("n1", "img", timeout = Duration.ZERO) }
+            // The same rule for a read, which names its node the same way.
+            assertFailsWith<IllegalArgumentException> { talos.version("nöde") }
         }
         assertTrue(apid.requests.isEmpty())
     }
@@ -194,13 +200,51 @@ class TalosWriteTest {
     }
 
     @Test
-    fun `a status that does not say whether the node acted is an unknown outcome`() = runBlocking<Unit> {
-        // DEADLINE_EXCEEDED, UNAVAILABLE, CANCELLED, INTERNAL, DATA_LOSS.
-        for ((code, name) in listOf(4 to "DEADLINE_EXCEEDED", 14 to "UNAVAILABLE", 1 to "CANCELLED", 13 to "INTERNAL", 15 to "DATA_LOSS")) {
-            apid.on(FakeWrites.REBOOT) { FakeApid.status(code, "connection error: desc = transport: error reading from server: EOF") }
-            val unknown = assertFailsWith<TalosException.UnknownOutcome> { client().use { it.reboot("n1") } }
-            assertEquals(name, unknown.status)
-            assertIs<TalosException>(unknown.cause)
+    fun `only a status Talos gives before it acts is a refusal`() = runBlocking<Unit> {
+        val refusals = listOf(
+            7 to "PERMISSION_DENIED",
+            16 to "UNAUTHENTICATED",
+            9 to "FAILED_PRECONDITION",
+            3 to "INVALID_ARGUMENT",
+            12 to "UNIMPLEMENTED",
+            5 to "NOT_FOUND",
+        )
+        val unknown = listOf(
+            4 to "DEADLINE_EXCEEDED", 14 to "UNAVAILABLE", 1 to "CANCELLED", 13 to "INTERNAL", 15 to "DATA_LOSS",
+            8 to "RESOURCE_EXHAUSTED", 10 to "ABORTED", 6 to "ALREADY_EXISTS", 11 to "OUT_OF_RANGE",
+        )
+        client().use { talos ->
+            for ((code, name) in refusals + unknown) {
+                for (method in listOf(FakeWrites.REBOOT, FakeWrites.SHUTDOWN, FakeWrites.UPGRADE)) {
+                    apid.on(method) { FakeApid.status(code, "$name from the node") }
+                }
+                for (write in listOf<suspend () -> Unit>({
+                    talos.reboot("n1")
+                }, { talos.shutdown("n1") }, { talos.upgrade("n1", "img") })) {
+                    val failure = assertIs<TalosException>(runCatching { write() }.exceptionOrNull())
+                    if ((code to name) in refusals) {
+                        assertTrue(failure !is TalosException.UnknownOutcome, "$name is a refusal: $failure")
+                    } else {
+                        assertEquals(name, assertIs<TalosException.UnknownOutcome>(failure, name).status)
+                        assertIs<TalosException>(failure.cause)
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `UNKNOWN is a refusal except for a staged upgrade`() = runBlocking<Unit> {
+        // The status of a plain Go error of a Talos handler. A staged upgrade writes its image to META before it can
+        // fail, and the next reboot would install it.
+        for (method in listOf(FakeWrites.REBOOT, FakeWrites.SHUTDOWN, FakeWrites.UPGRADE)) {
+            apid.on(method) { FakeApid.status(2, "error adding staged upgrade install options tag") }
+        }
+        client().use { talos ->
+            assertEquals("UNKNOWN", assertFailsWith<TalosException.Failed> { talos.reboot("n1") }.status)
+            assertEquals("UNKNOWN", assertFailsWith<TalosException.Failed> { talos.shutdown("n1") }.status)
+            assertEquals("UNKNOWN", assertFailsWith<TalosException.Failed> { talos.upgrade("n1", "img") }.status)
+            assertEquals("UNKNOWN", assertFailsWith<TalosException.UnknownOutcome> { talos.upgrade("n1", "img", stage = true) }.status)
         }
     }
 
@@ -241,12 +285,26 @@ class TalosWriteTest {
     }
 
     @Test
-    fun `the caller's own timeout around a write stays the caller's`() = runBlocking<Unit> {
+    fun `a write the caller cancels after it was sent stays the caller's cancellation`() = runBlocking<Unit> {
+        val arrived = CompletableDeferred<Unit>()
         apid.on(FakeWrites.REBOOT) {
+            arrived.complete(Unit)
             FakeApid.ok(RebootResponse(listOf(Reboot(actor_id = "a")))).newBuilder().headersDelay(3, TimeUnit.SECONDS).build()
         }
         client(callTimeout = 20.seconds).use { talos ->
-            assertNull(withTimeoutOrNull(300.milliseconds) { talos.reboot("n1") })
+            var thrown: Throwable? = null
+            val reboot = launch(Dispatchers.Default) {
+                try {
+                    talos.reboot("n1")
+                } catch (e: Throwable) {
+                    thrown = e
+                    throw e
+                }
+            }
+            // Cancelled only once the request is at the server, so the write is under way.
+            withTimeout(10.seconds) { arrived.await() }
+            reboot.cancelAndJoin()
+            assertIs<CancellationException>(thrown, "$thrown")
         }
         assertEquals(1, apid.requests.size)
     }
@@ -325,5 +383,12 @@ class TalosWriteTest {
         assertEquals(false, http!!.retryOnConnectionFailure)
         assertEquals(false, http!!.followRedirects)
         assertEquals(false, http!!.followSslRedirects)
+    }
+
+    @Test
+    fun `an answer with more than one message is an unknown outcome`() = runBlocking<Unit> {
+        apid.answer(FakeWrites.REBOOT, RebootResponse(listOf(Reboot(actor_id = "a"), Reboot(actor_id = "b"))))
+        val unknown = assertFailsWith<TalosException.UnknownOutcome> { client().use { it.reboot("n1") } }
+        assertIs<TalosException.Protocol>(unknown.cause)
     }
 }

@@ -89,18 +89,22 @@ import kotlin.time.Duration
  * - **Accepted is not done.** Talos answers as soon as it has started the action ([WriteAccepted]); the action runs
  *   on the node afterwards. [upgrade] answers later than the others: the node first pulls and checks the image and,
  *   on a control plane node, the health of etcd.
- * - **At most once.** The library never repeats a write. It moves on to the next endpoint only when the request
- *   certainly did not leave: the endpoint could not be reached or its TLS handshake failed
- *   ([TalosException.Unavailable] when none could). With a `GrpcClient` built elsewhere than in `TalosClients`, the
- *   library cannot tell that, and every transport failure of a write is an unknown outcome.
- * - **Three kinds of result.** A [WriteAccepted]: the node took the write. A [TalosException] other than
- *   [TalosException.UnknownOutcome]: it did not, and nothing happened ([TalosException.PermissionDenied],
- *   [TalosException.Failed] with the node's reason, such as `FAILED_PRECONDITION` "method is not supported in
- *   container mode" from a node in docker, [TalosException.Unavailable]). [TalosException.UnknownOutcome]: a timeout,
- *   a connection that broke after the request was on its way, or a status that does not say; the write may or may
- *   not have happened. Show it as such, never as a success or a failure, and do not repeat it before looking at the
- *   node. A coroutine cancelled while its write is under way leaves the same uncertainty; the cancellation is
- *   rethrown as it is.
+ * - **At most once.** The library never repeats a write, and the JVM transport never sends one request twice (no
+ *   redirects, no retries of OkHttp's own). A write moves on to the next endpoint only when the request certainly
+ *   did not leave: the endpoint could not be reached or its TLS handshake failed ([TalosException.Unavailable] when
+ *   none could). With a `GrpcClient` built elsewhere than in `TalosClients`, the library cannot tell that, and every
+ *   transport failure of a write is an unknown outcome; such a client must not redirect or retry by itself either.
+ * - **Three kinds of result.** A [WriteAccepted]: the node took the write. A refusal, and nothing happened: a status
+ *   that Talos gives before it acts, `PERMISSION_DENIED` ([TalosException.PermissionDenied]), `UNAUTHENTICATED`,
+ *   `NOT_FOUND`, and as [TalosException.Failed] `FAILED_PRECONDITION` (such as "method is not supported in container
+ *   mode" from a node in docker), `INVALID_ARGUMENT`, `UNIMPLEMENTED`, and `UNKNOWN`, the status of a plain error of a
+ *   Talos handler, except for a staged upgrade; or [TalosException.Unavailable] when no endpoint could be reached.
+ *   [TalosException.UnknownOutcome] for everything else: a timeout, a call that broke after the request was on its
+ *   way, any other status (`UNAVAILABLE`, `DEADLINE_EXCEEDED`, `INTERNAL`, `RESOURCE_EXHAUSTED`, ...), `UNKNOWN` for a
+ *   staged upgrade (Talos may have recorded the staged image before it failed), an answer that cannot be read. The
+ *   write may or may not have happened. Show it as such, never as a success or a failure, and do not repeat it before
+ *   looking at the node. A coroutine cancelled while its write is under way leaves the same uncertainty; the
+ *   cancellation is rethrown as it is.
  * - **Following it.** Poll [machineStatus], every few seconds: the stage goes from [MachineStage.RUNNING] to
  *   [MachineStage.REBOOTING], [MachineStage.SHUTTING_DOWN] or [MachineStage.UPGRADING], then the node cannot be
  *   reached ([TalosException.Unavailable], [TalosException.DeadlineExceeded]), then it is [MachineStage.BOOTING] and
@@ -221,7 +225,7 @@ public interface TalosClient : AutoCloseable {
      *
      * Needs `os:operator` or `os:admin`.
      *
-     * @throws IllegalArgumentException for a blank [node] or one with whitespace or a comma, before any call.
+     * @throws IllegalArgumentException for a [node] that is empty or has a character other than printable ASCII, or a comma, before any call.
      * @throws TalosException.UnknownOutcome when it cannot be told whether the node took the request.
      */
     public suspend fun reboot(node: String, mode: RebootMode = RebootMode.DEFAULT): WriteAccepted
@@ -233,7 +237,7 @@ public interface TalosClient : AutoCloseable {
      * Needs `os:operator` or `os:admin`.
      *
      * @param force power off without cordoning and draining the Kubernetes node first.
-     * @throws IllegalArgumentException for a blank [node] or one with whitespace or a comma, before any call.
+     * @throws IllegalArgumentException for a [node] that is empty or has a character other than printable ASCII, or a comma, before any call.
      * @throws TalosException.UnknownOutcome when it cannot be told whether the node took the request.
      */
     public suspend fun shutdown(node: String, force: Boolean = false): WriteAccepted
@@ -261,7 +265,7 @@ public interface TalosClient : AutoCloseable {
      * @param rebootMode how the node restarts into the new release.
      * @param timeout how long the node may take to answer. It answers after it has pulled the image, which may
      *   take minutes on a slow link. When the time is up, the call is [TalosException.UnknownOutcome].
-     * @throws IllegalArgumentException for a blank [node] or one with whitespace or a comma, a blank [image] or a
+     * @throws IllegalArgumentException for a [node] that is empty or has a character other than printable ASCII, or a comma, a blank [image] or a
      *   [timeout] that is not positive, before any call.
      * @throws TalosException.UnknownOutcome when it cannot be told whether the node took the request.
      */

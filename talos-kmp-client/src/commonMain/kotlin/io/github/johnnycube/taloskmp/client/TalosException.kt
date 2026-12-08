@@ -70,16 +70,21 @@ public sealed class TalosException(message: String, cause: Throwable? = null) : 
 
     /**
      * A write ([TalosClient.reboot], [TalosClient.shutdown], [TalosClient.upgrade]) may have been carried out, or
-     * not: the request may have reached the node, and no answer says what became of it. The call timed out, the
-     * connection broke after the request was on its way, or the node or a proxy in between answered with a status
-     * that does not say whether the node acted ([status]: `DEADLINE_EXCEEDED`, `UNAVAILABLE`, `CANCELLED`,
-     * `INTERNAL`, `DATA_LOSS`; null for a timeout or a broken connection). [cause] is the failure as a read call
-     * would have reported it.
+     * not: the request may have reached the node, and no answer says what became of it.
+     *
+     * - A timeout: [status] and [cause] are null.
+     * - A call that broke after its request may have left, or that OkHttp would have sent a second time: [status]
+     *   is null, [cause] the [Unavailable] a read would have reported.
+     * - A status that is not a refusal given before the node acted (see "Writes" in [TalosClient]): [status] is its
+     *   name, for example `UNAVAILABLE`, `DEADLINE_EXCEEDED` or `INTERNAL`, [cause] the failure a read would have
+     *   reported.
+     * - An answer that cannot be trusted (none, more than one message, an error in its metadata): [status] is null,
+     *   [cause] the [Protocol] or [Failed].
      *
      * Neither success nor failure. The library never repeats a write; a consumer that does so blindly may reboot a
-     * node twice. Look at the node first: see "Writes" in [TalosClient].
+     * node twice. Look at the node first: see "Writes" in [TalosClient]. [status] comes first, as in [Failed].
      */
-    public class UnknownOutcome(message: String, public val status: String? = null, cause: Throwable? = null) :
+    public class UnknownOutcome(public val status: String?, message: String, cause: Throwable? = null) :
         TalosException(message, cause)
 }
 

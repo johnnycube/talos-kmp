@@ -283,10 +283,6 @@ public abstract interface annotation class dev/talos/api/common/RemoveDeprecated
 	public abstract fun value ()Ljava/lang/String;
 }
 
-public abstract interface annotation class dev/talos/api/common/RemoveDeprecatedMethodOption : java/lang/annotation/Annotation {
-	public abstract fun value ()Ljava/lang/String;
-}
-
 public final class dev/talos/api/machine/DmesgRequest : com/squareup/wire/Message {
 	public static final field ADAPTER Lcom/squareup/wire/ProtoAdapter;
 	public static final field Companion Ldev/talos/api/machine/DmesgRequest$Companion;
@@ -486,10 +482,7 @@ public final class dev/talos/api/machine/GrpcMachineServiceClient : dev/talos/ap
 	public fun Logs ()Lcom/squareup/wire/GrpcStreamingCall;
 	public fun LogsContainers ()Lcom/squareup/wire/GrpcCall;
 	public fun Memory ()Lcom/squareup/wire/GrpcCall;
-	public fun Reboot ()Lcom/squareup/wire/GrpcCall;
 	public fun ServiceList ()Lcom/squareup/wire/GrpcCall;
-	public fun Shutdown ()Lcom/squareup/wire/GrpcCall;
-	public fun Upgrade ()Lcom/squareup/wire/GrpcCall;
 	public fun Version ()Lcom/squareup/wire/GrpcCall;
 }
 
@@ -644,10 +637,7 @@ public abstract interface class dev/talos/api/machine/MachineServiceClient : com
 	public abstract fun Logs ()Lcom/squareup/wire/GrpcStreamingCall;
 	public abstract fun LogsContainers ()Lcom/squareup/wire/GrpcCall;
 	public abstract fun Memory ()Lcom/squareup/wire/GrpcCall;
-	public abstract fun Reboot ()Lcom/squareup/wire/GrpcCall;
 	public abstract fun ServiceList ()Lcom/squareup/wire/GrpcCall;
-	public abstract fun Shutdown ()Lcom/squareup/wire/GrpcCall;
-	public abstract fun Upgrade ()Lcom/squareup/wire/GrpcCall;
 	public abstract fun Version ()Lcom/squareup/wire/GrpcCall;
 }
 
