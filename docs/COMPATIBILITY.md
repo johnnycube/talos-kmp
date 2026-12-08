@@ -1,6 +1,6 @@
 # Compatibility
 
-Which talos-kmp version can talk to which Talos version. As of 7 December 2026.
+Which talos-kmp version can talk to which Talos version. As of 8 December 2026.
 
 A cell has one of three states:
 
@@ -19,7 +19,7 @@ A cell has one of three states:
 | 0.1.0 | not supported | expected (?) | expected (?) | expected (1) |
 | 0.1.1 | not supported | expected (?) | expected (?) | expected (2) |
 | 0.2.0 | not supported | tested (3) | tested (3) | tested (3) |
-| next (`main`) | not supported | expected (?) | expected (?) | expected |
+| next (`main`) | not supported | expected (?) (4) | expected (?) (4) | expected (4) |
 
 The row of 0.2.0 is the first with "tested" cells: a run of the test matrix on GitHub, with its result files
 committed (3). The cells of 0.1.0 and 0.1.1 have no recorded run.
@@ -30,7 +30,8 @@ this repository has met: the vendored protocol files and `talosctl` on the devel
 December 2026 it is also the newest Talos minor released (release tags of the upstream repository); the workflow
 warns when a newer one appears.
 
-1.12 and 1.13 are "expected (?)" because since when Talos has each call and resource type below was not looked up.
+1.12 and 1.13 are "expected (?)" because since when Talos has each call and resource type below was not looked up,
+except for the resource types of the resource calls (4).
 
 1. 0.1.0 on 1.14: `LiveTalosTest` (`talos-kmp-client`, `jvmTest`) ran by hand against a throwaway docker cluster,
    and one call failed: `machineStatus`, fixed in 0.1.1. The test runs every call of the client against every node
@@ -56,6 +57,13 @@ replaces this with a recorded version per run.
    12194ea6d95e07041b31c1526b1360e1012f1ee5 1.12 1.13 1.14` prints the summary from them. The push of the release
    commit to `main` starts the matrix again, on that commit: its green run is the gate for the tag (see "Plan").
 
+4. next on 1.12, 1.13 and 1.14, the resource calls: their resource types and the fields the client decodes were
+   looked up in the Talos sources of v1.12.12, v1.13.13 and v1.14.7 (see "What decides compatibility"), and
+   `LiveTalosTest` with its tests of the resource calls passed by hand, all 19 tests, against a throwaway docker
+   cluster of each (one control plane, one worker, `os:reader`, the `talosctl` and image of the table below; the
+   nodes reported v1.12.12, v1.13.13 and v1.14.7), on 8 December 2026. Not "tested": no result files are committed.
+   A node in docker has no disks, so `disks` returned an empty list on each: a disk is decoded in the unit tests only.
+
 `ci.yml` does not set `TALOS_KMP_IT_TALOSCONFIG`, so the build skips the live test. The workflow
 `compatibility.yml` runs it against every supported minor, see "The test matrix".
 
@@ -65,7 +73,9 @@ replaces this with a recorded version per run.
 a GitHub-hosted runner, with one control plane and one worker node, and runs `LiveTalosTest` (`talos-kmp-client`,
 `jvmTest`) against it with an `os:reader` talosconfig. The test has one test per call of the client, each against
 every node discovery lists (the etcd calls against every control plane node), so a result says which call works on
-which minor. One more test closes a client while it follows a log and fails on a warning in the log.
+which minor. One more test closes a client while it follows a log and fails on a warning in the log, and one asks
+for resources that are not there or not allowed (an unknown type, a missing resource, a secret, an unknown namespace)
+and checks the failure of each.
 
 It runs every Monday on `main`, on every push to `main` that changes the library, its build or the test setup, and by
 hand ("Run workflow", with an optional branch, tag or commit). Not on pull requests: one run takes about 10 minutes
@@ -164,13 +174,19 @@ What the library asks of a Talos machine. Since when Talos has each call or reso
 | `machine.MachineService/LoadAvg` | `loadAverage` | |
 | `machine.MachineService/EtcdMemberList` | `etcdMembers` | Control plane nodes only |
 | `machine.MachineService/EtcdStatus` | `etcdStatus` | Control plane nodes only |
-| `cosi.resource.State/Get` through apid | `machineStatus` | The `Get` and `List` subset of the COSI `State` service, written against `cosi-project/runtime` v1.16.3 |
-| `cosi.resource.State/List` through apid | `clusterMembers` | A server stream, read to its end |
+| `cosi.resource.State/Get` through apid | `machineStatus`, `resource`; the check of an unknown type | The `Get` and `List` subset of the COSI `State` service, written against `cosi-project/runtime` v1.16.3 |
+| `cosi.resource.State/List` through apid | `clusterMembers`, `disks`, `networkLinks`, `networkAddresses`, `mounts`, `resources` | A server stream, read to its end |
+| apid's answers for resources | `resource`, `resources` and the typed resource calls | Seen on v1.12.12, v1.13.13 and v1.14.7 with `os:reader` (8 December 2026): a type apid does not know is `PERMISSION_DENIED` "resource type ... is not supported" for `Get` and `List`, a namespace it does not have `PERMISSION_DENIED` "namespace ... is not supported", a secret `PERMISSION_DENIED` "not authorized", a missing resource `NOT_FOUND`. The client tells an unknown type from the others by its resource definition and throws `UnknownResourceType` |
+| Resource type `ResourceDefinitions.meta.cosi.dev`, namespace `meta`, id the type in lower case | The check of an unknown type | Read only after a `PERMISSION_DENIED` or `NOT_FOUND` for a resource; a failure of the check leaves the first answer as it was |
 | `machine.MachineService/Logs` | `logs` | A server stream of chunks; with `follow` it stays open. Asked with namespace `system` and the containerd driver. The library relies on `tail_lines`: negative for everything, 0 for no old line |
 | `machine.MachineService/Dmesg` | `dmesg` | A server stream, with `follow` and `tail` |
 | `machine.MachineService/LogsContainers` | `logIds` | |
 | Resource type `MachineStatuses.runtime.talos.dev`, namespace `runtime`, id `machine` | `machineStatus` | Decoded as `MachineStatusSpec`: stage, ready, unmet conditions |
 | Resource type `Members.cluster.talos.dev`, namespace `cluster` | `clusterMembers` | Decoded as `MemberSpec`. Needs cluster discovery to be on |
+| Resource type `Disks.block.talos.dev`, namespace `runtime` | `disks` | Decoded as `DiskSpec`. `firmware_version` is new in v1.14 (`Disk.firmwareVersion` null before). A node in docker has no disks |
+| Resource type `LinkStatuses.net.talos.dev`, namespace `network` | `networkLinks` | Decoded as `LinkStatusSpec`, without the settings of bond, bridge, VLAN, VRF, veth and WireGuard links |
+| Resource type `AddressStatuses.net.talos.dev`, namespace `network` | `networkAddresses` | Decoded as `AddressStatusSpec` |
+| Resource type `MountStatuses.block.talos.dev`, namespace `runtime` | `mounts` | Decoded as the block `MountStatusSpec` (`talosctl get mountstatus`). The filesystem types `virtiofs` (v1.13) and `btrfs` (v1.14) are new. `MountStatuses.runtime.talos.dev` (`talosctl get mounts`) is a copy of some of them that Talos keeps for older consumers; the library does not read it |
 | Roles in the client certificate | Every call | Talos decides per call which role may make it. poctos's live test ran with an `os:reader` talosconfig; which of the calls above a given Talos minor allows to `os:reader` is for the test matrix to record |
 
 Known from the vendored files, for the write calls of the roadmap: `machine.MachineService/Upgrade` is marked
