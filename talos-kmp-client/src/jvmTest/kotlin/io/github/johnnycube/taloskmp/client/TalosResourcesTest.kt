@@ -278,18 +278,20 @@ class TalosResourcesTest {
     fun `a type the node does not know is UnknownResourceType, for get, list and a typed call`() = runBlocking<Unit> {
         serve()
         client().use { talos ->
-            val get = assertFailsWith<TalosException.UnknownResourceType> { talos.resource("runtime", "Nope.talos.dev", "x") }
+            val get = assertFailsWith<TalosException.UnknownResourceType> { talos.resource("runtime", "Nope.talos.dev", "x", node = "n1") }
             assertEquals("Nope.talos.dev", get.type)
             assertEquals("resource type \"Nope.talos.dev\" is not supported", get.message)
-            assertFailsWith<TalosException.UnknownResourceType> { talos.resources("runtime", "Nope.talos.dev") }
+            assertFailsWith<TalosException.UnknownResourceType> { talos.resources("runtime", "Nope.talos.dev", node = "n1") }
             // A node of a Talos version without the type.
-            assertEquals("Disks.block.talos.dev", assertFailsWith<TalosException.UnknownResourceType> { talos.disks() }.type)
+            assertEquals("Disks.block.talos.dev", assertFailsWith<TalosException.UnknownResourceType> { talos.disks("n1") }.type)
         }
-        // Each failure looked the definition up by the type in lower case.
+        // Each failure looked the definition up by the type in lower case, on the node the call was for.
         assertEquals(
             listOf("nope.talos.dev", "nope.talos.dev", "disks.block.talos.dev"),
             sentGets.filter { it.type == FakeCosiState.DEFINITION_TYPE }.map { it.id },
         )
+        assertEquals(6, apid.requests.size)
+        assertTrue(apid.requests.all { it.headers["node"] == "n1" })
     }
 
     @Test
