@@ -27,8 +27,8 @@ import kotlin.time.TimeSource
  * the client, so a run against a Talos minor says which call works there; each runs against every node discovery
  * lists, the etcd calls against every control plane node. One more closes a client while it follows a log, which must
  * leave nothing in the log, and one asks for resources that are not there or not allowed: an unknown type, a missing
- * resource, a secret, a namespace the node does not have. The writes (reboot, shutdown, upgrade) run only where they
- * cannot change anything, see [refusedWrite]: with `os:reader`, or against a cluster in docker. Without the variable
+ * resource, a secret, a namespace the node does not have. The writes (reboot, shutdown, upgrade) are sent only where
+ * Talos refuses them whatever the role, see [LiveWriteGuard]: a cluster in docker on Talos 1.12 or newer. Without the variable
  * the tests are reported as skipped; the compatibility workflow fails a run with a skipped test.
  */
 class LiveTalosTest {
@@ -275,26 +275,23 @@ class LiveTalosTest {
     }
 
     /**
-     * A write against every node, where it cannot change anything: with `os:reader` alone Talos refuses it for the
-     * role before it does anything; with another role only when every node runs in docker ("container" platform),
-     * where Talos refuses reboot, shutdown and upgrade with `FAILED_PRECONDITION` before it does anything. Against
-     * any other cluster with such a role the test is skipped: it would reboot, shut down or upgrade real machines.
-     * The answer the test expects is Talos's rule for the role (`machined.go` of 1.12 to 1.14): reboot and shutdown
-     * for `os:operator` and `os:admin`, upgrade for `os:admin`.
+     * A write against every node, where it cannot change anything: only when every node runs in docker ("container"
+     * platform) on Talos 1.12 or newer, see [LiveWriteGuard]; Talos refuses reboot, shutdown and upgrade there before
+     * it does anything. Against any other cluster the test is skipped, whatever the role: it would reboot, shut down
+     * or upgrade real machines. The answer the test expects is Talos's rule for the role (`machined.go` of 1.12 to
+     * 1.14): reboot and shutdown for `os:operator` and `os:admin`, upgrade for `os:admin`; with another role
+     * `PERMISSION_DENIED`, otherwise `FAILED_PRECONDITION` for container mode.
      */
     private fun refusedWrite(allowed: Set<String>, write: suspend (talos: TalosClient, node: String) -> WriteAccepted) =
         live { talos, members ->
-            val readerOnly = roles == setOf("os:reader")
-            val platforms = members.associate { it.hostname to talos.version(it.node).platform }
-            assumeTrue(
-                "role $role against platforms $platforms: a write could change a real machine",
-                readerOnly || platforms.values.all { it == "container" },
-            )
-            for (member in members) {
-                val outcome = runCatching { write(talos, member.node) }
+            val versions = members.map { it.node }.distinct().associateWith { talos.version(it) }
+            val refusal = LiveWriteGuard.refusal(versions)
+            assumeTrue("no write sent: $refusal", refusal == null)
+            for ((node, version) in versions) {
+                val outcome = runCatching { write(talos, node) }
                 val failure = outcome.exceptionOrNull()
                 println(
-                    "${member.hostname} (${platforms[member.hostname]}), role $role: ${failure?.let {
+                    "$node (${version.platform}, ${version.tag}), role $role: ${failure?.let {
                         "${it::class.simpleName} ${it.message}"
                     } ?: outcome}",
                 )
