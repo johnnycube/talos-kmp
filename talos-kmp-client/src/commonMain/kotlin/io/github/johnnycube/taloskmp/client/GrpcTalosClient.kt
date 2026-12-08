@@ -16,8 +16,11 @@ import dev.talos.api.machine.DmesgRequest
 import dev.talos.api.machine.EtcdMemberListRequest
 import dev.talos.api.machine.GrpcMachineServiceClient
 import dev.talos.api.machine.LogsRequest
+import dev.talos.api.resource.definitions.block.DiskSpec
 import dev.talos.api.resource.definitions.cluster.MemberSpec
 import dev.talos.api.resource.definitions.enums.RuntimeMachineStage
+import dev.talos.api.resource.definitions.network.AddressStatusSpec
+import dev.talos.api.resource.definitions.network.LinkStatusSpec
 import dev.talos.api.resource.definitions.runtime.MachineStatusSpec
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -39,6 +42,7 @@ import okio.IOException
 import kotlin.concurrent.Volatile
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
+import dev.talos.api.resource.definitions.block.MountStatusSpec as BlockMountStatusSpec
 import dev.talos.api.resource.definitions.enums.MachineType as ProtoMachineType
 
 /**
@@ -198,6 +202,83 @@ public class GrpcTalosClient(
                     operatingSystem = spec.operating_system,
                 )
             }.sortedBy { it.hostname }
+        }
+    }
+
+    override suspend fun disks(node: String?): List<Disk> =
+        typedList(node, RUNTIME_NAMESPACE, "Disks.block.talos.dev") { toDisk(it.metadata?.id.orEmpty(), decode(it, DiskSpec.ADAPTER)) }
+
+    override suspend fun networkLinks(node: String?): List<NetworkLink> =
+        typedList(node, NETWORK_NAMESPACE, "LinkStatuses.net.talos.dev") {
+            toNetworkLink(it.metadata?.id.orEmpty(), decode(it, LinkStatusSpec.ADAPTER))
+        }
+
+    override suspend fun networkAddresses(node: String?): List<NetworkAddress> =
+        typedList(node, NETWORK_NAMESPACE, "AddressStatuses.net.talos.dev") {
+            toNetworkAddress(it.metadata?.id.orEmpty(), decode(it, AddressStatusSpec.ADAPTER))
+        }
+
+    override suspend fun mounts(node: String?): List<Mount> =
+        // The block mounts, which `talosctl get mountstatus` shows; MountStatuses.runtime.talos.dev (`talosctl get
+        // mounts`) is a copy of some of them that Talos keeps for older consumers.
+        typedList(node, RUNTIME_NAMESPACE, "MountStatuses.block.talos.dev") {
+            toMount(it.metadata?.id.orEmpty(), decode(it, BlockMountStatusSpec.ADAPTER))
+        }
+
+    override suspend fun resource(namespace: String, type: String, id: String, node: String?): TalosResource {
+        require(namespace.isNotBlank() && type.isNotBlank() && id.isNotBlank()) { "namespace, type and id must not be blank" }
+        val request = GetRequest(namespace = namespace, type = type, id = id)
+        return withKnownType(node, type) {
+            unary(node, { GrpcStateClient(it).Get() }, request) { response ->
+                (response.resource ?: throw TalosException.Protocol("the response has no resource")).toTalosResource()
+            }
+        }
+    }
+
+    override suspend fun resources(namespace: String, type: String, node: String?): List<TalosResource> {
+        require(namespace.isNotBlank() && type.isNotBlank()) { "namespace and type must not be blank" }
+        return list(node, namespace, type).map { it.toTalosResource() }
+    }
+
+    /** Every resource of [type], decoded by [map]. */
+    private suspend fun <T> typedList(node: String?, namespace: String, type: String, map: (Resource) -> T): List<T> =
+        list(node, namespace, type).map(map)
+
+    /** Every resource of [type] in [namespace], sorted by id. */
+    private suspend fun list(node: String?, namespace: String, type: String): List<Resource> {
+        val request = ListRequest(namespace = namespace, type = type)
+        return withKnownType(node, type) {
+            streaming(node, { GrpcStateClient(it).List() }, request) { responses ->
+                responses.mapNotNull { it.resource }.sortedBy { it.metadata?.id.orEmpty() }
+            }
+        }
+    }
+
+    /**
+     * Runs [block], a call for a resource of [type], and turns its failure into [TalosException.UnknownResourceType]
+     * when the node has no definition of [type]. apid answers a type it does not know with `PERMISSION_DENIED` ("not
+     * supported"), as it answers a type the role may not read and a namespace it does not have; its resource
+     * definitions (`talosctl get rd`) tell them apart. `NOT_FOUND` is checked the same way.
+     */
+    private suspend fun <T> withKnownType(node: String?, type: String, block: suspend () -> T): T = try {
+        block()
+    } catch (e: TalosException) {
+        val maybeUnknown =
+            (e is TalosException.PermissionDenied || e is TalosException.NotFound) && e !is TalosException.UnknownResourceType
+        if (!maybeUnknown || hasDefinition(node, type) != false) throw e
+        throw TalosException.UnknownResourceType(type, e.message ?: "unknown resource type")
+    }
+
+    /** Whether [node] has a definition of [type]; null when that cannot be told. */
+    private suspend fun hasDefinition(node: String?, type: String): Boolean? {
+        // The id of a definition is its type in lower case, as `talosctl get rd` lists them.
+        val request = GetRequest(namespace = "meta", type = "ResourceDefinitions.meta.cosi.dev", id = type.lowercase())
+        return try {
+            unary(node, { GrpcStateClient(it).Get() }, request) { true }
+        } catch (e: TalosException.NotFound) {
+            false
+        } catch (e: TalosException) {
+            null
         }
     }
 
@@ -540,6 +621,8 @@ public class GrpcTalosClient(
         public const val DEFAULT_MAX_LOG_STREAMS: Int = 64
         private const val KIB = 1024L
         private const val MAX_STREAMED_MESSAGES = 10_000
+        private const val RUNTIME_NAMESPACE = "runtime"
+        private const val NETWORK_NAMESPACE = "network"
     }
 }
 

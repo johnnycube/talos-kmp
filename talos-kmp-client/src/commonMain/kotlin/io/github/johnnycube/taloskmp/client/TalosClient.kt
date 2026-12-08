@@ -8,6 +8,21 @@ import kotlinx.coroutines.flow.Flow
  *
  * Calls throw [TalosException]. Closing the client releases its connections and ends its log streams.
  *
+ * ## Text from a node
+ *
+ * Every text in an answer (names, models, serials, paths, messages, log lines, the YAML of a resource) is what the
+ * node sent, unchecked: of any length, with control characters, escapes or right-to-left marks. The library does
+ * not clean it; a consumer that shows it treats it as untrusted.
+ *
+ * ## Resources
+ *
+ * Talos keeps its state as resources of a type in a namespace, which `talosctl get` reads. [disks],
+ * [networkLinks], [networkAddresses] and [mounts] read one type each and decode it; [resource] and [resources] read
+ * any type the caller names and leave its spec undecoded. A list is read whole and sorted by id; more than 10,000
+ * resources are [TalosException.Protocol]. The `os:reader` role reads every type but the sensitive ones (the
+ * secrets namespace, for example), for which the node answers [TalosException.PermissionDenied]. A type the node
+ * does not have is [TalosException.UnknownResourceType], a missing resource [TalosException.NotFound].
+ *
  * ## Log streams
  *
  * [logs] and [dmesg] return cold flows of [LogLine]: nothing is sent until the flow is collected, every collection
@@ -81,6 +96,39 @@ public interface TalosClient : AutoCloseable {
 
     /** The nodes of the cluster from discovery (`talosctl get members`), as [node] knows them. */
     public suspend fun clusterMembers(node: String? = null): List<ClusterMember>
+
+    /** The disks of [node] (`talosctl get disks`), see "Resources" above. */
+    public suspend fun disks(node: String? = null): List<Disk>
+
+    /** The network links of [node] (`talosctl get links`), see "Resources" above. */
+    public suspend fun networkLinks(node: String? = null): List<NetworkLink>
+
+    /** The addresses of [node] (`talosctl get addresses`), see "Resources" above. */
+    public suspend fun networkAddresses(node: String? = null): List<NetworkAddress>
+
+    /** The mounts of the volumes of [node] (`talosctl get mountstatus`), see "Resources" above. */
+    public suspend fun mounts(node: String? = null): List<Mount>
+
+    /**
+     * The resource [id] of [type] in [namespace] (`talosctl get <type> <id> --namespace <namespace>`), see
+     * "Resources" above.
+     *
+     * @param namespace the namespace, for example `runtime`, `network` or `cluster`. `talosctl` takes the default
+     *   namespace of the type when none is given; this call does not look it up.
+     * @param type the full type, `Disks.block.talos.dev`, not an alias such as `disks`.
+     * @throws TalosException.UnknownResourceType when [node] does not have [type].
+     * @throws TalosException.NotFound when it has the type but no such resource.
+     * @throws TalosException.PermissionDenied for a type the role may not read, and for a namespace [node] does not
+     *   have: Talos answers that way for both.
+     * @throws IllegalArgumentException for a blank argument or an invalid [node], before any call.
+     */
+    public suspend fun resource(namespace: String, type: String, id: String, node: String? = null): TalosResource
+
+    /**
+     * Every resource of [type] in [namespace] (`talosctl get <type> --namespace <namespace>`), sorted by id, see
+     * [resource] for the arguments and failures.
+     */
+    public suspend fun resources(namespace: String, type: String, node: String? = null): List<TalosResource>
 
     /**
      * The ids of the logs [node] keeps, sorted: what [logs] takes. Not the same list as [services]:

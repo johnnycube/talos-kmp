@@ -1,0 +1,352 @@
+package io.github.johnnycube.taloskmp.client
+
+import com.squareup.wire.FieldEncoding
+import com.squareup.wire.Message
+import com.squareup.wire.ProtoWriter
+import cosi.resource.GetRequest
+import cosi.resource.ListRequest
+import dev.talos.api.common.NetIP
+import dev.talos.api.common.NetIPPrefix
+import dev.talos.api.resource.definitions.block.DiskSpec
+import dev.talos.api.resource.definitions.block.MountRequestSpec
+import dev.talos.api.resource.definitions.enums.BlockEncryptionProviderType
+import dev.talos.api.resource.definitions.enums.BlockFilesystemType
+import dev.talos.api.resource.definitions.enums.NethelpersFamily
+import dev.talos.api.resource.definitions.enums.NethelpersLinkType
+import dev.talos.api.resource.definitions.enums.NethelpersOperationalState
+import dev.talos.api.resource.definitions.enums.NethelpersScope
+import dev.talos.api.resource.definitions.network.AddressStatusSpec
+import dev.talos.api.resource.definitions.network.LinkStatusSpec
+import kotlinx.coroutines.runBlocking
+import okio.Buffer
+import okio.ByteString.Companion.toByteString
+import java.net.ServerSocket
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
+import dev.talos.api.resource.definitions.block.MountStatusSpec as BlockMountStatusSpec
+
+class TalosResourcesTest {
+    private val pki = TestPki()
+    private val apid = FakeApid(pki)
+    private val identity = pki.client().let { (keys, certificate) ->
+        TalosIdentity.Pem(TestPki.pem(certificate), TestPki.goEd25519KeyPem(keys))
+    }
+
+    private fun client(vararg endpoints: TalosEndpoint = arrayOf(apid.endpoint)) =
+        TalosClients.create(endpoints.toList(), TestPki.pem(pki.ca), identity, callTimeout = 5.seconds)
+
+    @AfterTest
+    fun stop() = apid.close()
+
+    private fun serve(vararg resources: cosi.resource.Resource, known: Set<String> = emptySet(), sensitive: Set<String> = emptySet()) =
+        apid.cosi(FakeCosiState(resources.toList(), known, sensitive))
+
+    private fun disk(id: String, spec: DiskSpec) = FakeCosiState.resource("runtime", "Disks.block.talos.dev", id, spec)
+
+    /** [spec] with the varint field [tag] set to [value] after it, as a node with a newer enum value sends it. */
+    private fun withVarint(spec: Message<*, *>, tag: Int, value: Long): ByteArray = withVarint(spec.encode(), tag, value)
+
+    private fun withVarint(spec: ByteArray, tag: Int, value: Long): ByteArray {
+        val buffer = Buffer().write(spec)
+        ProtoWriter(buffer).apply {
+            writeTag(tag, FieldEncoding.VARINT)
+            writeVarint64(value)
+        }
+        return buffer.readByteArray()
+    }
+
+    private val sentLists get() = apid.requests.filter {
+        it.url.encodedPath.endsWith("/List")
+    }.map { ListRequest.ADAPTER.decode(FakeApid.grpcBody(it)) }
+    private val sentGets get() = apid.requests.filter {
+        it.url.encodedPath.endsWith("/Get")
+    }.map { GetRequest.ADAPTER.decode(FakeApid.grpcBody(it)) }
+
+    @Test
+    fun `disks are listed from the block namespace and sorted by id`() = runBlocking<Unit> {
+        val sda = DiskSpec(
+            size = 512_110_190_592,
+            model = "Samsung SSD 870",
+            serial = "S6PNNX0T",
+            wwid = "naa.5002538f",
+            transport = "sata",
+            rotational = false,
+            dev_path = "/dev/sda",
+            firmware_version = "SVT02B6Q",
+        )
+        serve(disk("vda", DiskSpec(size = 10_737_418_240, transport = "virtio", dev_path = "/dev/vda", readonly = true)), disk("sda", sda))
+        val disks = client().use { it.disks("10.5.0.2") }
+
+        assertEquals(
+            listOf(
+                Disk(
+                    "sda", "/dev/sda", 512_110_190_592, "Samsung SSD 870", "S6PNNX0T", "naa.5002538f", "sata",
+                    readOnly = false, rotational = false, cdrom = false, firmwareVersion = "SVT02B6Q",
+                ),
+                Disk("vda", "/dev/vda", 10_737_418_240, "", "", "", "virtio", true, false, false, null),
+            ),
+            disks,
+        )
+        val sent = sentLists.single()
+        assertEquals("runtime" to "Disks.block.talos.dev", sent.namespace to sent.type)
+        assertEquals("10.5.0.2", apid.requests.single().headers["node"])
+    }
+
+    @Test
+    fun `a disk from Talos 1 12 or 1 13 has no firmware version`() = runBlocking<Unit> {
+        // Those minors have no field 19: what they send is a DiskSpec without it, and the same with an empty one.
+        serve(disk("sda", DiskSpec(size = 1, model = "QEMU HARDDISK", transport = "sata", dev_path = "/dev/sda")))
+        assertNull(client().use { it.disks() }.single().firmwareVersion)
+    }
+
+    @Test
+    fun `links say their state, carrier, hardware address and type`() = runBlocking<Unit> {
+        val eth0 = LinkStatusSpec(
+            index = 2,
+            type = NethelpersLinkType.LINK_ETHER,
+            hardware_addr = byteArrayOf(0x46, 0xd9.toByte(), 0x73, 0x2f, 0xe3.toByte(), 0x7b).toByteString(),
+            mtu = 1500,
+            operational_state = NethelpersOperationalState.OPER_STATE_UP,
+            kind = "veth",
+            link_state = true,
+            speed_megabits = 10_000,
+            master_index = 5,
+            driver = "veth",
+        )
+        val lo = LinkStatusSpec(
+            index = 1,
+            type = NethelpersLinkType.LINK_LOOPBCK,
+            hardware_addr = ByteArray(6).toByteString(),
+            mtu = 65536,
+            operational_state = NethelpersOperationalState.OPER_STATE_UNKNOWN,
+            link_state = true,
+            speed_megabits = -1,
+        )
+        val down = LinkStatusSpec(index = 3, operational_state = NethelpersOperationalState.OPER_STATE_DOWN, alias = "uplink")
+        serve(
+            FakeCosiState.resource("network", "LinkStatuses.net.talos.dev", "lo", lo),
+            FakeCosiState.resource("network", "LinkStatuses.net.talos.dev", "eth0", eth0),
+            FakeCosiState.resource("network", "LinkStatuses.net.talos.dev", "eth1", down),
+        )
+        val links = client().use { it.networkLinks("n1") }
+
+        assertEquals(listOf("eth0", "eth1", "lo"), links.map { it.id })
+        assertEquals(
+            NetworkLink("eth0", 2, "", 1, "veth", "46:d9:73:2f:e3:7b", 1500, LinkOperationalState.UP, true, 10_000, 5, "veth"),
+            links[0],
+        )
+        assertEquals(LinkOperationalState.DOWN, links[1].operationalState)
+        assertEquals("uplink", links[1].alias)
+        assertFalse(links[1].carrier)
+        assertEquals("", links[1].hardwareAddress)
+        assertEquals(772, links[2].hardwareType)
+        assertEquals("00:00:00:00:00:00", links[2].hardwareAddress)
+        assertNull(links[2].speedMegabits)
+        assertNull(links[2].masterIndex)
+        assertEquals(LinkOperationalState.UNKNOWN, links[2].operationalState)
+        assertEquals("network" to "LinkStatuses.net.talos.dev", sentLists.single().let { it.namespace to it.type })
+    }
+
+    @Test
+    fun `a link type or state newer than the protocol files is kept or unknown`() = runBlocking<Unit> {
+        val spec = withVarint(
+            LinkStatusSpec(index = 7, operational_state = NethelpersOperationalState.OPER_STATE_UP),
+            tag = 2,
+            value = 4242,
+        ).let { withVarint(it, tag = 10, value = 99) }
+        serve(FakeCosiState.resource("network", "LinkStatuses.net.talos.dev", "x0", spec))
+        val link = client().use { it.networkLinks() }.single()
+        assertEquals(4242, link.hardwareType)
+        assertEquals(LinkOperationalState.UNKNOWN, link.operationalState)
+    }
+
+    @Test
+    fun `addresses carry their prefix, link, family and scope`() = runBlocking<Unit> {
+        fun address(id: String, spec: AddressStatusSpec) = FakeCosiState.resource("network", "AddressStatuses.net.talos.dev", id, spec)
+        val v4 = AddressStatusSpec(
+            address = NetIPPrefix(byteArrayOf(10, 5, 0, 2).toByteString(), 24),
+            local = NetIP(byteArrayOf(10, 5, 0, 2).toByteString()),
+            link_index = 2,
+            link_name = "eth0",
+            family = NethelpersFamily.FAMILY_INET4,
+            scope = NethelpersScope.SCOPE_GLOBAL,
+        )
+        val linkLocal = ByteArray(16).also {
+            it[0] = 0xfe.toByte()
+            it[1] = 0x80.toByte()
+            it[15] = 1
+        }
+        val v6 = AddressStatusSpec(
+            address = NetIPPrefix(linkLocal.toByteString(), 64),
+            link_index = 2,
+            link_name = "eth0",
+            family = NethelpersFamily.FAMILY_INET6,
+            scope = NethelpersScope.SCOPE_LINK,
+        )
+        val newer = withVarint(AddressStatusSpec(link_name = "lo", family = NethelpersFamily.FAMILY_INET4), tag = 9, value = 77)
+        serve(
+            address("eth0/fe80::1/64", v6),
+            address("eth0/10.5.0.2/24", v4),
+            FakeCosiState.resource("network", "AddressStatuses.net.talos.dev", "lo/x", newer),
+        )
+        val addresses = client().use { it.networkAddresses() }
+
+        assertEquals(
+            listOf(
+                NetworkAddress("eth0/10.5.0.2/24", "10.5.0.2/24", "eth0", 2, AddressFamily.IPV4, AddressScope.GLOBAL),
+                NetworkAddress("eth0/fe80::1/64", "fe80::1/64", "eth0", 2, AddressFamily.IPV6, AddressScope.LINK),
+                NetworkAddress("lo/x", "", "lo", 0, AddressFamily.IPV4, AddressScope.UNKNOWN),
+            ),
+            addresses,
+        )
+    }
+
+    @Test
+    fun `mounts are the block mount statuses with their filesystem and volume`() = runBlocking<Unit> {
+        fun mount(id: String, spec: Any) = when (spec) {
+            is BlockMountStatusSpec -> FakeCosiState.resource("runtime", "MountStatuses.block.talos.dev", id, spec)
+            else -> FakeCosiState.resource("runtime", "MountStatuses.block.talos.dev", id, spec as ByteArray)
+        }
+        val ephemeral = BlockMountStatusSpec(
+            spec = MountRequestSpec(volume_id = "EPHEMERAL"),
+            target = "/var",
+            source = "/dev/sda6",
+            filesystem = BlockFilesystemType.FILESYSTEM_TYPE_XFS,
+            encryption_provider = BlockEncryptionProviderType.ENCRYPTION_PROVIDER_LUKS2,
+        )
+        // A bind mount within a volume, as on a node in docker: no source, no filesystem.
+        val bound = BlockMountStatusSpec(spec = MountRequestSpec(volume_id = "/var/lib"), target = "/var/lib", read_only = true)
+        val btrfs =
+            BlockMountStatusSpec(
+                spec = MountRequestSpec(volume_id = "u-data"),
+                target = "/var/mnt/data",
+                source = "/dev/sdb1",
+                filesystem = BlockFilesystemType.FILESYSTEM_TYPE_BTRFS,
+            )
+        val newer = withVarint(BlockMountStatusSpec(target = "/var/mnt/x"), tag = 4, value = 42)
+        serve(mount("EPHEMERAL", ephemeral), mount("/var/lib", bound), mount("u-data", btrfs), mount("x", newer))
+        val mounts = client().use { it.mounts("n1") }
+
+        assertEquals(
+            listOf(
+                Mount("/var/lib", "", "/var/lib", "none", "/var/lib", readOnly = true, encrypted = false),
+                Mount("EPHEMERAL", "/dev/sda6", "/var", "xfs", "EPHEMERAL", readOnly = false, encrypted = true),
+                Mount("u-data", "/dev/sdb1", "/var/mnt/data", "btrfs", "u-data", readOnly = false, encrypted = false),
+                Mount("x", "", "/var/mnt/x", "42", "", readOnly = false, encrypted = false),
+            ),
+            mounts,
+        )
+        assertEquals("runtime" to "MountStatuses.block.talos.dev", sentLists.single().let { it.namespace to it.type })
+    }
+
+    @Test
+    fun `a resource of any type comes with its metadata and its spec undecoded`() = runBlocking<Unit> {
+        val spec = DiskSpec(size = 42, model = "QEMU", dev_path = "/dev/vda")
+        serve(FakeCosiState.resource("runtime", "Disks.block.talos.dev", "vda", spec, yaml = "size: 42\nmodel: QEMU\n"))
+        val resource = client().use { it.resource("runtime", "Disks.block.talos.dev", "vda", node = "n1") }
+
+        assertEquals(ResourceMetadata("runtime", "Disks.block.talos.dev", "vda", "1", "test", "running", null, null), resource.metadata)
+        assertEquals("size: 42\nmodel: QEMU\n", resource.yamlSpec)
+        assertEquals(spec, DiskSpec.ADAPTER.decode(resource.protoSpec()))
+        // The bytes handed out are a copy.
+        resource.protoSpec().fill(0)
+        assertContentEquals(spec.encode(), resource.protoSpec())
+        val sent = sentGets.single()
+        assertEquals(Triple("runtime", "Disks.block.talos.dev", "vda"), Triple(sent.namespace, sent.type, sent.id))
+        assertEquals("n1", apid.requests.single().headers["node"])
+    }
+
+    @Test
+    fun `resources of any type are listed sorted by id, an empty list too`() = runBlocking<Unit> {
+        fun version(id: String) = FakeCosiState.resource("runtime", "Versions.runtime.talos.dev", id, ByteArray(0), "version: v1.14.7\n")
+        serve(version("b"), version("a"), known = setOf("Volumes.block.talos.dev"))
+        client().use { talos ->
+            assertEquals(listOf("a", "b"), talos.resources("runtime", "Versions.runtime.talos.dev").map { it.metadata.id })
+            assertEquals(emptyList(), talos.resources("runtime", "Volumes.block.talos.dev"))
+        }
+    }
+
+    @Test
+    fun `a type the node does not know is UnknownResourceType, for get, list and a typed call`() = runBlocking<Unit> {
+        serve()
+        client().use { talos ->
+            val get = assertFailsWith<TalosException.UnknownResourceType> { talos.resource("runtime", "Nope.talos.dev", "x") }
+            assertEquals("Nope.talos.dev", get.type)
+            assertEquals("resource type \"Nope.talos.dev\" is not supported", get.message)
+            assertFailsWith<TalosException.UnknownResourceType> { talos.resources("runtime", "Nope.talos.dev") }
+            // A node of a Talos version without the type.
+            assertEquals("Disks.block.talos.dev", assertFailsWith<TalosException.UnknownResourceType> { talos.disks() }.type)
+        }
+        // Each failure looked the definition up by the type in lower case.
+        assertEquals(
+            listOf("nope.talos.dev", "nope.talos.dev", "disks.block.talos.dev"),
+            sentGets.filter { it.type == FakeCosiState.DEFINITION_TYPE }.map { it.id },
+        )
+    }
+
+    @Test
+    fun `a missing resource of a known type is NotFound and not an unknown type`() = runBlocking<Unit> {
+        serve(disk("sda", DiskSpec()))
+        val error = assertFailsWith<TalosException.NotFound> { client().use { it.resource("runtime", "Disks.block.talos.dev", "sdz") } }
+        assertFalse(error is TalosException.UnknownResourceType)
+        assertEquals("resource Disks.block.talos.dev(runtime/sdz@undefined) doesn't exist", error.message)
+    }
+
+    @Test
+    fun `when the definition cannot be read the failure stays as the node answered`() = runBlocking<Unit> {
+        serve(sensitive = setOf(FakeCosiState.DEFINITION_TYPE))
+        assertFailsWith<TalosException.PermissionDenied> { client().use { it.resource("runtime", "Nope.talos.dev", "x") } }
+    }
+
+    @Test
+    fun `a type the role may not read is PermissionDenied`() = runBlocking<Unit> {
+        val secrets = "OSRootSecrets.secrets.talos.dev"
+        serve(FakeCosiState.resource("secrets", secrets, "os", ByteArray(1)), sensitive = setOf(secrets))
+        client().use { talos ->
+            assertEquals(
+                "not authorized",
+                assertFailsWith<TalosException.PermissionDenied> {
+                    talos.resource("secrets", secrets, "os")
+                }.message,
+            )
+            assertFailsWith<TalosException.PermissionDenied> { talos.resources("secrets", secrets) }
+        }
+    }
+
+    @Test
+    fun `a typed resource with only YAML is a protocol failure`() = runBlocking<Unit> {
+        serve(FakeCosiState.resource("runtime", "Disks.block.talos.dev", "sda", ByteArray(0), "size: 1\n"))
+        assertFailsWith<TalosException.Protocol> { client().use { it.disks() } }
+    }
+
+    @Test
+    fun `an endpoint out of reach is Unavailable, a server outside the CA too`() = runBlocking<Unit> {
+        val closed = ServerSocket(0).use { TalosEndpoint("127.0.0.1", it.localPort) }
+        assertFailsWith<TalosException.Unavailable> { client(closed).use { it.disks() } }
+        val other = TestPki()
+        val foreign = TalosClients.create(listOf(apid.endpoint), TestPki.pem(other.ca), identity, callTimeout = 5.seconds)
+        val error = assertFailsWith<TalosException> { foreign.use { it.resources("runtime", "Disks.block.talos.dev") } }
+        assertIs<TalosException.Unavailable>(error)
+        assertTrue(apid.requests.isEmpty())
+    }
+
+    @Test
+    fun `blank arguments are refused before any call`() = runBlocking<Unit> {
+        client().use { talos ->
+            assertFailsWith<IllegalArgumentException> { talos.resource("runtime", " ", "x") }
+            assertFailsWith<IllegalArgumentException> { talos.resource("", "Disks.block.talos.dev", "x") }
+            assertFailsWith<IllegalArgumentException> { talos.resource("runtime", "Disks.block.talos.dev", "") }
+            assertFailsWith<IllegalArgumentException> { talos.resources("runtime", "") }
+            assertFailsWith<IllegalArgumentException> { talos.resources("runtime", "Disks.block.talos.dev", node = "a,b") }
+        }
+        assertTrue(apid.requests.isEmpty())
+    }
+}

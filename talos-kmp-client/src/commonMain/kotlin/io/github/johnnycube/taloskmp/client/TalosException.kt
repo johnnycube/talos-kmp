@@ -40,8 +40,23 @@ public sealed class TalosException(message: String, cause: Throwable? = null) : 
     /** The client certificate's role does not allow the call, for example a write with `os:reader`. */
     public class PermissionDenied(message: String) : TalosException(message)
 
-    /** The resource or node does not exist. */
-    public class NotFound(message: String) : TalosException(message)
+    /**
+     * The resource or node does not exist.
+     *
+     * One case has its own type, [UnknownResourceType]; test for it before this one.
+     */
+    @SubclassOptInRequired(TalosExceptionSubclass::class)
+    public open class NotFound(message: String) : TalosException(message)
+
+    /**
+     * The node does not know the resource type [type] ([TalosClient.resource], [TalosClient.resources], and the
+     * calls of a typed resource): a type of another Talos version, or one misspelt. The type is the full one,
+     * `Disks.block.talos.dev`; an alias such as `disks` is unknown too.
+     *
+     * It is a [NotFound], so a consumer that does not know this type treats it as one.
+     */
+    @OptIn(TalosExceptionSubclass::class)
+    public class UnknownResourceType(public val type: String, message: String) : NotFound(message)
 
     /** The call took longer than its deadline. */
     public class DeadlineExceeded(message: String) : TalosException(message)
@@ -54,8 +69,8 @@ public sealed class TalosException(message: String, cause: Throwable? = null) : 
 }
 
 /**
- * Subclassing [TalosException.Unavailable], which is open only for this library's own kinds of it: the marker is
- * internal, so no one else can opt in.
+ * Subclassing [TalosException.Unavailable] and [TalosException.NotFound], which are open only for this library's own
+ * kinds of them: the marker is internal, so no one else can opt in.
  */
 @RequiresOptIn(level = RequiresOptIn.Level.ERROR)
 @Retention(AnnotationRetention.BINARY)

@@ -1,6 +1,12 @@
 package io.github.johnnycube.taloskmp.client
 
 import com.squareup.wire.Message
+import cosi.resource.GetRequest
+import cosi.resource.GetResponse
+import cosi.resource.ListRequest
+import cosi.resource.ListResponse
+import cosi.resource.Resource
+import cosi.resource.Spec
 import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
@@ -133,6 +139,24 @@ internal class FakeApid(pki: TestPki, clientCa: TestPki = pki, protocols: List<S
         return streams
     }
 
+    /**
+     * Answers the COSI `Get` and `List` calls from [state] as apid does: by namespace, type and id of the request, with
+     * Talos's status for an unknown type, a missing resource and a type the role may not read.
+     */
+    fun cosi(state: FakeCosiState) {
+        on("/cosi.resource.State/Get") { request ->
+            val sent = GetRequest.ADAPTER.decode(grpcBody(request))
+            state.refusal(sent.namespace, sent.type) ?: state.find(sent.namespace, sent.type, sent.id)
+                ?.let { ok(GetResponse(it)) }
+                ?: status(5, "resource ${sent.type}(${sent.namespace}/${sent.id}@undefined) doesn't exist")
+        }
+        on("/cosi.resource.State/List") { request ->
+            val sent = ListRequest.ADAPTER.decode(grpcBody(request))
+            state.refusal(sent.namespace, sent.type)
+                ?: ok(*state.all(sent.namespace, sent.type).map { ListResponse(it) }.toTypedArray())
+        }
+    }
+
     override fun close() {
         server.close()
         accepted.forEach { it.close() }
@@ -197,6 +221,9 @@ internal class FakeApid(pki: TestPki, clientCa: TestPki = pki, protocols: List<S
                 .trailers(headersOf("grpc-status", "0"))
                 .build()
         }
+
+        /** The message of a unary gRPC request: its body without the five bytes of the frame header. */
+        fun grpcBody(request: RecordedRequest): ByteArray = request.body!!.toByteArray().drop(5).toByteArray()
 
         fun status(code: Int, message: String): MockResponse = MockResponse.Builder()
             .addHeader("content-type", "application/grpc")
@@ -294,5 +321,46 @@ internal class FakeStream : SocketHandler {
         } finally {
             over = true
         }
+    }
+}
+
+/**
+ * The resources a [FakeApid] serves through COSI, and the types it knows: those of its resources, the resource
+ * definitions, and [known]. A type of [sensitive] is refused as Talos refuses a secret to `os:reader`; an unknown
+ * type as apid refuses one, with `PERMISSION_DENIED`.
+ */
+internal class FakeCosiState(
+    private val resources: List<Resource>,
+    private val known: Set<String> = emptySet(),
+    private val sensitive: Set<String> = emptySet(),
+) {
+    private fun types(): Set<String> = resources.mapNotNull { it.metadata?.type }.toSet() + known
+
+    private val definitions: List<Resource>
+        get() = types().map { type -> resource("meta", DEFINITION_TYPE, type.lowercase(), ByteArray(0), "type: $type\n") }
+
+    fun refusal(namespace: String, type: String): MockResponse? = when {
+        type in sensitive -> FakeApid.status(7, "not authorized")
+        // apid's answer to a type it does not know, for Get and List.
+        type != DEFINITION_TYPE && type !in types() -> FakeApid.status(7, "resource type \"$type\" is not supported")
+        else -> null
+    }
+
+    fun find(namespace: String, type: String, id: String): Resource? = all(namespace, type).firstOrNull { it.metadata?.id == id }
+
+    fun all(namespace: String, type: String): List<Resource> =
+        (resources + definitions).filter { it.metadata?.namespace == namespace && it.metadata?.type == type }
+
+    companion object {
+        const val DEFINITION_TYPE = "ResourceDefinitions.meta.cosi.dev"
+
+        /** A resource as apid sends it: the spec in protobuf and in YAML. */
+        fun resource(namespace: String, type: String, id: String, spec: ByteArray, yaml: String = "") = Resource(
+            cosi.resource.Metadata(namespace = namespace, type = type, id = id, version = "1", owner = "test", phase = "running"),
+            Spec(proto_spec = okio.ByteString.of(*spec), yaml_spec = yaml),
+        )
+
+        fun resource(namespace: String, type: String, id: String, spec: Message<*, *>, yaml: String = "") =
+            resource(namespace, type, id, spec.encode(), yaml)
     }
 }
