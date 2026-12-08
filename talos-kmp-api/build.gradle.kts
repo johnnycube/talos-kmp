@@ -25,7 +25,7 @@ kotlin {
 }
 
 // Only what the client calls is generated: the roots and the types they reach. Everything else in the vendored files
-// (write RPCs, other resources) never becomes code.
+// (the other write RPCs such as Reset or ApplyConfiguration, other resources) never becomes code.
 wire {
     root(
         "machine.MachineService#Version",
@@ -38,6 +38,9 @@ wire {
         "machine.MachineService#Logs",
         "machine.MachineService#LogsContainers",
         "machine.MachineService#Dmesg",
+        "machine.MachineService#Reboot",
+        "machine.MachineService#Shutdown",
+        "machine.MachineService#Upgrade",
         "cosi.resource.State#Get",
         "cosi.resource.State#List",
         "talos.resource.definitions.runtime.MachineStatusSpec",

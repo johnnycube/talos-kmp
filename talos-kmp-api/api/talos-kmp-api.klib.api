@@ -27,6 +27,13 @@ open annotation class dev.talos.api.common/RemoveDeprecatedMessageOption : kotli
         final fun <get-value>(): kotlin/String // dev.talos.api.common/RemoveDeprecatedMessageOption.value.<get-value>|<get-value>(){}[0]
 }
 
+open annotation class dev.talos.api.common/RemoveDeprecatedMethodOption : kotlin/Annotation { // dev.talos.api.common/RemoveDeprecatedMethodOption|null[0]
+    constructor <init>(kotlin/String) // dev.talos.api.common/RemoveDeprecatedMethodOption.<init>|<init>(kotlin.String){}[0]
+
+    final val value // dev.talos.api.common/RemoveDeprecatedMethodOption.value|{}value[0]
+        final fun <get-value>(): kotlin/String // dev.talos.api.common/RemoveDeprecatedMethodOption.value.<get-value>|<get-value>(){}[0]
+}
+
 final enum class dev.talos.api.common/ContainerDriver : com.squareup.wire/WireEnum, kotlin/Enum<dev.talos.api.common/ContainerDriver> { // dev.talos.api.common/ContainerDriver|null[0]
     enum entry CONTAINERD // dev.talos.api.common/ContainerDriver.CONTAINERD|null[0]
     enum entry CRI // dev.talos.api.common/ContainerDriver.CRI|null[0]
@@ -367,7 +374,10 @@ abstract interface dev.talos.api.machine/MachineServiceClient : com.squareup.wir
     abstract fun Logs(): com.squareup.wire/GrpcStreamingCall<dev.talos.api.machine/LogsRequest, dev.talos.api.common/Data> // dev.talos.api.machine/MachineServiceClient.Logs|Logs(){}[0]
     abstract fun LogsContainers(): com.squareup.wire/GrpcCall<kotlin/Unit, dev.talos.api.machine/LogsContainersResponse> // dev.talos.api.machine/MachineServiceClient.LogsContainers|LogsContainers(){}[0]
     abstract fun Memory(): com.squareup.wire/GrpcCall<kotlin/Unit, dev.talos.api.machine/MemoryResponse> // dev.talos.api.machine/MachineServiceClient.Memory|Memory(){}[0]
+    abstract fun Reboot(): com.squareup.wire/GrpcCall<dev.talos.api.machine/RebootRequest, dev.talos.api.machine/RebootResponse> // dev.talos.api.machine/MachineServiceClient.Reboot|Reboot(){}[0]
     abstract fun ServiceList(): com.squareup.wire/GrpcCall<kotlin/Unit, dev.talos.api.machine/ServiceListResponse> // dev.talos.api.machine/MachineServiceClient.ServiceList|ServiceList(){}[0]
+    abstract fun Shutdown(): com.squareup.wire/GrpcCall<dev.talos.api.machine/ShutdownRequest, dev.talos.api.machine/ShutdownResponse> // dev.talos.api.machine/MachineServiceClient.Shutdown|Shutdown(){}[0]
+    abstract fun Upgrade(): com.squareup.wire/GrpcCall<dev.talos.api.machine/UpgradeRequest, dev.talos.api.machine/UpgradeResponse> // dev.talos.api.machine/MachineServiceClient.Upgrade|Upgrade(){}[0]
     abstract fun Version(): com.squareup.wire/GrpcCall<kotlin/Unit, dev.talos.api.machine/VersionResponse> // dev.talos.api.machine/MachineServiceClient.Version|Version(){}[0]
 }
 
@@ -839,7 +849,10 @@ final class dev.talos.api.machine/GrpcMachineServiceClient : dev.talos.api.machi
     final fun Logs(): com.squareup.wire/GrpcStreamingCall<dev.talos.api.machine/LogsRequest, dev.talos.api.common/Data> // dev.talos.api.machine/GrpcMachineServiceClient.Logs|Logs(){}[0]
     final fun LogsContainers(): com.squareup.wire/GrpcCall<kotlin/Unit, dev.talos.api.machine/LogsContainersResponse> // dev.talos.api.machine/GrpcMachineServiceClient.LogsContainers|LogsContainers(){}[0]
     final fun Memory(): com.squareup.wire/GrpcCall<kotlin/Unit, dev.talos.api.machine/MemoryResponse> // dev.talos.api.machine/GrpcMachineServiceClient.Memory|Memory(){}[0]
+    final fun Reboot(): com.squareup.wire/GrpcCall<dev.talos.api.machine/RebootRequest, dev.talos.api.machine/RebootResponse> // dev.talos.api.machine/GrpcMachineServiceClient.Reboot|Reboot(){}[0]
     final fun ServiceList(): com.squareup.wire/GrpcCall<kotlin/Unit, dev.talos.api.machine/ServiceListResponse> // dev.talos.api.machine/GrpcMachineServiceClient.ServiceList|ServiceList(){}[0]
+    final fun Shutdown(): com.squareup.wire/GrpcCall<dev.talos.api.machine/ShutdownRequest, dev.talos.api.machine/ShutdownResponse> // dev.talos.api.machine/GrpcMachineServiceClient.Shutdown|Shutdown(){}[0]
+    final fun Upgrade(): com.squareup.wire/GrpcCall<dev.talos.api.machine/UpgradeRequest, dev.talos.api.machine/UpgradeResponse> // dev.talos.api.machine/GrpcMachineServiceClient.Upgrade|Upgrade(){}[0]
     final fun Version(): com.squareup.wire/GrpcCall<kotlin/Unit, dev.talos.api.machine/VersionResponse> // dev.talos.api.machine/GrpcMachineServiceClient.Version|Version(){}[0]
 }
 
@@ -1157,6 +1170,83 @@ final class dev.talos.api.machine/PlatformInfo : com.squareup.wire/Message<dev.t
     }
 }
 
+final class dev.talos.api.machine/Reboot : com.squareup.wire/Message<dev.talos.api.machine/Reboot, kotlin/Nothing> { // dev.talos.api.machine/Reboot|null[0]
+    constructor <init>(dev.talos.api.common/Metadata? = ..., kotlin/String = ..., okio/ByteString = ...) // dev.talos.api.machine/Reboot.<init>|<init>(dev.talos.api.common.Metadata?;kotlin.String;okio.ByteString){}[0]
+
+    final val actor_id // dev.talos.api.machine/Reboot.actor_id|{}actor_id[0]
+        final fun <get-actor_id>(): kotlin/String // dev.talos.api.machine/Reboot.actor_id.<get-actor_id>|<get-actor_id>(){}[0]
+    final val metadata // dev.talos.api.machine/Reboot.metadata|{}metadata[0]
+        final fun <get-metadata>(): dev.talos.api.common/Metadata? // dev.talos.api.machine/Reboot.metadata.<get-metadata>|<get-metadata>(){}[0]
+
+    final fun copy(dev.talos.api.common/Metadata? = ..., kotlin/String = ..., okio/ByteString = ...): dev.talos.api.machine/Reboot // dev.talos.api.machine/Reboot.copy|copy(dev.talos.api.common.Metadata?;kotlin.String;okio.ByteString){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // dev.talos.api.machine/Reboot.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // dev.talos.api.machine/Reboot.hashCode|hashCode(){}[0]
+    final fun newBuilder(): kotlin/Nothing // dev.talos.api.machine/Reboot.newBuilder|newBuilder(){}[0]
+    final fun toString(): kotlin/String // dev.talos.api.machine/Reboot.toString|toString(){}[0]
+
+    final object Companion { // dev.talos.api.machine/Reboot.Companion|null[0]
+        final val ADAPTER // dev.talos.api.machine/Reboot.Companion.ADAPTER|{}ADAPTER[0]
+            final fun <get-ADAPTER>(): com.squareup.wire/ProtoAdapter<dev.talos.api.machine/Reboot> // dev.talos.api.machine/Reboot.Companion.ADAPTER.<get-ADAPTER>|<get-ADAPTER>(){}[0]
+    }
+}
+
+final class dev.talos.api.machine/RebootRequest : com.squareup.wire/Message<dev.talos.api.machine/RebootRequest, kotlin/Nothing> { // dev.talos.api.machine/RebootRequest|null[0]
+    constructor <init>(dev.talos.api.machine/RebootRequest.Mode = ..., okio/ByteString = ...) // dev.talos.api.machine/RebootRequest.<init>|<init>(dev.talos.api.machine.RebootRequest.Mode;okio.ByteString){}[0]
+
+    final val mode // dev.talos.api.machine/RebootRequest.mode|{}mode[0]
+        final fun <get-mode>(): dev.talos.api.machine/RebootRequest.Mode // dev.talos.api.machine/RebootRequest.mode.<get-mode>|<get-mode>(){}[0]
+
+    final fun copy(dev.talos.api.machine/RebootRequest.Mode = ..., okio/ByteString = ...): dev.talos.api.machine/RebootRequest // dev.talos.api.machine/RebootRequest.copy|copy(dev.talos.api.machine.RebootRequest.Mode;okio.ByteString){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // dev.talos.api.machine/RebootRequest.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // dev.talos.api.machine/RebootRequest.hashCode|hashCode(){}[0]
+    final fun newBuilder(): kotlin/Nothing // dev.talos.api.machine/RebootRequest.newBuilder|newBuilder(){}[0]
+    final fun toString(): kotlin/String // dev.talos.api.machine/RebootRequest.toString|toString(){}[0]
+
+    final enum class Mode : com.squareup.wire/WireEnum, kotlin/Enum<dev.talos.api.machine/RebootRequest.Mode> { // dev.talos.api.machine/RebootRequest.Mode|null[0]
+        enum entry DEFAULT // dev.talos.api.machine/RebootRequest.Mode.DEFAULT|null[0]
+        enum entry FORCE // dev.talos.api.machine/RebootRequest.Mode.FORCE|null[0]
+        enum entry POWERCYCLE // dev.talos.api.machine/RebootRequest.Mode.POWERCYCLE|null[0]
+
+        final val entries // dev.talos.api.machine/RebootRequest.Mode.entries|#static{}entries[0]
+            final fun <get-entries>(): kotlin.enums/EnumEntries<dev.talos.api.machine/RebootRequest.Mode> // dev.talos.api.machine/RebootRequest.Mode.entries.<get-entries>|<get-entries>#static(){}[0]
+        final val value // dev.talos.api.machine/RebootRequest.Mode.value|{}value[0]
+            final fun <get-value>(): kotlin/Int // dev.talos.api.machine/RebootRequest.Mode.value.<get-value>|<get-value>(){}[0]
+
+        final fun valueOf(kotlin/String): dev.talos.api.machine/RebootRequest.Mode // dev.talos.api.machine/RebootRequest.Mode.valueOf|valueOf#static(kotlin.String){}[0]
+        final fun values(): kotlin/Array<dev.talos.api.machine/RebootRequest.Mode> // dev.talos.api.machine/RebootRequest.Mode.values|values#static(){}[0]
+
+        final object Companion { // dev.talos.api.machine/RebootRequest.Mode.Companion|null[0]
+            final val ADAPTER // dev.talos.api.machine/RebootRequest.Mode.Companion.ADAPTER|{}ADAPTER[0]
+                final fun <get-ADAPTER>(): com.squareup.wire/ProtoAdapter<dev.talos.api.machine/RebootRequest.Mode> // dev.talos.api.machine/RebootRequest.Mode.Companion.ADAPTER.<get-ADAPTER>|<get-ADAPTER>(){}[0]
+
+            final fun fromValue(kotlin/Int): dev.talos.api.machine/RebootRequest.Mode? // dev.talos.api.machine/RebootRequest.Mode.Companion.fromValue|fromValue(kotlin.Int){}[0]
+        }
+    }
+
+    final object Companion { // dev.talos.api.machine/RebootRequest.Companion|null[0]
+        final val ADAPTER // dev.talos.api.machine/RebootRequest.Companion.ADAPTER|{}ADAPTER[0]
+            final fun <get-ADAPTER>(): com.squareup.wire/ProtoAdapter<dev.talos.api.machine/RebootRequest> // dev.talos.api.machine/RebootRequest.Companion.ADAPTER.<get-ADAPTER>|<get-ADAPTER>(){}[0]
+    }
+}
+
+final class dev.talos.api.machine/RebootResponse : com.squareup.wire/Message<dev.talos.api.machine/RebootResponse, kotlin/Nothing> { // dev.talos.api.machine/RebootResponse|null[0]
+    constructor <init>(kotlin.collections/List<dev.talos.api.machine/Reboot> = ..., okio/ByteString = ...) // dev.talos.api.machine/RebootResponse.<init>|<init>(kotlin.collections.List<dev.talos.api.machine.Reboot>;okio.ByteString){}[0]
+
+    final val messages // dev.talos.api.machine/RebootResponse.messages|{}messages[0]
+        final fun <get-messages>(): kotlin.collections/List<dev.talos.api.machine/Reboot> // dev.talos.api.machine/RebootResponse.messages.<get-messages>|<get-messages>(){}[0]
+
+    final fun copy(kotlin.collections/List<dev.talos.api.machine/Reboot> = ..., okio/ByteString = ...): dev.talos.api.machine/RebootResponse // dev.talos.api.machine/RebootResponse.copy|copy(kotlin.collections.List<dev.talos.api.machine.Reboot>;okio.ByteString){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // dev.talos.api.machine/RebootResponse.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // dev.talos.api.machine/RebootResponse.hashCode|hashCode(){}[0]
+    final fun newBuilder(): kotlin/Nothing // dev.talos.api.machine/RebootResponse.newBuilder|newBuilder(){}[0]
+    final fun toString(): kotlin/String // dev.talos.api.machine/RebootResponse.toString|toString(){}[0]
+
+    final object Companion { // dev.talos.api.machine/RebootResponse.Companion|null[0]
+        final val ADAPTER // dev.talos.api.machine/RebootResponse.Companion.ADAPTER|{}ADAPTER[0]
+            final fun <get-ADAPTER>(): com.squareup.wire/ProtoAdapter<dev.talos.api.machine/RebootResponse> // dev.talos.api.machine/RebootResponse.Companion.ADAPTER.<get-ADAPTER>|<get-ADAPTER>(){}[0]
+    }
+}
+
 final class dev.talos.api.machine/ServiceEvent : com.squareup.wire/Message<dev.talos.api.machine/ServiceEvent, kotlin/Nothing> { // dev.talos.api.machine/ServiceEvent|null[0]
     constructor <init>(kotlin/String = ..., kotlin/String = ..., com.squareup.wire/Instant? = ..., okio/ByteString = ...) // dev.talos.api.machine/ServiceEvent.<init>|<init>(kotlin.String;kotlin.String;com.squareup.wire.Instant?;okio.ByteString){}[0]
 
@@ -1280,6 +1370,148 @@ final class dev.talos.api.machine/ServiceListResponse : com.squareup.wire/Messag
     final object Companion { // dev.talos.api.machine/ServiceListResponse.Companion|null[0]
         final val ADAPTER // dev.talos.api.machine/ServiceListResponse.Companion.ADAPTER|{}ADAPTER[0]
             final fun <get-ADAPTER>(): com.squareup.wire/ProtoAdapter<dev.talos.api.machine/ServiceListResponse> // dev.talos.api.machine/ServiceListResponse.Companion.ADAPTER.<get-ADAPTER>|<get-ADAPTER>(){}[0]
+    }
+}
+
+final class dev.talos.api.machine/Shutdown : com.squareup.wire/Message<dev.talos.api.machine/Shutdown, kotlin/Nothing> { // dev.talos.api.machine/Shutdown|null[0]
+    constructor <init>(dev.talos.api.common/Metadata? = ..., kotlin/String = ..., okio/ByteString = ...) // dev.talos.api.machine/Shutdown.<init>|<init>(dev.talos.api.common.Metadata?;kotlin.String;okio.ByteString){}[0]
+
+    final val actor_id // dev.talos.api.machine/Shutdown.actor_id|{}actor_id[0]
+        final fun <get-actor_id>(): kotlin/String // dev.talos.api.machine/Shutdown.actor_id.<get-actor_id>|<get-actor_id>(){}[0]
+    final val metadata // dev.talos.api.machine/Shutdown.metadata|{}metadata[0]
+        final fun <get-metadata>(): dev.talos.api.common/Metadata? // dev.talos.api.machine/Shutdown.metadata.<get-metadata>|<get-metadata>(){}[0]
+
+    final fun copy(dev.talos.api.common/Metadata? = ..., kotlin/String = ..., okio/ByteString = ...): dev.talos.api.machine/Shutdown // dev.talos.api.machine/Shutdown.copy|copy(dev.talos.api.common.Metadata?;kotlin.String;okio.ByteString){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // dev.talos.api.machine/Shutdown.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // dev.talos.api.machine/Shutdown.hashCode|hashCode(){}[0]
+    final fun newBuilder(): kotlin/Nothing // dev.talos.api.machine/Shutdown.newBuilder|newBuilder(){}[0]
+    final fun toString(): kotlin/String // dev.talos.api.machine/Shutdown.toString|toString(){}[0]
+
+    final object Companion { // dev.talos.api.machine/Shutdown.Companion|null[0]
+        final val ADAPTER // dev.talos.api.machine/Shutdown.Companion.ADAPTER|{}ADAPTER[0]
+            final fun <get-ADAPTER>(): com.squareup.wire/ProtoAdapter<dev.talos.api.machine/Shutdown> // dev.talos.api.machine/Shutdown.Companion.ADAPTER.<get-ADAPTER>|<get-ADAPTER>(){}[0]
+    }
+}
+
+final class dev.talos.api.machine/ShutdownRequest : com.squareup.wire/Message<dev.talos.api.machine/ShutdownRequest, kotlin/Nothing> { // dev.talos.api.machine/ShutdownRequest|null[0]
+    constructor <init>(kotlin/Boolean = ..., okio/ByteString = ...) // dev.talos.api.machine/ShutdownRequest.<init>|<init>(kotlin.Boolean;okio.ByteString){}[0]
+
+    final val force // dev.talos.api.machine/ShutdownRequest.force|{}force[0]
+        final fun <get-force>(): kotlin/Boolean // dev.talos.api.machine/ShutdownRequest.force.<get-force>|<get-force>(){}[0]
+
+    final fun copy(kotlin/Boolean = ..., okio/ByteString = ...): dev.talos.api.machine/ShutdownRequest // dev.talos.api.machine/ShutdownRequest.copy|copy(kotlin.Boolean;okio.ByteString){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // dev.talos.api.machine/ShutdownRequest.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // dev.talos.api.machine/ShutdownRequest.hashCode|hashCode(){}[0]
+    final fun newBuilder(): kotlin/Nothing // dev.talos.api.machine/ShutdownRequest.newBuilder|newBuilder(){}[0]
+    final fun toString(): kotlin/String // dev.talos.api.machine/ShutdownRequest.toString|toString(){}[0]
+
+    final object Companion { // dev.talos.api.machine/ShutdownRequest.Companion|null[0]
+        final val ADAPTER // dev.talos.api.machine/ShutdownRequest.Companion.ADAPTER|{}ADAPTER[0]
+            final fun <get-ADAPTER>(): com.squareup.wire/ProtoAdapter<dev.talos.api.machine/ShutdownRequest> // dev.talos.api.machine/ShutdownRequest.Companion.ADAPTER.<get-ADAPTER>|<get-ADAPTER>(){}[0]
+    }
+}
+
+final class dev.talos.api.machine/ShutdownResponse : com.squareup.wire/Message<dev.talos.api.machine/ShutdownResponse, kotlin/Nothing> { // dev.talos.api.machine/ShutdownResponse|null[0]
+    constructor <init>(kotlin.collections/List<dev.talos.api.machine/Shutdown> = ..., okio/ByteString = ...) // dev.talos.api.machine/ShutdownResponse.<init>|<init>(kotlin.collections.List<dev.talos.api.machine.Shutdown>;okio.ByteString){}[0]
+
+    final val messages // dev.talos.api.machine/ShutdownResponse.messages|{}messages[0]
+        final fun <get-messages>(): kotlin.collections/List<dev.talos.api.machine/Shutdown> // dev.talos.api.machine/ShutdownResponse.messages.<get-messages>|<get-messages>(){}[0]
+
+    final fun copy(kotlin.collections/List<dev.talos.api.machine/Shutdown> = ..., okio/ByteString = ...): dev.talos.api.machine/ShutdownResponse // dev.talos.api.machine/ShutdownResponse.copy|copy(kotlin.collections.List<dev.talos.api.machine.Shutdown>;okio.ByteString){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // dev.talos.api.machine/ShutdownResponse.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // dev.talos.api.machine/ShutdownResponse.hashCode|hashCode(){}[0]
+    final fun newBuilder(): kotlin/Nothing // dev.talos.api.machine/ShutdownResponse.newBuilder|newBuilder(){}[0]
+    final fun toString(): kotlin/String // dev.talos.api.machine/ShutdownResponse.toString|toString(){}[0]
+
+    final object Companion { // dev.talos.api.machine/ShutdownResponse.Companion|null[0]
+        final val ADAPTER // dev.talos.api.machine/ShutdownResponse.Companion.ADAPTER|{}ADAPTER[0]
+            final fun <get-ADAPTER>(): com.squareup.wire/ProtoAdapter<dev.talos.api.machine/ShutdownResponse> // dev.talos.api.machine/ShutdownResponse.Companion.ADAPTER.<get-ADAPTER>|<get-ADAPTER>(){}[0]
+    }
+}
+
+final class dev.talos.api.machine/Upgrade : com.squareup.wire/Message<dev.talos.api.machine/Upgrade, kotlin/Nothing> { // dev.talos.api.machine/Upgrade|null[0]
+    constructor <init>(dev.talos.api.common/Metadata? = ..., kotlin/String = ..., kotlin/String = ..., okio/ByteString = ...) // dev.talos.api.machine/Upgrade.<init>|<init>(dev.talos.api.common.Metadata?;kotlin.String;kotlin.String;okio.ByteString){}[0]
+
+    final val ack // dev.talos.api.machine/Upgrade.ack|{}ack[0]
+        final fun <get-ack>(): kotlin/String // dev.talos.api.machine/Upgrade.ack.<get-ack>|<get-ack>(){}[0]
+    final val actor_id // dev.talos.api.machine/Upgrade.actor_id|{}actor_id[0]
+        final fun <get-actor_id>(): kotlin/String // dev.talos.api.machine/Upgrade.actor_id.<get-actor_id>|<get-actor_id>(){}[0]
+    final val metadata // dev.talos.api.machine/Upgrade.metadata|{}metadata[0]
+        final fun <get-metadata>(): dev.talos.api.common/Metadata? // dev.talos.api.machine/Upgrade.metadata.<get-metadata>|<get-metadata>(){}[0]
+
+    final fun copy(dev.talos.api.common/Metadata? = ..., kotlin/String = ..., kotlin/String = ..., okio/ByteString = ...): dev.talos.api.machine/Upgrade // dev.talos.api.machine/Upgrade.copy|copy(dev.talos.api.common.Metadata?;kotlin.String;kotlin.String;okio.ByteString){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // dev.talos.api.machine/Upgrade.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // dev.talos.api.machine/Upgrade.hashCode|hashCode(){}[0]
+    final fun newBuilder(): kotlin/Nothing // dev.talos.api.machine/Upgrade.newBuilder|newBuilder(){}[0]
+    final fun toString(): kotlin/String // dev.talos.api.machine/Upgrade.toString|toString(){}[0]
+
+    final object Companion { // dev.talos.api.machine/Upgrade.Companion|null[0]
+        final val ADAPTER // dev.talos.api.machine/Upgrade.Companion.ADAPTER|{}ADAPTER[0]
+            final fun <get-ADAPTER>(): com.squareup.wire/ProtoAdapter<dev.talos.api.machine/Upgrade> // dev.talos.api.machine/Upgrade.Companion.ADAPTER.<get-ADAPTER>|<get-ADAPTER>(){}[0]
+    }
+}
+
+final class dev.talos.api.machine/UpgradeRequest : com.squareup.wire/Message<dev.talos.api.machine/UpgradeRequest, kotlin/Nothing> { // dev.talos.api.machine/UpgradeRequest|null[0]
+    constructor <init>(kotlin/String = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., dev.talos.api.machine/UpgradeRequest.RebootMode = ..., okio/ByteString = ...) // dev.talos.api.machine/UpgradeRequest.<init>|<init>(kotlin.String;kotlin.Boolean;kotlin.Boolean;kotlin.Boolean;dev.talos.api.machine.UpgradeRequest.RebootMode;okio.ByteString){}[0]
+
+    final val force // dev.talos.api.machine/UpgradeRequest.force|{}force[0]
+        final fun <get-force>(): kotlin/Boolean // dev.talos.api.machine/UpgradeRequest.force.<get-force>|<get-force>(){}[0]
+    final val image // dev.talos.api.machine/UpgradeRequest.image|{}image[0]
+        final fun <get-image>(): kotlin/String // dev.talos.api.machine/UpgradeRequest.image.<get-image>|<get-image>(){}[0]
+    final val preserve // dev.talos.api.machine/UpgradeRequest.preserve|{}preserve[0]
+        final fun <get-preserve>(): kotlin/Boolean // dev.talos.api.machine/UpgradeRequest.preserve.<get-preserve>|<get-preserve>(){}[0]
+    final val reboot_mode // dev.talos.api.machine/UpgradeRequest.reboot_mode|{}reboot_mode[0]
+        final fun <get-reboot_mode>(): dev.talos.api.machine/UpgradeRequest.RebootMode // dev.talos.api.machine/UpgradeRequest.reboot_mode.<get-reboot_mode>|<get-reboot_mode>(){}[0]
+    final val stage // dev.talos.api.machine/UpgradeRequest.stage|{}stage[0]
+        final fun <get-stage>(): kotlin/Boolean // dev.talos.api.machine/UpgradeRequest.stage.<get-stage>|<get-stage>(){}[0]
+
+    final fun copy(kotlin/String = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., dev.talos.api.machine/UpgradeRequest.RebootMode = ..., okio/ByteString = ...): dev.talos.api.machine/UpgradeRequest // dev.talos.api.machine/UpgradeRequest.copy|copy(kotlin.String;kotlin.Boolean;kotlin.Boolean;kotlin.Boolean;dev.talos.api.machine.UpgradeRequest.RebootMode;okio.ByteString){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // dev.talos.api.machine/UpgradeRequest.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // dev.talos.api.machine/UpgradeRequest.hashCode|hashCode(){}[0]
+    final fun newBuilder(): kotlin/Nothing // dev.talos.api.machine/UpgradeRequest.newBuilder|newBuilder(){}[0]
+    final fun toString(): kotlin/String // dev.talos.api.machine/UpgradeRequest.toString|toString(){}[0]
+
+    final enum class RebootMode : com.squareup.wire/WireEnum, kotlin/Enum<dev.talos.api.machine/UpgradeRequest.RebootMode> { // dev.talos.api.machine/UpgradeRequest.RebootMode|null[0]
+        enum entry DEFAULT // dev.talos.api.machine/UpgradeRequest.RebootMode.DEFAULT|null[0]
+        enum entry POWERCYCLE // dev.talos.api.machine/UpgradeRequest.RebootMode.POWERCYCLE|null[0]
+
+        final val entries // dev.talos.api.machine/UpgradeRequest.RebootMode.entries|#static{}entries[0]
+            final fun <get-entries>(): kotlin.enums/EnumEntries<dev.talos.api.machine/UpgradeRequest.RebootMode> // dev.talos.api.machine/UpgradeRequest.RebootMode.entries.<get-entries>|<get-entries>#static(){}[0]
+        final val value // dev.talos.api.machine/UpgradeRequest.RebootMode.value|{}value[0]
+            final fun <get-value>(): kotlin/Int // dev.talos.api.machine/UpgradeRequest.RebootMode.value.<get-value>|<get-value>(){}[0]
+
+        final fun valueOf(kotlin/String): dev.talos.api.machine/UpgradeRequest.RebootMode // dev.talos.api.machine/UpgradeRequest.RebootMode.valueOf|valueOf#static(kotlin.String){}[0]
+        final fun values(): kotlin/Array<dev.talos.api.machine/UpgradeRequest.RebootMode> // dev.talos.api.machine/UpgradeRequest.RebootMode.values|values#static(){}[0]
+
+        final object Companion { // dev.talos.api.machine/UpgradeRequest.RebootMode.Companion|null[0]
+            final val ADAPTER // dev.talos.api.machine/UpgradeRequest.RebootMode.Companion.ADAPTER|{}ADAPTER[0]
+                final fun <get-ADAPTER>(): com.squareup.wire/ProtoAdapter<dev.talos.api.machine/UpgradeRequest.RebootMode> // dev.talos.api.machine/UpgradeRequest.RebootMode.Companion.ADAPTER.<get-ADAPTER>|<get-ADAPTER>(){}[0]
+
+            final fun fromValue(kotlin/Int): dev.talos.api.machine/UpgradeRequest.RebootMode? // dev.talos.api.machine/UpgradeRequest.RebootMode.Companion.fromValue|fromValue(kotlin.Int){}[0]
+        }
+    }
+
+    final object Companion { // dev.talos.api.machine/UpgradeRequest.Companion|null[0]
+        final val ADAPTER // dev.talos.api.machine/UpgradeRequest.Companion.ADAPTER|{}ADAPTER[0]
+            final fun <get-ADAPTER>(): com.squareup.wire/ProtoAdapter<dev.talos.api.machine/UpgradeRequest> // dev.talos.api.machine/UpgradeRequest.Companion.ADAPTER.<get-ADAPTER>|<get-ADAPTER>(){}[0]
+    }
+}
+
+final class dev.talos.api.machine/UpgradeResponse : com.squareup.wire/Message<dev.talos.api.machine/UpgradeResponse, kotlin/Nothing> { // dev.talos.api.machine/UpgradeResponse|null[0]
+    constructor <init>(kotlin.collections/List<dev.talos.api.machine/Upgrade> = ..., okio/ByteString = ...) // dev.talos.api.machine/UpgradeResponse.<init>|<init>(kotlin.collections.List<dev.talos.api.machine.Upgrade>;okio.ByteString){}[0]
+
+    final val messages // dev.talos.api.machine/UpgradeResponse.messages|{}messages[0]
+        final fun <get-messages>(): kotlin.collections/List<dev.talos.api.machine/Upgrade> // dev.talos.api.machine/UpgradeResponse.messages.<get-messages>|<get-messages>(){}[0]
+
+    final fun copy(kotlin.collections/List<dev.talos.api.machine/Upgrade> = ..., okio/ByteString = ...): dev.talos.api.machine/UpgradeResponse // dev.talos.api.machine/UpgradeResponse.copy|copy(kotlin.collections.List<dev.talos.api.machine.Upgrade>;okio.ByteString){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // dev.talos.api.machine/UpgradeResponse.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // dev.talos.api.machine/UpgradeResponse.hashCode|hashCode(){}[0]
+    final fun newBuilder(): kotlin/Nothing // dev.talos.api.machine/UpgradeResponse.newBuilder|newBuilder(){}[0]
+    final fun toString(): kotlin/String // dev.talos.api.machine/UpgradeResponse.toString|toString(){}[0]
+
+    final object Companion { // dev.talos.api.machine/UpgradeResponse.Companion|null[0]
+        final val ADAPTER // dev.talos.api.machine/UpgradeResponse.Companion.ADAPTER|{}ADAPTER[0]
+            final fun <get-ADAPTER>(): com.squareup.wire/ProtoAdapter<dev.talos.api.machine/UpgradeResponse> // dev.talos.api.machine/UpgradeResponse.Companion.ADAPTER.<get-ADAPTER>|<get-ADAPTER>(){}[0]
     }
 }
 
