@@ -342,7 +342,9 @@ internal class FakeCosiState(
     fun refusal(namespace: String, type: String): MockResponse? = when {
         type in sensitive -> FakeApid.status(7, "not authorized")
         // apid's answer to a type it does not know, for Get and List.
-        type != DEFINITION_TYPE && type !in types() -> FakeApid.status(7, "resource type \"$type\" is not supported")
+        // apid's access policy finds the definition by the type in lower case; the state below matches the exact case.
+        type != DEFINITION_TYPE && types().none { it.lowercase() == type.lowercase() } ->
+            FakeApid.status(7, "resource type \"$type\" is not supported")
         else -> null
     }
 

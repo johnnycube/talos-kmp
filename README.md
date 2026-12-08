@@ -53,8 +53,9 @@ val any = talos.resources("runtime", "Volumes.block.talos.dev", node)   // metad
 ```
 
 `disks`, `networkLinks`, `networkAddresses` and `mounts` read one resource type each and decode its spec into a model;
-`resource` and `resources` read any type, named in full (`Disks.block.talos.dev`, not the alias `disks`) with its
-namespace, and return the metadata with the spec undecoded, as YAML and as protobuf. A list is read whole and sorted
+`resource` and `resources` read any type, named in full and in exact case (`Disks.block.talos.dev`, not the alias
+`disks`) with its namespace, and return the metadata with the spec undecoded, as YAML and as protobuf. A type in the
+wrong case, or in a namespace that has none of it, finds nothing: an empty list, or `NotFound`. A list is read whole and sorted
 by id. Fields that only newer Talos versions send are null from older ones (`Disk.firmwareVersion`, since 1.14).
 
 Failures: a type the node does not have is `TalosException.UnknownResourceType`, a kind of `NotFound` (apid answers

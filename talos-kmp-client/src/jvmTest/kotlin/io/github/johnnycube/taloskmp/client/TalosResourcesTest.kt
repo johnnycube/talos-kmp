@@ -305,6 +305,17 @@ class TalosResourcesTest {
     }
 
     @Test
+    fun `a type in the wrong case or namespace finds nothing and is not unknown`() = runBlocking<Unit> {
+        serve(disk("sda", DiskSpec()))
+        client().use { talos ->
+            assertEquals(emptyList(), talos.resources("runtime", "disks.block.talos.dev"))
+            assertEquals(emptyList(), talos.resources("network", "Disks.block.talos.dev"))
+            val error = assertFailsWith<TalosException.NotFound> { talos.resource("runtime", "disks.block.talos.dev", "sda") }
+            assertFalse(error is TalosException.UnknownResourceType)
+        }
+    }
+
+    @Test
     fun `when the definition cannot be read the failure stays as the node answered`() = runBlocking<Unit> {
         serve(sensitive = setOf(FakeCosiState.DEFINITION_TYPE))
         assertFailsWith<TalosException.PermissionDenied> { client().use { it.resource("runtime", "Nope.talos.dev", "x") } }

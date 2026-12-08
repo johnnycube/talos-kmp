@@ -115,9 +115,12 @@ public interface TalosClient : AutoCloseable {
      *
      * @param namespace the namespace, for example `runtime`, `network` or `cluster`. `talosctl` takes the default
      *   namespace of the type when none is given; this call does not look it up.
-     * @param type the full type, `Disks.block.talos.dev`, not an alias such as `disks`.
+     * @param type the full type in its exact case, `Disks.block.talos.dev`, not an alias such as `disks`. Talos
+     *   checks the type without regard to case but finds resources by the exact one: `disks.block.talos.dev` passes
+     *   the check and finds nothing.
      * @throws TalosException.UnknownResourceType when [node] does not have [type].
-     * @throws TalosException.NotFound when it has the type but no such resource.
+     * @throws TalosException.NotFound when it has the type but no such resource; also for [type] in the wrong case,
+     *   and for a type the node knows asked in a namespace where it has none ([resources] is an empty list then).
      * @throws TalosException.PermissionDenied for a type the role may not read, and for a namespace [node] does not
      *   have: Talos answers that way for both.
      * @throws IllegalArgumentException for a blank argument or an invalid [node], before any call.
@@ -126,7 +129,8 @@ public interface TalosClient : AutoCloseable {
 
     /**
      * Every resource of [type] in [namespace] (`talosctl get <type> --namespace <namespace>`), sorted by id, see
-     * [resource] for the arguments and failures.
+     * [resource] for the arguments and failures. A type in the wrong case, or in a namespace that has none of it,
+     * is an empty list, not [TalosException.UnknownResourceType].
      */
     public suspend fun resources(namespace: String, type: String, node: String? = null): List<TalosResource>
 
