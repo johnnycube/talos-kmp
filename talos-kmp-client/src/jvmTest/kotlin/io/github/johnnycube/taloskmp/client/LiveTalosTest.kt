@@ -337,8 +337,8 @@ class LiveTalosTest {
                 5.seconds,
                 GrpcTalosClient.DEFAULT_MAX_LOG_STREAMS,
                 keepalive = null,
-            ) { p, s ->
-                pool = p
+            ) { h, s ->
+                pool = h.connectionPool
                 sockets = s
             }
             val node = talos.clusterMembers().controlPlane.first().node

@@ -2,7 +2,6 @@ package io.github.johnnycube.taloskmp.client
 
 import com.squareup.wire.GrpcClient
 import io.github.johnnycube.taloskmp.config.TalosContext
-import okhttp3.ConnectionPool
 import okhttp3.ConnectionSpec
 import okhttp3.Dispatcher
 import okhttp3.OkHttpClient
@@ -61,7 +60,7 @@ public object TalosClients {
         maxLogStreams: Int,
         keepalive: Duration?,
         closeGrace: Duration = ClientSockets.CLOSE_GRACE,
-        inspect: (ConnectionPool, ClientSockets) -> Unit = { _, _ -> },
+        inspect: (OkHttpClient, ClientSockets) -> Unit = { _, _ -> },
     ): TalosClient {
         require(endpoints.isNotEmpty()) { "at least one Talos endpoint is required" }
         val tls = TalosTls(caPem, identity)
@@ -73,8 +72,11 @@ public object TalosClients {
             // A handshake refused for its version becomes a failure of its own, see TalosException.TlsVersionUnsupported.
             // A call that failed before its request could go out says so: only then may a write move on to the next
             // endpoint. OkHttp runs the network interceptors once the connection and its TLS handshake are up, right
-            // before it writes the request; a call that never got there sent nothing. (No retries inside OkHttp, see
-            // retryOnConnectionFailure below, so a call passes there once at most.)
+            // before it writes the request; a call that never got there sent nothing.
+            // A request goes out once at most, for every call: OkHttp sends one again on its own for a redirect, an
+            // HTTP 503 with "Retry-After: 0", a 421 or a connection it may retry on. Redirects and retries are off
+            // below, and the network interceptor fails a second pass of the same call before it reaches the wire, so
+            // a write is never sent twice and a call that tried is a failure, never a second answer.
             .addInterceptor { chain ->
                 val reached = RequestReached()
                 try {
@@ -86,7 +88,12 @@ public object TalosClients {
                 }
             }
             .addNetworkInterceptor { chain ->
-                chain.request().tag(RequestReached::class.java)?.value = true
+                val reached = chain.request().tag(RequestReached::class.java)
+                if (reached != null) {
+                    if (reached.value) throw IOException("the request would go out a second time; it was not sent again")
+                    // Before the request is written, never after: a failure while writing it may have sent part or all.
+                    reached.value = true
+                }
                 chain.proceed(chain.request())
             }
             // gRPC needs HTTP/2; OkHttp requires HTTP/1.1 in the list, ALPN picks h2 with Talos.
@@ -96,12 +103,15 @@ public object TalosClients {
             .writeTimeout(callTimeout.toJavaDuration())
             .callTimeout(callTimeout.inWholeMilliseconds + connectTimeout.inWholeMilliseconds, TimeUnit.MILLISECONDS)
             .retryOnConnectionFailure(false)
+            // gRPC has no redirects; one followed would send the request again, to wherever it points.
+            .followRedirects(false)
+            .followSslRedirects(false)
             // An HTTP/2 ping on every connection that lives that long, which in practice is one with a followed
             // stream. A ping without an answer by the time the next one is due fails the connection and with it
             // the streams on it: that is how a connection that died without a word is noticed at all.
             .pingInterval((keepalive ?: Duration.ZERO).toJavaDuration())
             .build()
-        inspect(http.connectionPool, sockets)
+        inspect(http, sockets)
         // A followed log may be quiet for hours, and the node sends the response headers only with the first
         // message: neither a read timeout nor OkHttp's call timeout (which runs until the headers) fits. A stream
         // also keeps its place in the dispatcher for as long as it runs, so the streams get a dispatcher of their

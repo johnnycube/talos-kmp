@@ -11,8 +11,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
+import mockwebserver3.MockResponse
 import java.net.ServerSocket
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -260,5 +262,68 @@ class TalosWriteTest {
             // A read moves on as before: it is not one.
             assertFailsWith<TalosException.Unavailable> { talos.version("n1") }
         }
+    }
+
+    @Test
+    fun `an HTTP 503 with Retry-After 0 is not followed by a second request`() = runBlocking<Unit> {
+        // OkHttp sends a request again on its own for such an answer.
+        val calls = AtomicInteger()
+        apid.on(FakeWrites.REBOOT) {
+            if (calls.getAndIncrement() == 0) {
+                MockResponse.Builder().code(503).addHeader("Retry-After", "0").build()
+            } else {
+                FakeApid.ok(RebootResponse(listOf(Reboot(actor_id = "second"))))
+            }
+        }
+        assertFailsWith<TalosException.UnknownOutcome> { client().use { it.reboot("n1") } }
+        assertEquals(1, apid.requests.size)
+    }
+
+    @Test
+    fun `a redirect is not followed`() = runBlocking<Unit> {
+        val calls = AtomicInteger()
+        apid.on(FakeWrites.REBOOT) {
+            if (calls.getAndIncrement() == 0) {
+                MockResponse.Builder().code(307).addHeader("Location", FakeWrites.REBOOT).build()
+            } else {
+                FakeApid.ok(RebootResponse(listOf(Reboot(actor_id = "second"))))
+            }
+        }
+        assertFailsWith<TalosException.UnknownOutcome> { client().use { it.reboot("n1") } }
+        assertEquals(1, apid.requests.size)
+    }
+
+    @Test
+    fun `a stream reset after the request and before any answer is an unknown outcome and is not repeated elsewhere`() =
+        runBlocking<Unit> {
+            // The server read the request, then resets the stream before any response header (PROTOCOL_ERROR): the
+            // transport failed after the request left, and nothing in the answer says otherwise.
+            apid.on(FakeWrites.REBOOT) { throw java.io.IOException("dropped before the headers") }
+            val writes = FakeWrites().also(other::writes)
+            val unknown = assertFailsWith<TalosException.UnknownOutcome> {
+                client(apid.endpoint, other.endpoint).use { it.reboot("n1") }
+            }
+            assertNull(unknown.status)
+            assertEquals(1, apid.requests.size)
+            assertTrue(other.requests.isEmpty() && writes.received.isEmpty(), "no other endpoint was asked")
+        }
+
+    @Test
+    fun `the transport neither retries nor follows redirects by itself`() {
+        // OkHttp's own retries and redirects would send a write again; the interceptor stops them too, but these
+        // settings come first.
+        var http: okhttp3.OkHttpClient? = null
+        TalosClients.create(
+            listOf(apid.endpoint),
+            TestPki.pem(pki.ca),
+            identity("os:admin"),
+            5.seconds,
+            5.seconds,
+            GrpcTalosClient.DEFAULT_MAX_LOG_STREAMS,
+            keepalive = null,
+        ) { h, _ -> http = h }.close()
+        assertEquals(false, http!!.retryOnConnectionFailure)
+        assertEquals(false, http!!.followRedirects)
+        assertEquals(false, http!!.followSslRedirects)
     }
 }

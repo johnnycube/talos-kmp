@@ -637,8 +637,8 @@ class TalosLogStreamTest {
                     keepalive = null,
                     // Long enough never to be what closes a socket here: the connections have to close themselves.
                     closeGrace = 30.seconds,
-                ) { p, s ->
-                    pool = p
+                ) { h, s ->
+                    pool = h.connectionPool
                     sockets = s
                 }
                 assertEquals("v1", talos.version().tag)
