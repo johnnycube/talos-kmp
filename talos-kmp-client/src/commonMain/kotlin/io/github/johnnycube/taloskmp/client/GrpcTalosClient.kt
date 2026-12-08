@@ -255,17 +255,17 @@ public class GrpcTalosClient(
     }
 
     /**
-     * Runs [block], a call for a resource of [type], and turns its failure into [TalosException.UnknownResourceType]
-     * when the node has no definition of [type]. apid answers a type it does not know with `PERMISSION_DENIED` ("not
-     * supported"), as it answers a type the role may not read and a namespace it does not have; its resource
-     * definitions (`talosctl get rd`) tell them apart. `NOT_FOUND` is checked the same way.
+     * Runs [block], a call for a resource of [type], and turns its [TalosException.PermissionDenied] into
+     * [TalosException.UnknownResourceType] when the node has no definition of [type]. apid's access policy
+     * (`internal/app/resources/access.go` of Talos 1.12 to 1.14) looks the definition up before anything else and
+     * answers a type it does not know with `PERMISSION_DENIED` ("not supported"), as it answers a type the role may
+     * not read and a namespace it does not have; the definition tells them apart. A `NOT_FOUND` comes only after
+     * the definition was found, so it is left as it is.
      */
     private suspend fun <T> withKnownType(node: String?, type: String, block: suspend () -> T): T = try {
         block()
-    } catch (e: TalosException) {
-        val maybeUnknown =
-            (e is TalosException.PermissionDenied || e is TalosException.NotFound) && e !is TalosException.UnknownResourceType
-        if (!maybeUnknown || hasDefinition(node, type) != false) throw e
+    } catch (e: TalosException.PermissionDenied) {
+        if (hasDefinition(node, type) != false) throw e
         throw TalosException.UnknownResourceType(type, e.message ?: "unknown resource type")
     }
 

@@ -300,6 +300,8 @@ class TalosResourcesTest {
         val error = assertFailsWith<TalosException.NotFound> { client().use { it.resource("runtime", "Disks.block.talos.dev", "sdz") } }
         assertFalse(error is TalosException.UnknownResourceType)
         assertEquals("resource Disks.block.talos.dev(runtime/sdz@undefined) doesn't exist", error.message)
+        // A NOT_FOUND comes only for a type the node knows: nothing is looked up.
+        assertTrue(sentGets.none { it.type == FakeCosiState.DEFINITION_TYPE })
     }
 
     @Test
