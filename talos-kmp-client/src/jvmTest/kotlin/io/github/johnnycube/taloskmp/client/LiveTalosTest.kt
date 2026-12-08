@@ -17,6 +17,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
@@ -25,8 +26,9 @@ import kotlin.time.TimeSource
  * Against a real cluster: set TALOS_KMP_IT_TALOSCONFIG to a talosconfig (os:reader is enough). One test per call of
  * the client, so a run against a Talos minor says which call works there; each runs against every node discovery
  * lists, the etcd calls against every control plane node. One more closes a client while it follows a log, which must
- * leave nothing in the log. Without the variable the tests are reported as skipped; the compatibility workflow fails
- * a run with a skipped test.
+ * leave nothing in the log, and one asks for resources that are not there or not allowed: an unknown type, a missing
+ * resource, a secret, a namespace the node does not have. Without the variable the tests are reported as skipped;
+ * the compatibility workflow fails a run with a skipped test.
  */
 class LiveTalosTest {
     private val path = System.getenv("TALOS_KMP_IT_TALOSCONFIG")
@@ -44,6 +46,14 @@ class LiveTalosTest {
     }
 
     private val ClusterMember.node: String get() = addresses.first()
+
+    /** The role of the talosconfig, from the organization of its certificate (`os:reader`, `os:admin`, ...). */
+    private val role: String by lazy {
+        val pem = Talosconfig.parse(File(path!!).readText()).context().certificatePem!!
+        val certificate = java.security.cert.CertificateFactory.getInstance("X.509")
+            .generateCertificate(pem.byteInputStream()) as java.security.cert.X509Certificate
+        certificate.subjectX500Principal.name.split(',').map { it.trim() }.first { it.startsWith("O=") }.removePrefix("O=")
+    }
 
     private val List<ClusterMember>.controlPlane: List<ClusterMember> get() = filter { it.machineType == MachineType.CONTROL_PLANE }
 
@@ -120,6 +130,91 @@ class LiveTalosTest {
             println("${member.hostname}: etcd member ${etcd.memberId} leader=${etcd.isLeader} db=${etcd.dbSizeBytes / 1_000_000} MB")
             assertTrue(etcd.dbSizeBytes > 0)
         }
+    }
+
+    @Test
+    fun disksOfEveryNode() = live { talos, members ->
+        for (member in members) {
+            // A node in docker has no disk of its own, so the list may be empty there.
+            val disks = talos.disks(member.node)
+            println("${member.hostname}: disks=${disks.map { "${it.id} ${it.sizeBytes} ${it.transport} fw=${it.firmwareVersion}" }}")
+            assertTrue(disks.all { it.id.isNotBlank() && it.devPath.startsWith("/dev/") }, "$disks")
+        }
+    }
+
+    @Test
+    fun networkLinksOfEveryNode() = live { talos, members ->
+        for (member in members) {
+            val links = talos.networkLinks(member.node)
+            println(
+                "${member.hostname}: links=${links.map {
+                    "${it.id} ${it.hardwareType} ${it.kind} ${it.operationalState} ${it.hardwareAddress}"
+                }}",
+            )
+            val loopback = links.single { it.id == "lo" }
+            assertEquals(772, loopback.hardwareType)
+            assertTrue(links.any { it.id != "lo" && it.operationalState == LinkOperationalState.UP && it.mtu > 0 }, "$links")
+        }
+    }
+
+    @Test
+    fun networkAddressesOfEveryNode() = live { talos, members ->
+        for (member in members) {
+            val addresses = talos.networkAddresses(member.node)
+            println("${member.hostname}: addresses=${addresses.map { "${it.address} ${it.linkName} ${it.family} ${it.scope}" }}")
+            assertTrue(addresses.any { it.address == "127.0.0.1/8" && it.linkName == "lo" && it.scope == AddressScope.HOST }, "$addresses")
+            val node = addresses.single { it.address.substringBefore('/') == member.node }
+            assertEquals(AddressFamily.IPV4, node.family)
+            assertEquals(AddressScope.GLOBAL, node.scope)
+        }
+    }
+
+    @Test
+    fun mountsOfEveryNode() = live { talos, members ->
+        for (member in members) {
+            val mounts = talos.mounts(member.node)
+            println("${member.hostname}: mounts=${mounts.map { "${it.id} ${it.target} ${it.filesystem}" }}")
+            assertEquals("/var", mounts.single { it.id == "EPHEMERAL" }.target)
+        }
+    }
+
+    @Test
+    fun resourcesOfAnyTypeOnEveryNode() = live { talos, members ->
+        for (member in members) {
+            val status = talos.resource("runtime", "MachineStatuses.runtime.talos.dev", "machine", member.node)
+            assertEquals("machine", status.metadata.id)
+            assertTrue(status.protoSpec().isNotEmpty() && status.yamlSpec.contains("stage"), "${status.yamlSpec.take(200)}")
+            assertTrue(status.metadata.created != null && status.metadata.updated != null)
+            val links = talos.resources("network", "LinkStatuses.net.talos.dev", member.node)
+            assertEquals(talos.networkLinks(member.node).map { it.id }, links.map { it.metadata.id })
+            println("${member.hostname}: machine status v${status.metadata.version}, ${status.protoSpec().size} bytes, links ${links.size}")
+        }
+    }
+
+    @Test
+    fun resourceFailuresAreTyped() = live { talos, members ->
+        val node = members.first().node
+        val unknown = assertFailsWith<TalosException.UnknownResourceType> { talos.resources("runtime", "NoSuchThings.talos.dev", node) }
+        println("unknown type, list: ${unknown.message}")
+        val unknownGet =
+            assertFailsWith<TalosException.UnknownResourceType> { talos.resource("runtime", "NoSuchThings.talos.dev", "x", node) }
+        println("unknown type, get: ${unknownGet.message}")
+        // An alias is not a type.
+        assertFailsWith<TalosException.UnknownResourceType> { talos.resources("runtime", "disks", node) }
+        val missing =
+            assertFailsWith<TalosException.NotFound> { talos.resource("runtime", "MachineStatuses.runtime.talos.dev", "nope", node) }
+        println("missing resource: ${missing.message}")
+        assertTrue(missing !is TalosException.UnknownResourceType)
+        // A secret: os:reader may not read it, a role that may gets it.
+        val secrets = runCatching { talos.resources("secrets", "OSRootSecrets.secrets.talos.dev", node) }
+        when (role) {
+            "os:reader" -> assertIs<TalosException.PermissionDenied>(secrets.exceptionOrNull(), "$secrets")
+            else -> println("role $role: secrets ${secrets.map { it.size }}")
+        }
+        // A namespace the node does not have is refused too.
+        val namespace =
+            assertFailsWith<TalosException.PermissionDenied> { talos.resources("no-such-namespace", "Disks.block.talos.dev", node) }
+        println("unknown namespace: ${namespace.message}; secrets: ${secrets.exceptionOrNull()?.message}")
     }
 
     @Test
