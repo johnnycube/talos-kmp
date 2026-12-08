@@ -27,8 +27,9 @@ import kotlin.time.TimeSource
  * the client, so a run against a Talos minor says which call works there; each runs against every node discovery
  * lists, the etcd calls against every control plane node. One more closes a client while it follows a log, which must
  * leave nothing in the log, and one asks for resources that are not there or not allowed: an unknown type, a missing
- * resource, a secret, a namespace the node does not have. Without the variable the tests are reported as skipped;
- * the compatibility workflow fails a run with a skipped test.
+ * resource, a secret, a namespace the node does not have. The writes (reboot, shutdown, upgrade) run only where they
+ * cannot change anything, see [refusedWrite]: with `os:reader`, or against a cluster in docker. Without the variable
+ * the tests are reported as skipped; the compatibility workflow fails a run with a skipped test.
  */
 class LiveTalosTest {
     private val path = System.getenv("TALOS_KMP_IT_TALOSCONFIG")
@@ -47,13 +48,18 @@ class LiveTalosTest {
 
     private val ClusterMember.node: String get() = addresses.first()
 
-    /** The role of the talosconfig, from the organization of its certificate (`os:reader`, `os:admin`, ...). */
-    private val role: String by lazy {
+    /** The roles of the talosconfig, the organizations of its certificate (`os:reader`, `os:admin`, ...). */
+    private val roles: Set<String> by lazy {
         val pem = Talosconfig.parse(File(path!!).readText()).context().certificatePem!!
         val certificate = java.security.cert.CertificateFactory.getInstance("X.509")
             .generateCertificate(pem.byteInputStream()) as java.security.cert.X509Certificate
-        certificate.subjectX500Principal.name.split(',').map { it.trim() }.first { it.startsWith("O=") }.removePrefix("O=")
+        org.bouncycastle.asn1.x500.X500Name(certificate.subjectX500Principal.name)
+            .getRDNs(org.bouncycastle.asn1.x500.style.BCStyle.O)
+            .flatMap { rdn -> rdn.typesAndValues.map { it.value.toString() } }
+            .toSet()
     }
+
+    private val role: String get() = roles.sorted().joinToString(",")
 
     private val List<ClusterMember>.controlPlane: List<ClusterMember> get() = filter { it.machineType == MachineType.CONTROL_PLANE }
 
@@ -267,6 +273,54 @@ class LiveTalosTest {
         val quiet = withTimeoutOrNull(3.seconds) { talos.dmesg(node, follow = true, tail = true).take(1).toList() }
         println("dmesg followed from the tail for 3 s: ${quiet?.size ?: 0} new lines")
     }
+
+    /**
+     * A write against every node, where it cannot change anything: with `os:reader` alone Talos refuses it for the
+     * role before it does anything; with another role only when every node runs in docker ("container" platform),
+     * where Talos refuses reboot, shutdown and upgrade with `FAILED_PRECONDITION` before it does anything. Against
+     * any other cluster with such a role the test is skipped: it would reboot, shut down or upgrade real machines.
+     * The answer the test expects is Talos's rule for the role (`machined.go` of 1.12 to 1.14): reboot and shutdown
+     * for `os:operator` and `os:admin`, upgrade for `os:admin`.
+     */
+    private fun refusedWrite(allowed: Set<String>, write: suspend (talos: TalosClient, node: String) -> WriteAccepted) =
+        live { talos, members ->
+            val readerOnly = roles == setOf("os:reader")
+            val platforms = members.associate { it.hostname to talos.version(it.node).platform }
+            assumeTrue(
+                "role $role against platforms $platforms: a write could change a real machine",
+                readerOnly || platforms.values.all { it == "container" },
+            )
+            for (member in members) {
+                val outcome = runCatching { write(talos, member.node) }
+                val failure = outcome.exceptionOrNull()
+                println(
+                    "${member.hostname} (${platforms[member.hostname]}), role $role: ${failure?.let {
+                        "${it::class.simpleName} ${it.message}"
+                    } ?: outcome}",
+                )
+                if (roles.none { it in allowed }) {
+                    assertIs<TalosException.PermissionDenied>(failure, "$outcome")
+                } else {
+                    val refused = assertIs<TalosException.Failed>(failure, "$outcome")
+                    assertEquals("FAILED_PRECONDITION", refused.status)
+                    assertEquals("method is not supported in container mode", refused.message)
+                }
+            }
+        }
+
+    @Test
+    fun rebootOfEveryNodeIsRefusedWhereItCannotChangeAnything() =
+        refusedWrite(setOf("os:admin", "os:operator")) { talos, node -> talos.reboot(node) }
+
+    @Test
+    fun shutdownOfEveryNodeIsRefusedWhereItCannotChangeAnything() =
+        refusedWrite(setOf("os:admin", "os:operator")) { talos, node -> talos.shutdown(node) }
+
+    @Test
+    fun upgradeOfEveryNodeIsRefusedWhereItCannotChangeAnything() =
+        refusedWrite(setOf("os:admin")) { talos, node ->
+            talos.upgrade(node, "ghcr.io/siderolabs/installer:${talos.version(node).tag}")
+        }
 
     /** Not a call: a client closed while it follows a log, as a lock of the app closes it, must leave nothing in the log. */
     @Test
