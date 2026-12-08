@@ -9,7 +9,7 @@ app's roadmap is `../poctos/docs/ROADMAP.md`, its tasks are in the maintainer's 
 | --- | --- | --- |
 | Followed streams: logs and dmesg | `logs`, `dmesg` and `logIds` since 0.2.0: flows of lines that follow until the collector is cancelled, for the logs a node keeps itself (services and the kernel) | Logs of Kubernetes containers, held back: the plumbing is there (`LogNamespace`, internal), but nothing lists the container ids and talosctl has a third namespace by now. It becomes public together with a `containers(node)` call when poctos needs container logs |
 | Resource get and list | On `main`, not released: `resource` and `resources` for any type the caller names in full with its namespace, the spec as YAML and protobuf; typed calls for disks, network links and addresses and the block mounts, besides the machine status and the cluster members; `UnknownResourceType` for a type the node does not have. The live test reads each on every node, and passed by hand on Talos 1.12, 1.13 and 1.14 | Watching a resource (`talosctl get --watch`), aliases (`disks`) and default namespaces; each when a consumer needs it |
-| Write calls: reboot, shutdown, upgrade | None; the rule is read calls only until a consumer needs writes | One method per call, never a generic "call anything" (`CONTRIBUTING.md`). `machine.MachineService/Upgrade` is deprecated in the vendored v1.14.7 files, with removal announced for v1.18 and the `LifecycleService` as replacement; the upgrade call has to account for that |
+| Write calls: reboot, shutdown, upgrade | On `main`, not released: `reboot`, `shutdown` and `upgrade`, one node each, sent at most once, `UnknownOutcome` when the outcome cannot be known; the roles Talos 1.12 to 1.14 require looked up in their sources. Reset, machine config and etcd operations are out by the owner's decision. The live test sends each to every node of a docker cluster with `os:reader`, `os:operator` and `os:admin`; Talos refuses them there (container mode), so a real reboot, shutdown or upgrade has not run against this library | A real reboot, shutdown and upgrade on a machine that is not in docker (a throwaway cluster in QEMU or on hardware). The `LifecycleService` upgrade before the window reaches Talos 1.18, which removes `machine.MachineService/Upgrade`; it splits the upgrade into steps the client runs (pull, install, drain through Kubernetes, reboot) and checks no etcd. Following a write through the event stream, if a consumer needs more than polling `machineStatus` |
 | Tested against the three newest Talos minors | `LiveTalosTest`, one test per call, in CI against a docker cluster (one control plane, one worker, `os:reader`) of each of the three newest Talos minors (`compatibility.yml`: weekly, on pushes to `main` that change the library, by hand), with the `talosctl` of each release pinned by SHA-256 and the Talos images by digest from `compatibility/versions.json` (the Kubernetes component images inside the nodes come by tag); each run records its result per minor as an artifact and in its job summary. Green on GitHub for every minor; the results of 0.2.0 are committed in `docs/compatibility/0.2.0/` and its row written from them by hand | The matrix generated from the committed results (`docs/COMPATIBILITY.md`, "Plan", part 2); a release workflow that calls the matrix as its gate |
 | Frozen API | Explicit API mode, `api/` dumps and `checkKotlinAbi`; the API may change in any 0.x release | The freeze: from 1.0 a breaking change needs a new major version. `ResourceMetadata` is a data class without the labels and annotations of a resource and is likely to grow, which breaks it as a data class (see "Data classes in the public models" under "Open") |
 | Publication to Maven Central | Not published; consumers use a composite (included) build | Published with 1.0, not earlier |
@@ -34,7 +34,7 @@ Decided by the owner on 7 December 2026:
 | 0.3 Logs | Followed streams: logs and dmesg (P2-2) |
 | 0.4 More to read | Resource get and list (P3-1 to P3-3): on `main`. Cluster health (P3-4) may need the health check call; not decided. Version skew (P3-6) reads `version` per member, which is there. Certificate expiry (P3-5) of the talosconfig needs nothing here; the certificates of the machines are secrets, which `os:reader` may not read |
 | 0.5 Bridges | Nothing new known. Omni and proxy endpoints (P2-11) may touch the endpoint handling |
-| 0.6 Writes behind a window | Reboot, shutdown and upgrade (P2-3) |
+| 0.6 Writes behind a window | Reboot, shutdown and upgrade (P2-3): on `main` |
 | 1.0 Release | talos-kmp 1.0 |
 | After 1.0 | Keystore-held Ed25519 signing (P2-6) |
 
@@ -75,7 +75,8 @@ The reports go to `docs/reviews/`.
 
 ## Open
 
-- **Which Talos role each write call needs.**
+- **Reboot mode `FORCE`.** Talos 1.12 to 1.14 have a third reboot mode that skips stopping pods and services. The
+  library leaves it out; it would come as `RebootMode.FORCE` if a consumer asks for it.
 - **Who may implement `TalosClient`.** It is an interface, so a consumer can implement it for its tests, and every
   method added later breaks that implementation. Either the interface is closed to consumers and the library ships a
   fake, or additions to it are breaking changes after 1.0.

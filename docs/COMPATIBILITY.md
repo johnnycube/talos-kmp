@@ -19,7 +19,7 @@ A cell has one of three states:
 | 0.1.0 | not supported | expected (?) | expected (?) | expected (1) |
 | 0.1.1 | not supported | expected (?) | expected (?) | expected (2) |
 | 0.2.0 | not supported | tested (3) | tested (3) | tested (3) |
-| next (`main`) | not supported | expected (?) (4) | expected (?) (4) | expected (4) |
+| next (`main`) | not supported | expected (?) (4, 5) | expected (?) (4, 5) | expected (4, 5) |
 
 The row of 0.2.0 is the first with "tested" cells: a run of the test matrix on GitHub, with its result files
 committed (3). The cells of 0.1.0 and 0.1.1 have no recorded run.
@@ -64,6 +64,18 @@ replaces this with a recorded version per run.
    nodes reported v1.12.12, v1.13.13 and v1.14.7), on 8 December 2026. Not "tested": no result files are committed.
    A node in docker has no disks, so `disks` returned an empty list on each: a disk is decoded in the unit tests only.
 
+5. next on 1.12, 1.13 and 1.14, the writes `reboot`, `shutdown` and `upgrade`: the calls, their messages and the
+   roles Talos requires were looked up in the Talos sources of v1.12.12, v1.13.13 and v1.14.7 (see "What decides
+   compatibility"). On 8 December 2026 the three tests of the writes in `LiveTalosTest` passed by hand against a
+   throwaway docker cluster of each minor (one control plane, one worker, the images of the table below; the
+   `talosctl` of the table for 1.12 and 1.13, a Homebrew build of `talosctl` v1.14.7 for 1.14), each with an
+   `os:reader`, an `os:operator` and an `os:admin` talosconfig, and the whole `LiveTalosTest`, 22 tests, with
+   `os:reader`. Every node answered as Talos's rules say: `PERMISSION_DENIED` for `os:reader` on all three and for
+   `os:operator` on `upgrade`; otherwise `FAILED_PRECONDITION` "method is not supported in container mode". So the
+   requests reach the node and pass or fail its role check as expected; **a reboot, shutdown or upgrade that a node
+   carries out has never run against this library**, because Talos does none of them in docker. The answer of an
+   accepted write (`actor_id`, `ack`) is decoded in the unit tests only. Not "tested": no result files are committed.
+
 `ci.yml` does not set `TALOS_KMP_IT_TALOSCONFIG`, so the build skips the live test. The workflow
 `compatibility.yml` runs it against every supported minor, see "The test matrix".
 
@@ -75,7 +87,9 @@ a GitHub-hosted runner, with one control plane and one worker node, and runs `Li
 every node discovery lists (the etcd calls against every control plane node), so a result says which call works on
 which minor. One more test closes a client while it follows a log and fails on a warning in the log, and one asks
 for resources that are not there or not allowed (an unknown type, a missing resource, a secret, an unknown namespace)
-and checks the failure of each.
+and checks the failure of each. The writes are sent to every node where they cannot change anything: with
+`os:reader`, as in the matrix, Talos refuses them for the role. With another role the test sends them only when every
+node runs in docker, where Talos refuses them in container mode, and is skipped against any other cluster.
 
 It runs every Monday on `main`, on every push to `main` that changes the library, its build or the test setup, and by
 hand ("Run workflow", with an optional branch, tag or commit). Not on pull requests: one run takes about 10 minutes
@@ -187,11 +201,23 @@ What the library asks of a Talos machine. Since when Talos has each call or reso
 | Resource type `LinkStatuses.net.talos.dev`, namespace `network` | `networkLinks` | Decoded as `LinkStatusSpec`, without the settings of bond, bridge, VLAN, VRF, veth and WireGuard links |
 | Resource type `AddressStatuses.net.talos.dev`, namespace `network` | `networkAddresses` | Decoded as `AddressStatusSpec` |
 | Resource type `MountStatuses.block.talos.dev`, namespace `runtime` | `mounts` | Decoded as the block `MountStatusSpec` (`talosctl get mountstatus`). The filesystem types `virtiofs` (v1.13) and `btrfs` (v1.14) are new. `MountStatuses.runtime.talos.dev` (`talosctl get mounts`) is a copy of some of them that Talos keeps for older consumers; the library does not read it |
-| Roles in the client certificate | Every call | Talos decides per call which role may make it. poctos's live test ran with an `os:reader` talosconfig; which of the calls above a given Talos minor allows to `os:reader` is for the test matrix to record |
+| `machine.MachineService/Reboot` | `reboot` | Modes `DEFAULT` and `POWERCYCLE`; Talos also has `FORCE`, which the library does not send. Talos answers at once with an actor id and reboots afterwards. Refused in container mode (docker) with `FAILED_PRECONDITION` |
+| `machine.MachineService/Shutdown` | `shutdown` | With `force`. Answers at once with an actor id. Refused in container mode |
+| `machine.MachineService/Upgrade` | `upgrade` | `image`, `stage`, `force`, `reboot_mode`; `preserve` is never set. Answers after it pulled and checked the image and, on a control plane node, etcd; then drains, installs and reboots. Refused in container mode. Deprecated since v1.13, removal announced for v1.18, see below |
+| Roles in the client certificate | Every call | Talos decides per call which role may make it, in `internal/app/machined/pkg/system/services/machined.go`, the same for these calls in v1.12.12, v1.13.13 and v1.14.7: every read call of the library is allowed to `os:reader` (sensitive resource types aside, see above); `Reboot` and `Shutdown` need `os:operator` or `os:admin`; `Upgrade` needs `os:admin`. A call the role may not make is `PERMISSION_DENIED`, before the handler runs. Confirmed live for the three writes on each minor (5) |
 
-Known from the vendored files, for the write calls of the roadmap: `machine.MachineService/Upgrade` is marked
-deprecated in v1.14.7, with its removal announced for v1.18 and the `LifecycleService` named as the replacement.
-`ImageList` and `ImagePull` carry the same mark; the library does not use them.
+**The upgrade call.** `machine.MachineService/Upgrade` is the only upgrade call of v1.12. v1.13 added the
+`LifecycleService` (`api/machine/lifecycle.proto`, the same in v1.13.13 and v1.14.7) and marked
+`MachineService/Upgrade` deprecated, with its removal announced for v1.18. Both are in v1.13 and v1.14, and the old
+one works there: its handler is unchanged. The two are not the same operation. `MachineService/Upgrade` does the
+whole upgrade on the node: it pulls and checks the image, checks etcd's health and members on a control plane node
+and takes the upgrade lock in etcd, then cordons and drains the Kubernetes node, installs and reboots.
+`LifecycleService/Upgrade` (a server stream of progress messages, `os:admin`) only installs an image that is already
+pulled; `talosctl upgrade` of v1.13 and v1.14 pulls it first (`ImageService/Pull`), drains the node through the
+Kubernetes API itself, and calls `MachineService/Reboot` afterwards, and nothing on that path checks etcd. The
+library uses `MachineService/Upgrade` on every supported minor. Before the window reaches v1.18 it needs the
+`LifecycleService` path, with the client doing those steps; see `docs/ROADMAP.md`. `ImageList` and `ImagePull` carry
+the same deprecation; the library does not use them.
 
 Protobuf lets a server add fields and enum values without breaking an older client, so a newer Talos minor is
 "expected" as long as it keeps these calls and resource types. An unknown machine stage or machine type from a newer
@@ -219,10 +245,9 @@ Built, see "The test matrix" above: `compatibility.yml` with `talosctl cluster c
   `registry.k8s.io` for the kube-scheduler image) and passed when repeated.
 - **The test changed first.** `LiveTalosTest` has one test per call. It still skips when `TALOS_KMP_IT_TALOSCONFIG`
   is not set, so `./gradlew build` stays hermetic; in the matrix a skipped test fails the job.
-- **Role:** the read calls run with an `os:reader` talosconfig, made from the cluster's admin talosconfig with
-  `talosctl config new --roles os:reader`. The write calls of the roadmap (reboot, shutdown, upgrade) need more.
-  They get their own test with an `os:operator` and an `os:admin` talosconfig, and the run records which role each
-  call needs.
+- **Role:** the matrix runs with an `os:reader` talosconfig, made from the cluster's admin talosconfig with
+  `talosctl config new --roles os:reader`. The writes (reboot, shutdown, upgrade) are refused to it, which the test
+  checks. The same tests with `os:operator` and `os:admin` ran by hand (5); the matrix does not run them yet.
 - **Fixtures:** none. The cluster is the fixture; the etcd calls run on the control plane node.
 - **The gate before a tag:** talos-kmp has no release workflow; its tags are made by hand, and poctos builds
   against the tag named in its `.github/talos-kmp-ref`. Until the library has a release workflow that calls

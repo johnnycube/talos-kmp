@@ -1,7 +1,7 @@
 # talos-kmp
 
-A Kotlin Multiplatform client for the [Talos](https://www.talos.dev) API: what `talosctl` reads, in pure Kotlin,
-without the `talosctl` binary.
+A Kotlin Multiplatform client for the [Talos](https://www.talos.dev) API: what `talosctl` reads, and reboot,
+shutdown and upgrade, in pure Kotlin, without the `talosctl` binary.
 
 ```kotlin
 val context = Talosconfig.parse(File("talosconfig").readText()).context()
@@ -35,9 +35,12 @@ Targets: JVM (also used by Android), iOS (`iosArm64`, `iosSimulatorArm64`, compi
 | `logs(id, node, follow, tailLines)` | `talosctl logs`, with `-f` and `--tail` |
 | `dmesg(node, follow, tail)` | `talosctl dmesg`, with `-f` and `--tail` |
 | `logIds(node)` | the logs a node keeps (what `talosctl logs` completes) |
+| `reboot(node, mode)` | `talosctl reboot`, with `--mode` |
+| `shutdown(node, force)` | `talosctl shutdown`, with `--force` |
+| `upgrade(node, image, stage, force, rebootMode)` | `talosctl upgrade --legacy` (the call of Talos 1.12) |
 
-Read calls only, for now. Every call targets one node (the `node` gRPC metadata, like `talosctl -n`); null asks
-the endpoint itself. Endpoints are tried in order and the one that answered is remembered; only an unreachable
+Three writes and nothing else, see "Writes". Every call targets one node (the `node` gRPC metadata, like
+`talosctl -n`); null asks the endpoint itself, except for a write, which needs a node. Endpoints are tried in order and the one that answered is remembered; only an unreachable
 endpoint (connection or TLS failure) moves on to the next, a gRPC error is the answer. Wire sets no maximum size for a
 gRPC message: an answer is read into memory whole, for every call.
 
@@ -104,6 +107,49 @@ which closes the call; without it the flow completes at the end of what the node
 
 The KDoc of `TalosClient` has the details.
 
+## Writes
+
+```kotlin
+try {
+    val accepted = talos.reboot(node)   // started on the node (accepted.actorId): poll machineStatus(node)
+} catch (e: TalosException.UnknownOutcome) {
+    // may or may not have happened: look at the node first, never repeat it blindly
+} catch (e: TalosException) {
+    // refused, nothing happened: PermissionDenied for the role, Failed with the node's reason, Unavailable
+}
+```
+
+`reboot`, `shutdown` and `upgrade` change a machine; nothing else does. Each needs exactly one node: a blank one, or
+one with a comma or whitespace, is refused before any call.
+
+| Call | Role Talos 1.12 to 1.14 require | What Talos does |
+| --- | --- | --- |
+| `reboot` | `os:operator` or `os:admin` | Stops pods and services and restarts (`RebootMode.DEFAULT`: kexec when the machine allows it; `POWERCYCLE`: through the firmware). No drain, no check of etcd |
+| `shutdown` | `os:operator` or `os:admin` | Cordons and drains the Kubernetes node (not with `force`), stops everything and powers off |
+| `upgrade` | `os:admin` | Pulls and checks the installer image and, on a control plane node, etcd's health (not with `force`) before it answers; then drains, installs and reboots. With `stage` the image is installed during the next boot, and the node reboots at once |
+
+Another role is `PermissionDenied`, before the node does anything. A node in docker refuses all three with
+`Failed`, status `FAILED_PRECONDITION`: Talos does not reboot, shut down or upgrade in container mode.
+
+- **Accepted is not done.** Talos answers when it has started the action: `WriteAccepted` has its actor id (and the
+  ack of an upgrade). The action runs afterwards.
+- **At most once.** The library never repeats a write. It moves on to the next endpoint only when the request
+  certainly did not leave (connection or TLS handshake failed); `Unavailable` when no endpoint could be reached.
+- **Unknown outcome.** A timeout, a connection that broke after the request was on its way, or a status that does not
+  say whether the node acted (`DEADLINE_EXCEEDED`, `UNAVAILABLE`, `CANCELLED`, `INTERNAL`, `DATA_LOSS`) is
+  `TalosException.UnknownOutcome`: neither success nor failure. Show it as such and look at the node before doing
+  anything else. A coroutine cancelled during a write leaves the same uncertainty.
+- **Following it.** Poll `machineStatus(node)`: `RUNNING`, then `REBOOTING`, `SHUTTING_DOWN` or `UPGRADING`, then
+  unreachable, then `BOOTING` and `RUNNING` and ready again; after an upgrade `version(node)` says which release
+  runs. A poll that never saw the node leave `RUNNING` proves nothing: a reboot by kexec can fall between two polls.
+  The event stream is not offered.
+- **The upgrade call.** `upgrade` is `machine.MachineService/Upgrade`, which every supported minor has and which does
+  the checks, the drain and the reboot on the node. Talos marks it deprecated since 1.13 and plans to remove it in
+  1.18. Its replacement, the `LifecycleService` of 1.13 and later, only installs the image; talosctl pulls the image,
+  drains through Kubernetes and reboots by itself around it, and nothing there checks etcd. The node answers an
+  upgrade after it has pulled the image: the call waits up to `timeout` (5 minutes unless given), not the call
+  timeout.
+
 ## Modules
 
 | Module | Content |
@@ -151,6 +197,16 @@ release; `api/` in each module records it. Tested against Talos 1.12 to 1.14, se
 
 Unreleased (on `main`, not tagged):
 
+- Writes: `reboot`, `shutdown` and `upgrade`, with `RebootMode` and `WriteAccepted`, see "Writes". A write is sent at
+  most once and moves on to another endpoint only when the request did not leave.
+- `TalosException.UnknownOutcome` for a write whose outcome cannot be known. `TalosException` is sealed, so a `when`
+  over its kinds without an `else` has to add it.
+- `GrpcTalosClient.DEFAULT_UPGRADE_TIMEOUT`, and an upgrade runs on `TalosTransport.streams`, the client without a
+  read timeout.
+- The JVM transport tells a call that failed before its request went out from one that failed afterwards. Messages
+  of read calls are unchanged.
+- Protocol types: `RebootRequest`, `ShutdownRequest`, `UpgradeRequest` and their responses in `talos-kmp-api`.
+
 - Resources: `disks`, `networkLinks`, `networkAddresses` and `mounts` with their models (`Disk`, `NetworkLink`,
   `NetworkAddress`, `Mount`), and `resource` and `resources` for any type (`TalosResource`, `ResourceMetadata`), see
   "Resources".
@@ -195,10 +251,14 @@ Tested:
   ending, a failing and a breaking stream, cancellation, a stalled collector, a quiet stream beyond the call
   timeout, the limit of streams, more than that many streams given up one after the other); the resource calls
   against the same server answering COSI as apid does (each typed resource in the shapes of Talos 1.12 to 1.14, enum
-  values newer than the protocol files, an unknown type, a missing resource, a refused type).
+  values newer than the protocol files, an unknown type, a missing resource, a refused type); the writes against the
+  same server answering them as Talos does by role and in container mode (the request of each, the roles, a timeout,
+  a call that breaks after the request, statuses that leave the outcome unknown, an unreachable endpoint, an
+  upgrade slower than the call timeout).
 - Android emulator (API 37), by hand: Bouncy Castle's JSSE completes TLS 1.3 with h2 against a Talos v1.14.7 node, where
   the platform TLS fails.
-- Live: `LiveTalosTest` runs every call against every node of a real cluster, one test per call, follows the
+- Live: `LiveTalosTest` runs every call against every node of a real cluster, one test per call (a write only
+  where it cannot change anything: with `os:reader`, or on a cluster in docker, which refuses it), follows the
   kubelet and the kernel log of a control plane node, and closes a client while it follows a log, which must leave
   nothing in the log, when `TALOS_KMP_IT_TALOSCONFIG` names a talosconfig; reported as skipped otherwise, so the
   build skips it. The workflow `compatibility.yml` runs it against a docker cluster of each of the three newest Talos
@@ -207,7 +267,8 @@ Tested:
 - iOS: compiled. There is no iOS transport yet (Wire's gRPC client has no HTTP/2 engine there): `GrpcTalosClient`
   works with a `GrpcClient` the consumer provides.
 
-Not there yet: write calls (reboot, upgrade, apply-config), the event stream, watching resources (`talosctl get
+Not there yet: other writes (reset, apply-config, etcd operations; not planned), the `LifecycleService` upgrade, the
+event stream, watching resources (`talosctl get
 --watch`), resource aliases and default namespaces, the logs of Kubernetes containers and listing them, `nodes`
 fan-out in one call.
 
