@@ -8,6 +8,7 @@ import com.squareup.wire.GrpcStreamingCall
 import cosi.resource.GetRequest
 import cosi.resource.GrpcStateClient
 import cosi.resource.ListRequest
+import cosi.resource.ListResponse
 import cosi.resource.Resource
 import dev.talos.api.common.ContainerDriver
 import dev.talos.api.common.Data
@@ -248,7 +249,14 @@ public class GrpcTalosClient(
     private suspend fun list(node: String?, namespace: String, type: String): List<Resource> {
         val request = ListRequest(namespace = namespace, type = type)
         return withKnownType(node, type) {
-            streaming(node, { GrpcStateClient(it).List() }, request) { responses ->
+            // The specs, in protobuf and YAML, are what a list of resources may make large.
+            streaming(
+                node,
+                { GrpcStateClient(it).List() },
+                request,
+                weigh = { it.specBytes() },
+                maxWeight = MAX_LISTED_SPEC_BYTES,
+            ) { responses ->
                 responses.mapNotNull { it.resource }.sortedBy { it.metadata?.id.orEmpty() }
             }
         }
@@ -342,27 +350,40 @@ public class GrpcTalosClient(
         }
     }
 
+    /**
+     * A server stream read to its end, at most [MAX_STREAMED_MESSAGES] messages. With [weigh], the messages also
+     * weigh at most [maxWeight] together: what a message weighs is counted as it arrives.
+     */
     private suspend fun <S : Any, R : Any, T> streaming(
         node: String?,
         call: (GrpcClient) -> GrpcStreamingCall<S, R>,
         request: S,
+        weigh: ((R) -> Long)? = null,
+        maxWeight: Long = Long.MAX_VALUE,
         map: (List<R>) -> T,
     ): T {
         val metadata = metadataFor(node)
-        return onEndpoints { client -> streamOnce(call(client), metadata, request, map) }
+        return onEndpoints { client -> streamOnce(call(client), metadata, request, weigh, maxWeight, map) }
     }
 
     private suspend fun <S : Any, R : Any, T> streamOnce(
         grpcCall: GrpcStreamingCall<S, R>,
         metadata: Map<String, String>,
         request: S,
+        weigh: ((R) -> Long)?,
+        maxWeight: Long,
         map: (List<R>) -> T,
     ): T {
         val responses = mutableListOf<R>()
+        var weight = 0L
         readStream(grpcCall, metadata, request, idleTimeout = null) { response ->
             responses += response
             if (responses.size > MAX_STREAMED_MESSAGES) {
                 throw TalosException.Protocol("the server streamed more than $MAX_STREAMED_MESSAGES messages")
+            }
+            if (weigh != null) {
+                weight += weigh(response)
+                if (weight > maxWeight) throw TalosException.Protocol("the resources listed exceed $maxWeight bytes")
             }
         }
         return map(responses)
@@ -621,6 +642,9 @@ public class GrpcTalosClient(
         public const val DEFAULT_MAX_LOG_STREAMS: Int = 64
         private const val KIB = 1024L
         private const val MAX_STREAMED_MESSAGES = 10_000
+
+        /** What the specs of one list of resources may take together, protobuf bytes plus YAML characters: 32 MiB. */
+        private const val MAX_LISTED_SPEC_BYTES = 32L * 1024 * 1024
         private const val RUNTIME_NAMESPACE = "runtime"
         private const val NETWORK_NAMESPACE = "network"
     }
@@ -647,6 +671,10 @@ private fun <T : Any> decode(resource: Resource?, adapter: com.squareup.wire.Pro
         throw TalosException.Protocol("the resource spec cannot be decoded", e)
     }
 }
+
+/** The size of a listed resource's spec: its protobuf bytes and its YAML characters. */
+private fun ListResponse.specBytes(): Long =
+    (resource?.spec?.proto_spec?.size ?: 0).toLong() + (resource?.spec?.yaml_spec?.length ?: 0)
 
 /** Whether the transport says that the server refused the handshake for its TLS version. */
 private fun IOException.isTlsVersionRefused(): Boolean =

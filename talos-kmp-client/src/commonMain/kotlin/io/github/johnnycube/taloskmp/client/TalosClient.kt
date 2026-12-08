@@ -19,9 +19,16 @@ import kotlinx.coroutines.flow.Flow
  * Talos keeps its state as resources of a type in a namespace, which `talosctl get` reads. [disks],
  * [networkLinks], [networkAddresses] and [mounts] read one type each and decode it; [resource] and [resources] read
  * any type the caller names and leave its spec undecoded. A list is read whole and sorted by id; more than 10,000
- * resources are [TalosException.Protocol]. The `os:reader` role reads every type but the sensitive ones (the
- * secrets namespace, for example), for which the node answers [TalosException.PermissionDenied]. A type the node
- * does not have is [TalosException.UnknownResourceType], a missing resource [TalosException.NotFound].
+ * resources, or specs of more than 32 MiB together (protobuf bytes plus YAML characters), are
+ * [TalosException.Protocol]. One resource is not bounded: Wire sets no maximum size for a message, see
+ * [GrpcTalosClient]. The `os:reader` role reads every type but the sensitive ones (the secrets namespace, for
+ * example), for which the node answers [TalosException.PermissionDenied]. A type the node does not have is
+ * [TalosException.UnknownResourceType], a missing resource [TalosException.NotFound].
+ *
+ * With an `os:operator` or `os:admin` identity, [resource] and [resources] return sensitive types too, and their
+ * spec ([TalosResource.yamlSpec], [TalosResource.protoSpec]) holds the secret as it is: private keys of the
+ * cluster's certificate authorities, tokens. A consumer that reads any type the user names does not log, cache or
+ * show such a spec without saying what it is.
  *
  * ## Log streams
  *

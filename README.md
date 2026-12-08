@@ -63,6 +63,13 @@ it with `PERMISSION_DENIED`; the client asks the node's resource definitions to 
 resource `NotFound`; a type the role may not read, such as a secret with `os:reader`, and a namespace the node does not
 have `PermissionDenied`. `os:reader` reads every other type.
 
+With `os:operator` or `os:admin`, `resource` and `resources` return the sensitive types too, the secret verbatim in
+`yamlSpec` and `protoSpec`: private keys of the cluster's certificate authorities, tokens. Do not log, cache or show
+such a spec unawares.
+
+A list holds at most 10,000 resources and 32 MiB of specs (protobuf bytes plus YAML characters); beyond either it
+fails with `Protocol`. A single resource has no bound: Wire sets no maximum size for a gRPC message.
+
 ## Log streams
 
 ```kotlin

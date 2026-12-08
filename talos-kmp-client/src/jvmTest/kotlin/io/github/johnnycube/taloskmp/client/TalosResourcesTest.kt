@@ -275,6 +275,21 @@ class TalosResourcesTest {
     }
 
     @Test
+    fun `a list of more than 32 MiB of specs is a protocol failure`() = runBlocking<Unit> {
+        val mib = "x".repeat(1024 * 1024)
+        fun versions(
+            count: Int,
+        ) = Array(count) { FakeCosiState.resource("runtime", "Versions.runtime.talos.dev", "v$it", ByteArray(0), mib) }
+        serve(*versions(31), FakeCosiState.resource("runtime", "Versions.runtime.talos.dev", "w", ByteArray(1024 * 1024 - 1), mib))
+        // 31 MiB of YAML, then 1 MiB less a byte of protobuf and 1 MiB of YAML: over the budget.
+        val error = assertFailsWith<TalosException.Protocol> { client().use { it.resources("runtime", "Versions.runtime.talos.dev") } }
+        assertEquals("the resources listed exceed 33554432 bytes", error.message)
+        // 32 MiB exactly is within it.
+        serve(*versions(32))
+        assertEquals(32, client().use { it.resources("runtime", "Versions.runtime.talos.dev") }.size)
+    }
+
+    @Test
     fun `a type the node does not know is UnknownResourceType, for get, list and a typed call`() = runBlocking<Unit> {
         serve()
         client().use { talos ->
