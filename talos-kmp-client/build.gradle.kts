@@ -19,6 +19,10 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             api(project(":talos-kmp-config"))
+            // RebootMode and WriteAccepted live there and TalosClient still names them, so every consumer of the
+            // client keeps seeing them. Once TalosClient is read-only and the writes are reached only through the
+            // writer, this becomes implementation: the classpath is then the fence around the writes.
+            api(project(":talos-kmp-writes"))
             implementation(project(":talos-kmp-api"))
             api(libs.kotlinx.coroutines.core)
         }
