@@ -114,7 +114,7 @@ The KDoc of `TalosClient` has the details.
 
 ```kotlin
 // build.gradle.kts of the one module that writes
-implementation("io.github.johnnycube:talos-kmp-writes:0.3.0")
+implementation("io.github.johnnycube:talos-kmp-writes:0.3.1")
 kotlin { compilerOptions { optIn.add("io.github.johnnycube.taloskmp.writes.TalosWriteApi") } }
 ```
 
@@ -274,11 +274,11 @@ close and is then closed outright. On Android this is not checked here; the chec
 
 ## Status
 
-Version 0.3.0, not published to a Maven repository: consume it as an included build. The API may change in any 0.x
+Version 0.3.1 (tagged `v0.3.1`), not published to a Maven repository: consume it as an included build. The API may change in any 0.x
 release; `api/` in each module records it. Tested against Talos 1.12 to 1.14, see
 [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md).
 
-Unreleased (0.3.1):
+0.3.1:
 
 - Documentation only so far. The notes of 0.3.0, the "Writes" section and the KDoc of `ConnectionTrust` said
   talos-kmp's trust has the same type and names as kube-kmp's. The type and its property names are the same, but

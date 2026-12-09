@@ -34,7 +34,7 @@ Decided by the owner on 7 December 2026:
 | 0.3 Logs | Followed streams: logs and dmesg (P2-2) |
 | 0.4 More to read | Resource get and list (P3-1 to P3-3): on `main`. Cluster health (P3-4) may need the health check call; not decided. Version skew (P3-6) reads `version` per member, which is there. Certificate expiry (P3-5) of the talosconfig needs nothing here; the certificates of the machines are secrets, which `os:reader` may not read |
 | 0.5 Bridges | Nothing new known. Omni and proxy endpoints (P2-11) may touch the endpoint handling |
-| 0.6 Writes behind a window | Reboot, shutdown and upgrade (P2-3) on the writer, with the check a window binds to (0.3.0, not tagged yet) |
+| 0.6 Writes behind a window | Reboot, shutdown and upgrade (P2-3) on the writer, with the check a window binds to (0.3.0) |
 | 1.0 Release | talos-kmp 1.0 |
 | After 1.0 | Keystore-held Ed25519 signing (P2-6) |
 
