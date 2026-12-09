@@ -88,18 +88,45 @@ public sealed class TalosException(message: String, cause: Throwable? = null) : 
         TalosException(message, cause)
 
     /**
-     * A write that was certainly not sent, because the caller's check (`SendCheck` of `talos-kmp-writes`) refused
-     * it: right before an endpoint attempt was to leave, the check said no, or threw. That attempt did not leave and
-     * no further endpoint was tried, so nothing of the write reached any node. Endpoints tried before the refusal
-     * were unreachable, which also means they received nothing.
+     * A write was not sent: the caller's last-moment check (`SendCheck` of talos-kmp-writes) refused an endpoint
+     * attempt, or threw, right before it would have left. Nothing of that attempt left the device, and no earlier
+     * attempt of the same call had reached a node either, since a write moves on to another endpoint only after one
+     * that certainly received nothing. So the call as a whole changed nothing, and the outcome is certain: no look at
+     * the node is needed to learn it.
      *
-     * The check is asked again before every endpoint attempt, and its last answer counts: a write that was allowed
-     * when it began and is refused at a later endpoint is not sent. The library never retries it; the caller decides
-     * whether to ask again.
+     * Strict and final: the check is asked before every endpoint attempt, also after the earlier endpoints could not
+     * be reached, and a refusal at any of those moments ends the call here (the owner's decision Q95 of
+     * 9 December 2026). The client never sends that attempt anyway and tries no further endpoint. Whether to ask the
+     * user again is the caller's decision, with a new check.
      *
-     * [cause] is what the check threw, if it threw; null when it answered false.
+     * The failures of the endpoints tried before the refusal, each a [Unavailable], are its suppressed exceptions.
+     *
+     * The message names the reason and the attempt, never the request.
      */
-    public class NotSent(message: String, cause: Throwable? = null) : TalosException(message, cause)
+    public class NotSent(
+        /** Why the attempt was not sent. */
+        public val reason: NotSentReason,
+        /**
+         * The endpoint attempt that was stopped, from 1. Above 1 the endpoints before it could not be reached, and the
+         * check refused after those attempts.
+         */
+        public val attempt: Int,
+        /** What the check threw, for [NotSentReason.CHECK_FAILED]. Never a [CancellationException]. */
+        cause: Throwable? = null,
+    ) : TalosException("Not sent (${reason.name.lowercase()}, attempt $attempt)", cause) {
+        init {
+            require(attempt >= 1) { "attempt counts from 1" }
+        }
+    }
+}
+
+/** Why a write was not sent, see [TalosException.NotSent]. */
+public enum class NotSentReason {
+    /** The check answered false. */
+    REFUSED,
+
+    /** The check threw. A check that fails counts as a refusal: the write is not sent. */
+    CHECK_FAILED,
 }
 
 /**

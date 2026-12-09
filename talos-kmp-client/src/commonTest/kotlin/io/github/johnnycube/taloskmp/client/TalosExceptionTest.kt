@@ -9,16 +9,31 @@ import kotlin.test.assertSame
 
 class TalosExceptionTest {
     @Test
-    fun notSentSaysWhyAndKeepsWhatTheCheckThrew() {
-        val refused = TalosException.NotSent("the check refused the reboot of n1 at 10.5.0.2:50000")
-        assertEquals("the check refused the reboot of n1 at 10.5.0.2:50000", refused.message)
+    fun notSentNamesTheReasonAndTheAttemptOnly() {
+        val refused = TalosException.NotSent(NotSentReason.REFUSED, 2)
+        assertEquals("Not sent (refused, attempt 2)", refused.message)
+        assertEquals(NotSentReason.REFUSED, refused.reason)
+        assertEquals(2, refused.attempt)
         assertNull(refused.cause)
-        val thrown = IllegalStateException("the ticket was spent")
-        assertSame(thrown, TalosException.NotSent("the check threw", thrown).cause)
+    }
+
+    @Test
+    fun notSentKeepsWhatTheCheckThrew() {
+        val thrown = IllegalStateException("the ticket of reboot n1 was spent")
+        val failed = TalosException.NotSent(NotSentReason.CHECK_FAILED, 1, thrown)
+        assertEquals("Not sent (check_failed, attempt 1)", failed.message)
+        assertSame(thrown, failed.cause)
+    }
+
+    @Test
+    fun notSentCountsAttemptsFromOne() {
+        assertFailsWith<IllegalArgumentException> { TalosException.NotSent(NotSentReason.REFUSED, 0) }
     }
 
     @Test
     fun notSentIsNoCancellation() {
-        assertFailsWith<IllegalArgumentException> { TalosException.NotSent("cancelled", CancellationException("gone")) }
+        assertFailsWith<IllegalArgumentException> {
+            TalosException.NotSent(NotSentReason.CHECK_FAILED, 1, CancellationException("gone"))
+        }
     }
 }

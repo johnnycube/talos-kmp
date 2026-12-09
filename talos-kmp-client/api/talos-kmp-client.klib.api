@@ -80,6 +80,17 @@ final enum class io.github.johnnycube.taloskmp.client/MachineType : kotlin/Enum<
     final fun values(): kotlin/Array<io.github.johnnycube.taloskmp.client/MachineType> // io.github.johnnycube.taloskmp.client/MachineType.values|values#static(){}[0]
 }
 
+final enum class io.github.johnnycube.taloskmp.client/NotSentReason : kotlin/Enum<io.github.johnnycube.taloskmp.client/NotSentReason> { // io.github.johnnycube.taloskmp.client/NotSentReason|null[0]
+    enum entry CHECK_FAILED // io.github.johnnycube.taloskmp.client/NotSentReason.CHECK_FAILED|null[0]
+    enum entry REFUSED // io.github.johnnycube.taloskmp.client/NotSentReason.REFUSED|null[0]
+
+    final val entries // io.github.johnnycube.taloskmp.client/NotSentReason.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<io.github.johnnycube.taloskmp.client/NotSentReason> // io.github.johnnycube.taloskmp.client/NotSentReason.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): io.github.johnnycube.taloskmp.client/NotSentReason // io.github.johnnycube.taloskmp.client/NotSentReason.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<io.github.johnnycube.taloskmp.client/NotSentReason> // io.github.johnnycube.taloskmp.client/NotSentReason.values|values#static(){}[0]
+}
+
 final enum class io.github.johnnycube.taloskmp.client/ServiceHealth : kotlin/Enum<io.github.johnnycube.taloskmp.client/ServiceHealth> { // io.github.johnnycube.taloskmp.client/ServiceHealth|null[0]
     enum entry HEALTHY // io.github.johnnycube.taloskmp.client/ServiceHealth.HEALTHY|null[0]
     enum entry UNHEALTHY // io.github.johnnycube.taloskmp.client/ServiceHealth.UNHEALTHY|null[0]
@@ -651,7 +662,12 @@ sealed class io.github.johnnycube.taloskmp.client/TalosException : kotlin/Except
     }
 
     final class NotSent : io.github.johnnycube.taloskmp.client/TalosException { // io.github.johnnycube.taloskmp.client/TalosException.NotSent|null[0]
-        constructor <init>(kotlin/String, kotlin/Throwable? = ...) // io.github.johnnycube.taloskmp.client/TalosException.NotSent.<init>|<init>(kotlin.String;kotlin.Throwable?){}[0]
+        constructor <init>(io.github.johnnycube.taloskmp.client/NotSentReason, kotlin/Int, kotlin/Throwable? = ...) // io.github.johnnycube.taloskmp.client/TalosException.NotSent.<init>|<init>(io.github.johnnycube.taloskmp.client.NotSentReason;kotlin.Int;kotlin.Throwable?){}[0]
+
+        final val attempt // io.github.johnnycube.taloskmp.client/TalosException.NotSent.attempt|{}attempt[0]
+            final fun <get-attempt>(): kotlin/Int // io.github.johnnycube.taloskmp.client/TalosException.NotSent.attempt.<get-attempt>|<get-attempt>(){}[0]
+        final val reason // io.github.johnnycube.taloskmp.client/TalosException.NotSent.reason|{}reason[0]
+            final fun <get-reason>(): io.github.johnnycube.taloskmp.client/NotSentReason // io.github.johnnycube.taloskmp.client/TalosException.NotSent.reason.<get-reason>|<get-reason>(){}[0]
     }
 
     final class PermissionDenied : io.github.johnnycube.taloskmp.client/TalosException { // io.github.johnnycube.taloskmp.client/TalosException.PermissionDenied|null[0]
