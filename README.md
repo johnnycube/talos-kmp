@@ -142,14 +142,16 @@ check is asked.
 
 - **One session.** The writer is the client itself: its transports, endpoints and mutual-TLS identity. It takes no
   endpoint, credential or setting, needs no further authentication, and has no `close`; once the client is closed,
-  every write fails with `Unavailable` before the check is asked.
+  every write fails with `Unavailable` before the check is asked, also between two endpoint attempts.
 - **The check.** `SendCheck.allows` gets the `OutgoingWrite` of each endpoint attempt (action, node, endpoint, reboot
   mode, force, image, stage, attempt) right before the attempt is handed to the transport, and again for every
-  further endpoint. False, or a check that throws, ends the write with `TalosException.NotSent` (`REFUSED`,
-  `CHECK_FAILED`, the attempt); no further endpoint is tried, and the failures of endpoints tried before are its
-  suppressed exceptions. The writes run on a dispatcher without a limit per endpoint, so a write never waits behind
-  other calls after its check said yes: what is left is the connect and TLS handshake of the attempt. `writer()`
-  without a check allows every attempt.
+  further endpoint. False, or a check that throws an `Exception`, ends the write with `TalosException.NotSent`
+  (`REFUSED`, `CHECK_FAILED`, the attempt); no further endpoint is tried, and the failures of endpoints tried before
+  are its suppressed exceptions. An `Error` from the check (an `AssertionError`, a `TODO()`) is not caught: it leaves
+  the write unchanged, and nothing is sent either. The writes run on a dispatcher without a limit per endpoint, so a
+  write never waits behind other calls after its check said yes. What is left, when the attempt needs a new
+  connection: the DNS lookup of a host name (bounded only by the write's timeout), a connect per resolved address and
+  the TLS handshake. `writer()` without a check allows every attempt.
 
 | Call | Role Talos 1.12 to 1.14 require | What Talos does |
 | --- | --- | --- |
@@ -174,7 +176,11 @@ Another role is `PermissionDenied`, before the node does anything. A node in doc
   `RESOURCE_EXHAUSTED`, ...), `UNKNOWN` for a staged upgrade, an answer that cannot be read. Show it as such and look
   at the node before doing anything else. A coroutine cancelled during a write leaves the same uncertainty.
 - **Only through the writer.** `talos-kmp-api` has the messages of the writes but no generated method that sends
-  one: `GrpcMachineServiceClient` has none of them, so nothing there goes around these rules.
+  one: `GrpcMachineServiceClient` has none of them, so nothing there goes around these rules. The build holds the
+  client to it. `talos-kmp-client/api/public-api.txt` classifies every public entry as one that hands out the writer,
+  one that cannot reach the network, or a read. Every read is called against a fake apid that allows only read
+  methods. `consumer-check` compiles a write in a module without `talos-kmp-writes` and one without the opt-in, and
+  both must fail.
 - **Following it.** Poll `machineStatus(node)`: `RUNNING`, then `REBOOTING`, `SHUTTING_DOWN` or `UPGRADING`, then
   unreachable, then `BOOTING` and `RUNNING` and ready again; after an upgrade `version(node)` says which release
   runs. A poll that never saw the node leave `RUNNING` proves nothing: a reboot by kexec can fall between two polls.
@@ -228,54 +234,62 @@ close and is then closed outright. On Android this is not checked here; the chec
 
 ## Status
 
-Version 0.2.0, not published to a Maven repository: consume it as an included build. The API may change in any 0.x
+Version 0.3.0, not published to a Maven repository: consume it as an included build. The API may change in any 0.x
 release; `api/` in each module records it. Tested against Talos 1.12 to 1.14, see
 [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md).
 
-Unreleased (on `main`, not tagged):
+0.3.0 (not tagged yet):
 
-- **Breaking: the writes left `TalosClient`.** `talos.reboot(node)` is now `talos.writer(check).reboot(node)`, the
-  same for `shutdown` and `upgrade`, with the same arguments and results. The writer and its types are in a new
-  artifact, `talos-kmp-writes` (`TalosWriter`, `SendCheck`, `OutgoingWrite`, `WriteAction`, the opt-in marker
-  `TalosWriteApi`), which the module that writes declares and opts in to; `talos-kmp-client` no longer exports it.
-  `RebootMode` and `WriteAccepted` moved into it with their package and names, so imports do not change. The package
-  `io.github.johnnycube.taloskmp.client` is now split across the two artifacts, which matters only on the Java module
-  path. A class that implements `TalosClient` and writes implements `TalosWriterProvider` too.
-- The writes no longer share OkHttp's dispatcher with the other calls of a `TalosClients` client, so a write never
-  waits behind five running reads to the same endpoint.
-- `TalosException.NotSent(reason, attempt)` with `NotSentReason` (`REFUSED`, `CHECK_FAILED`), for a write the caller's
-  `SendCheck` refused, or whose check threw, before it left. `TalosException` is sealed, so a `when` over its kinds
-  without an `else` has to add it.
-- A time a node names as Go's zero time (0001-01-01T00:00:00Z), or at or before the Unix epoch, is null:
-  `ServiceStatus.lastHealthChange`, which Talos sends that way for a service not checked yet, and
-  `ResourceMetadata.created` and `updated`. Before, `lastHealthChange` was that date. The fields were nullable
-  already; the API is unchanged.
-
-- Writes: `reboot`, `shutdown` and `upgrade`, with `RebootMode` and `WriteAccepted`, see "Writes". A write is sent at
-  most once and moves on to another endpoint only when the request did not leave.
-- `TalosException.UnknownOutcome` for a write whose outcome cannot be known. `TalosException` is sealed, so a `when`
-  over its kinds without an `else` has to add it.
-- API: `TalosClient` has three new methods, so a class that implements it has to add them; one that delegates with
-  `by` gets them.
+- **Writes, apart from the reads.** Reboot, shutdown and upgrade, see "Writes". `TalosClient` only reads; the writes
+  are on its writer, `talos.writer(check).reboot(node)`, which asks the caller's `SendCheck` right before every
+  endpoint attempt leaves. The writer, the check and the opt-in marker `TalosWriteApi` are in a new artifact,
+  `talos-kmp-writes`, which only the module that writes declares and opts in to; `talos-kmp-client` uses it without
+  exporting it, so on the JVM a module without it cannot write.
+- **Split package.** `RebootMode` and `WriteAccepted` are in `talos-kmp-writes` but keep the package
+  `io.github.johnnycube.taloskmp.client`, so that package is now in two artifacts. Imports do not change; it matters
+  only on the Java module path, which does not allow a split package.
+- **`TalosException.NotSent`** (`reason`, `attempt`) with `NotSentReason` (`REFUSED`, `CHECK_FAILED`): the check
+  refused an attempt, or threw an `Exception`; nothing was sent anywhere. `TalosException` is sealed, so a `when`
+  over its kinds without an `else` has to add it, and `TalosException.UnknownOutcome` (below) as well.
+- `TalosException.UnknownOutcome` for a write whose outcome cannot be known, neither success nor failure.
+- A write is sent at most once and moves on to another endpoint only when its request did not leave. The JVM
+  transport tells a call that failed before its request went out from one that failed afterwards, follows no
+  redirect and never sends a request a second time, for every call: a call OkHttp would have sent again fails instead
+  (a read then moves on to the next endpoint). Messages of read calls are unchanged.
+- Every write runs on `TalosTransport.streams`, whose dispatcher of a `TalosClients` client has no limit: a write
+  never waits behind running reads after its check said yes. `GrpcTalosClient.DEFAULT_UPGRADE_TIMEOUT` is the
+  writer's default for `upgrade`.
 - A node name must be printable ASCII without a comma, for every call; anything else is `IllegalArgumentException`
   before the call. Before, a name with a character outside ASCII failed in the transport.
-- `GrpcTalosClient.DEFAULT_UPGRADE_TIMEOUT`, and an upgrade runs on `TalosTransport.streams`, the client without a
-  read timeout.
-- The JVM transport tells a call that failed before its request went out from one that failed afterwards. Messages
-  of read calls are unchanged. It follows no redirect and never sends a request a second time, for every call: a call
-  OkHttp would have sent again fails instead (a read then moves on to the next endpoint).
 - Protocol types: `RebootRequest`, `ShutdownRequest`, `UpgradeRequest` and their responses in `talos-kmp-api`, for
-  fakes in tests; the write methods are not generated into `GrpcMachineServiceClient`.
-
+  fakes in tests; the write methods are not generated into `GrpcMachineServiceClient`, so nothing there sends one.
 - Resources: `disks`, `networkLinks`, `networkAddresses` and `mounts` with their models (`Disk`, `NetworkLink`,
   `NetworkAddress`, `Mount`), and `resource` and `resources` for any type (`TalosResource`, `ResourceMetadata`), see
   "Resources".
 - `TalosException.UnknownResourceType`, a kind of `NotFound`. `NotFound` is open for it; only this library may
   subclass it.
-- API: `TalosClient` has six new methods, so a class that implements it has to add them; one that delegates with
-  `by` gets them. `talos-kmp-api` has the generated specs of disks, block mounts, links and addresses, for fakes in tests.
+- API: `TalosClient` has six new read methods, so a class that implements it has to add them; one that delegates
+  with `by` gets them. `talos-kmp-api` has the generated specs of disks, block mounts, links and addresses, for fakes
+  in tests.
 - Protocol files: `resource/definitions/block` and `network` of Talos v1.14.7, and the two `google/api/expr` files
   `block.proto` imports.
+- A time a node names as Go's zero time (0001-01-01T00:00:00Z), or at or before the Unix epoch, is null:
+  `ServiceStatus.lastHealthChange`, which Talos sends that way for a service not checked yet, and
+  `ResourceMetadata.created` and `updated`. Before, `lastHealthChange` was that date. The fields were nullable
+  already; the API is unchanged.
+
+Migration. From 0.2.0, which had no writes, only the new `when` branches and the six read methods above matter. From
+`main` between 0.2.0 and 0.3.0, where the writes were members of `TalosClient`:
+
+| Before (`main` after 0.2.0) | 0.3.0 |
+| --- | --- |
+| `talos.reboot(node, mode)` | `talos.writer(check).reboot(node, mode)`; `talos.writer()` allows every attempt, as before |
+| `talos.shutdown(node, force)` | `talos.writer(check).shutdown(node, force)` |
+| `talos.upgrade(node, image, stage, force, rebootMode, timeout)` | `talos.writer(check).upgrade(node, image, stage, force, rebootMode, timeout)` |
+| `talos-kmp-client` in the module that writes | also `implementation("io.github.johnnycube:talos-kmp-writes:0.3.0")` and `optIn.add("io.github.johnnycube.taloskmp.writes.TalosWriteApi")` in its build file |
+| `import io.github.johnnycube.taloskmp.client.RebootMode` (and `WriteAccepted`) | unchanged; the classes come from `talos-kmp-writes` |
+| a `TalosClient` of one's own that writes (a fake, a class delegating with `by`) | it implements `TalosWriterProvider` too: `writer()` hands out what its `writer(check)` returns, and throws `IllegalArgumentException` for any other client that is not a `GrpcTalosClient` |
+| `when (e) { is TalosException.UnknownOutcome -> ...; ... }` without `else` | a branch for `TalosException.NotSent`: certainly nothing was sent |
 
 0.2.0:
 
