@@ -117,7 +117,10 @@ public interface TalosClient : AutoCloseable {
     /** The Talos release of the node (`talosctl version`). */
     public suspend fun version(node: String? = null): TalosVersion
 
-    /** The node's hostname. */
+    /**
+     * The node's hostname as its kernel has it: without the domain, so `node-1` where [clusterMembers] lists
+     * `node-1.lan`. A node in docker answers its container's name, which Talos does not change there.
+     */
     public suspend fun hostname(node: String? = null): String
 
     /** Stage and readiness (`talosctl get machinestatus`). */

@@ -22,7 +22,7 @@ Targets: JVM (also used by Android), iOS (`iosArm64`, `iosSimulatorArm64`, compi
 | Call | `talosctl` equivalent |
 | --- | --- |
 | `version(node)` | `talosctl version` |
-| `hostname(node)` | `talosctl get hostname` |
+| `hostname(node)` | `talosctl read /proc/sys/kernel/hostname`: the kernel's name, without the domain |
 | `machineStatus(node)` | `talosctl get machinestatus` |
 | `services(node)` | `talosctl services` |
 | `memory(node)`, `loadAverage(node)` | `talosctl memory`, `talosctl stats` |
