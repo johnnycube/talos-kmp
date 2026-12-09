@@ -118,6 +118,9 @@ public object TalosClients {
         // own: with the shared one, five of them to one endpoint would hold up every other call.
         // The client itself lets only maxLogStreams run; a limit here would queue calls where a collector that
         // leaves cannot take them out again.
+        // The writes run here too, for the same reason and one more: a write's SendCheck is asked right before the
+        // call is handed over, and a write queued behind five reads on the shared dispatcher would leave seconds
+        // after its check said yes. Here no call waits for a place.
         val streamDispatcher = Dispatcher().apply {
             maxRequests = Int.MAX_VALUE
             maxRequestsPerHost = Int.MAX_VALUE

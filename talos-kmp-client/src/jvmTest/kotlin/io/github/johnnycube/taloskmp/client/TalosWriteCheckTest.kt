@@ -1,13 +1,25 @@
 package io.github.johnnycube.taloskmp.client
 
+import dev.talos.api.machine.Reboot
+import dev.talos.api.machine.RebootResponse
+import dev.talos.api.machine.Version
+import dev.talos.api.machine.VersionInfo
+import dev.talos.api.machine.VersionResponse
 import io.github.johnnycube.taloskmp.writes.OutgoingWrite
 import io.github.johnnycube.taloskmp.writes.SendCheck
 import io.github.johnnycube.taloskmp.writes.TalosWriter
 import io.github.johnnycube.taloskmp.writes.WriteAction
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import java.net.ServerSocket
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.TimeUnit
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -24,10 +36,10 @@ class TalosWriteCheckTest {
     private val apid = FakeApid(pki)
     private val other = FakeApid(pki)
 
-    private fun client(vararg endpoints: TalosEndpoint = arrayOf(apid.endpoint)): TalosClient {
+    private fun client(vararg endpoints: TalosEndpoint = arrayOf(apid.endpoint), callTimeout: Duration = 5.seconds): TalosClient {
         val (keys, certificate) = pki.client("os:admin")
         val identity = TalosIdentity.Pem(TestPki.pem(certificate), TestPki.goEd25519KeyPem(keys))
-        return TalosClients.create(endpoints.toList(), TestPki.pem(pki.ca), identity, callTimeout = 5.seconds)
+        return TalosClients.create(endpoints.toList(), TestPki.pem(pki.ca), identity, callTimeout = callTimeout)
     }
 
     private fun unreachable() = ServerSocket(0).use { TalosEndpoint("127.0.0.1", it.localPort) }
@@ -198,5 +210,48 @@ class TalosWriteCheckTest {
         }
     }
 
+    @Test
+    fun `a write never leaves after its check lapsed while reads held the endpoint`() = runBlocking<Unit> {
+        // Five reads that the node answers only after four seconds take all five places OkHttp's shared dispatcher
+        // gives one endpoint. A call that queued behind them would leave about four seconds later. The write's check
+        // says yes once, and what allowed it lapses one second after that.
+        val readArrivals = CopyOnWriteArrayList<Long>()
+        apid.on(VERSION) {
+            readArrivals += System.nanoTime()
+            FakeApid.ok(VersionResponse(listOf(Version(version = VersionInfo(tag = "v1")))))
+                .newBuilder().headersDelay(4, TimeUnit.SECONDS).build()
+        }
+        val writeArrived = CompletableDeferred<Long>()
+        apid.on(FakeWrites.REBOOT) {
+            writeArrived.complete(System.nanoTime())
+            FakeApid.ok(RebootResponse(listOf(Reboot(actor_id = "a"))))
+        }
+        var allowedAt = 0L
+        val check = SendCheck {
+            (allowedAt == 0L).also { first -> if (first) allowedAt = System.nanoTime() }
+        }
+        client(callTimeout = 20.seconds).use { talos ->
+            val reads = List(5) { async(Dispatchers.IO) { talos.version("n1") } }
+            withTimeout(10.seconds) { while (readArrivals.size < 5) delay(10) }
+            // A sixth read, the control: it waits for one of the five to end.
+            val control = async(Dispatchers.IO) { talos.version("n1") }
+
+            val accepted = talos.writer(check).reboot("n1")
+            val lapsedAt = allowedAt + 1.seconds.inWholeNanoseconds
+
+            assertEquals("a", accepted.actorId)
+            assertTrue(writeArrived.await() < lapsedAt, "the write reached the node before what allowed it lapsed")
+            assertTrue(reads.none { it.isCompleted }, "no read had ended when the write was answered")
+            control.await()
+            reads.awaitAll()
+            assertTrue(readArrivals.last() > lapsedAt, "a call that queued reached the node only after the lapse")
+        }
+        assertEquals(1, apid.requests.count { it.url.encodedPath == FakeWrites.REBOOT })
+    }
+
     private fun OutgoingWrite.fields() = listOf(action, node, endpoint, rebootMode, force, image, stage, attempt)
+
+    private companion object {
+        const val VERSION = "/machine.MachineService/Version"
+    }
 }

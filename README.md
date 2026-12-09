@@ -147,7 +147,9 @@ check is asked.
   mode, force, image, stage, attempt) right before the attempt is handed to the transport, and again for every
   further endpoint. False, or a check that throws, ends the write with `TalosException.NotSent` (`REFUSED`,
   `CHECK_FAILED`, the attempt); no further endpoint is tried, and the failures of endpoints tried before are its
-  suppressed exceptions. `writer()` without a check allows every attempt.
+  suppressed exceptions. The writes run on a dispatcher without a limit per endpoint, so a write never waits behind
+  other calls after its check said yes: what is left is the connect and TLS handshake of the attempt. `writer()`
+  without a check allows every attempt.
 
 | Call | Role Talos 1.12 to 1.14 require | What Talos does |
 | --- | --- | --- |
@@ -239,6 +241,8 @@ Unreleased (on `main`, not tagged):
   `RebootMode` and `WriteAccepted` moved into it with their package and names, so imports do not change. The package
   `io.github.johnnycube.taloskmp.client` is now split across the two artifacts, which matters only on the Java module
   path. A class that implements `TalosClient` and writes implements `TalosWriterProvider` too.
+- The writes no longer share OkHttp's dispatcher with the other calls of a `TalosClients` client, so a write never
+  waits behind five running reads to the same endpoint.
 - `TalosException.NotSent(reason, attempt)` with `NotSentReason` (`REFUSED`, `CHECK_FAILED`), for a write the caller's
   `SendCheck` refused, or whose check threw, before it left. `TalosException` is sealed, so a `when` over its kinds
   without an `else` has to add it.

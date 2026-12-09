@@ -61,13 +61,15 @@ import dev.talos.api.resource.definitions.enums.MachineType as ProtoMachineType
 /**
  * How one endpoint is reached.
  *
- * @property calls the [GrpcClient] for every call but a log stream.
- * @property streams the [GrpcClient] for the log streams ([TalosClient.logs], [TalosClient.dmesg]) and for
- *   [TalosWriter.upgrade]. A followed log may be quiet for hours and the node sends the response headers only with
- *   the first message; an upgrade is answered only after the node pulled its image. So this one must not time out a
- *   read or a whole call: the client puts its own deadline around an upgrade. A stream also occupies its transport
- *   for as long as it runs: it should not share a limit on concurrent calls with [calls], and its own limit should
- *   not be below the client's `maxLogStreams`. The same connections may serve both.
+ * @property calls the [GrpcClient] for every read but a log stream.
+ * @property streams the [GrpcClient] for the log streams ([TalosClient.logs], [TalosClient.dmesg]) and for every
+ *   write of the client's writer. A followed log may be quiet for hours and the node sends the response headers only
+ *   with the first message; an upgrade is answered only after the node pulled its image. So this one must not time
+ *   out a read or a whole call: the client puts its own deadline around a write. A stream also occupies its
+ *   transport for as long as it runs: it should not share a limit on concurrent calls with [calls], and its own limit
+ *   should not be below the client's `maxLogStreams`. A write is asked about by its `SendCheck` right before it is
+ *   handed to this client, so this one should not queue a call at all: a write that waited here would leave after
+ *   its check said yes, however long the wait. The same connections may serve both.
  */
 public class TalosTransport(
     public val endpoint: TalosEndpoint,
@@ -359,7 +361,7 @@ public class GrpcTalosClient(
                 },
             )
             val described = Described(WriteAction.REBOOT, node, mode, force = false, image = null, stage = false)
-            return write(described, check, callTimeout, longAnswer = false, unknownIsRefusal = true, REBOOT, request) { response ->
+            return write(described, check, callTimeout, unknownIsRefusal = true, REBOOT, request) { response ->
                 WriteAccepted(only(response.messages, node) { it.metadata }.actor_id, "")
             }
         }
@@ -370,7 +372,6 @@ public class GrpcTalosClient(
                 described,
                 check,
                 callTimeout,
-                longAnswer = false,
                 unknownIsRefusal = true,
                 SHUTDOWN,
                 ShutdownRequest(force = force),
@@ -403,7 +404,7 @@ public class GrpcTalosClient(
             val described = Described(WriteAction.UPGRADE, node, rebootMode, force, image, stage)
             // A staged upgrade writes its image to the node's META before it can fail: an UNKNOWN then may have left
             // that behind, and the next reboot installs it.
-            return write(described, check, timeout, longAnswer = true, unknownIsRefusal = !stage, UPGRADE, request) { response ->
+            return write(described, check, timeout, unknownIsRefusal = !stage, UPGRADE, request) { response ->
                 val message = only(response.messages, node) { it.metadata }
                 WriteAccepted(message.actor_id, message.ack)
             }
@@ -728,8 +729,12 @@ public class GrpcTalosClient(
      * when it is one of [REFUSAL_STATUSES], or `UNKNOWN` with [unknownIsRefusal]; every other status, every other
      * way the call can fail and an answer that cannot be read are [TalosException.UnknownOutcome].
      *
-     * @param longAnswer use the transport's [TalosTransport.streams], which has no read or call timeout of its own:
-     *   for a call the node answers only after minutes.
+     * Every write goes over the transport's [TalosTransport.streams], which queues no call behind others: once [check]
+     * has allowed an attempt, nothing but the connect and the TLS handshake comes before the request leaves. Over
+     * [TalosTransport.calls], whose dispatcher runs five calls per endpoint at a time, a write could wait behind
+     * reads after the check said yes. That client also has no read or call timeout of its own, which an upgrade,
+     * answered only after minutes, needs; [timeout] bounds every write.
+     *
      * @param unknownIsRefusal whether `UNKNOWN`, the status of a plain error of a Talos handler, means that nothing
      *   happened: true for a call whose handler fails only before it acts.
      */
@@ -737,7 +742,6 @@ public class GrpcTalosClient(
         write: Described,
         check: SendCheck,
         timeout: Duration,
-        longAnswer: Boolean,
         unknownIsRefusal: Boolean,
         method: GrpcMethod<S, R>,
         request: S,
@@ -759,7 +763,7 @@ public class GrpcTalosClient(
             ask(check, write.outgoing(endpoint, attempt = offset + 1), unreachable)
             val answer = try {
                 withTimeout(timeout) {
-                    val grpcCall = (if (longAnswer) transport.streams else transport.calls).newCall(method)
+                    val grpcCall = transport.streams.newCall(method)
                     grpcCall.requestMetadata = metadata
                     grpcCall.execute(request)
                 }

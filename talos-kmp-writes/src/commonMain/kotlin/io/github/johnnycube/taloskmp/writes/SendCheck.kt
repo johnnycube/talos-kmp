@@ -22,12 +22,11 @@ package io.github.johnnycube.taloskmp.writes
  * purpose: a check answers yes or no about the request in front of it. It cannot start a login, ask the user or fetch
  * a credential, so a write leaves with the session the client already has, or not at all.
  *
- * What is left after the check, before the request is on the wire:
- * - the transport's own queue. The JVM client of `TalosClients` runs reboot and shutdown on the OkHttp dispatcher of
- *   its other calls, which runs at most five calls per endpoint at a time: with five reads running to that endpoint,
- *   the write waits there until one of them ends, within the write's own timeout. An upgrade runs on the dispatcher
- *   of the long calls, which has no such limit. A transport built elsewhere may queue as it likes;
- * - the TCP connect and the TLS handshake of the attempt, bounded by the connect timeout.
+ * What is left after the check, before the request is on the wire: the TCP connect and the TLS handshake of the
+ * attempt, bounded by the connect timeout, when no connection to the endpoint is open yet. The JVM client of
+ * `TalosClients` runs every write on a dispatcher that queues no call, so a write never waits behind other calls
+ * after its check said yes. A `GrpcTalosClient` over transports a consumer built itself sends on that consumer's
+ * `GrpcClient`, which may queue as it likes.
  *
  * A check that must hold at the instant the request leaves cannot rely on being asked later than this.
  *
