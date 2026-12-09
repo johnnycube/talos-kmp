@@ -18,4 +18,6 @@ include(
     ":talos-kmp-api",
     ":talos-kmp-writes",
     ":talos-kmp-client",
+    // Not published: a consumer of the client, whose test compiles code that writes and must fail.
+    ":consumer-check",
 )
