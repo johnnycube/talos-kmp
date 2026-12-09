@@ -1,6 +1,5 @@
 package io.github.johnnycube.taloskmp.client
 
-import io.github.johnnycube.taloskmp.writes.TalosWriteApi
 import io.github.johnnycube.taloskmp.writes.TalosWriter
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -8,7 +7,6 @@ import kotlin.test.assertEquals
 import kotlin.time.Duration
 
 /** The writer's default upgrade timeout is a literal in talos-kmp-writes, which cannot see the client's constant. */
-@OptIn(TalosWriteApi::class)
 class UpgradeTimeoutTest {
     @Test
     fun theWriterWaitsAsLongAsTheClientUnlessToldOtherwise() = runTest {

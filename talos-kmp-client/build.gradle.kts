@@ -8,6 +8,11 @@ kotlin {
     // Explicit API mode: every public declaration of a published library is a decision, not an accident.
     explicitApi()
 
+    // The client implements the writes of talos-kmp-writes and hands out its writer, so it opts in to them.
+    compilerOptions {
+        optIn.add("io.github.johnnycube.taloskmp.writes.TalosWriteApi")
+    }
+
     jvm {
         compilerOptions {
             jvmTarget.set(JvmTarget.JVM_17)
@@ -19,10 +24,9 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             api(project(":talos-kmp-config"))
-            // RebootMode and WriteAccepted live there and TalosClient still names them, so every consumer of the
-            // client keeps seeing them. Once TalosClient is read-only and the writes are reached only through the
-            // writer, this becomes implementation: the classpath is then the fence around the writes.
-            api(project(":talos-kmp-writes"))
+            // The writes, implemented here. Not exported: a module that does not declare talos-kmp-writes itself
+            // cannot name what writer() returns, so on the JVM it cannot write. The classpath is the fence.
+            implementation(project(":talos-kmp-writes"))
             implementation(project(":talos-kmp-api"))
             api(libs.kotlinx.coroutines.core)
         }

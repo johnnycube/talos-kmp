@@ -30,6 +30,10 @@ import dev.talos.api.resource.definitions.enums.RuntimeMachineStage
 import dev.talos.api.resource.definitions.network.AddressStatusSpec
 import dev.talos.api.resource.definitions.network.LinkStatusSpec
 import dev.talos.api.resource.definitions.runtime.MachineStatusSpec
+import io.github.johnnycube.taloskmp.writes.OutgoingWrite
+import io.github.johnnycube.taloskmp.writes.SendCheck
+import io.github.johnnycube.taloskmp.writes.TalosWriter
+import io.github.johnnycube.taloskmp.writes.WriteAction
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -59,7 +63,7 @@ import dev.talos.api.resource.definitions.enums.MachineType as ProtoMachineType
  *
  * @property calls the [GrpcClient] for every call but a log stream.
  * @property streams the [GrpcClient] for the log streams ([TalosClient.logs], [TalosClient.dmesg]) and for
- *   [TalosClient.upgrade]. A followed log may be quiet for hours and the node sends the response headers only with
+ *   [TalosWriter.upgrade]. A followed log may be quiet for hours and the node sends the response headers only with
  *   the first message; an upgrade is answered only after the node pulled its image. So this one must not time out a
  *   read or a whole call: the client puts its own deadline around an upgrade. A stream also occupies its transport
  *   for as long as it runs: it should not share a limit on concurrent calls with [calls], and its own limit should
@@ -78,7 +82,7 @@ public class TalosTransport(
  * moves on to the next one only when the endpoint itself cannot be reached (connection or TLS failure). A gRPC
  * error is the answer and is not retried elsewhere. A write moves on only when its transport says that the request
  * did not leave (the JVM transport of `TalosClients` does); any other transport failure of a write is
- * [TalosException.UnknownOutcome], see "Writes" in [TalosClient].
+ * [TalosException.UnknownOutcome], see "Writes" in [TalosWriter]. The writes are on the client's [writer].
  *
  * The platform factories (`TalosClients` on the JVM) build the [GrpcClient]s with the TLS setup; this class is the
  * protocol logic, so it is also usable with a [GrpcClient] a consumer builds itself.
@@ -340,50 +344,83 @@ public class GrpcTalosClient(
     override fun dmesg(node: String?, follow: Boolean, tail: Boolean, limits: LogLimits): Flow<LogLine> =
         lines(node, follow, limits, { GrpcMachineServiceClient(it).Dmesg() }, DmesgRequest(follow = follow, tail = tail))
 
-    override suspend fun reboot(node: String, mode: RebootMode): WriteAccepted {
-        val request = RebootRequest(
-            mode = when (mode) {
-                RebootMode.DEFAULT -> RebootRequest.Mode.DEFAULT
-                RebootMode.POWERCYCLE -> RebootRequest.Mode.POWERCYCLE
-            },
-        )
-        return write(node, callTimeout, longAnswer = false, unknownIsRefusal = true, REBOOT, request) { response ->
-            WriteAccepted(only(response.messages, node) { it.metadata }.actor_id, "")
+    /**
+     * The writer of this client, see [writer]: an inner object over this client's own transports, endpoints and
+     * identity, which asks [check] before each endpoint attempt.
+     */
+    internal fun newWriter(check: SendCheck): TalosWriter = Writer(check)
+
+    private inner class Writer(private val check: SendCheck) : TalosWriter {
+        override suspend fun reboot(node: String, mode: RebootMode): WriteAccepted {
+            val request = RebootRequest(
+                mode = when (mode) {
+                    RebootMode.DEFAULT -> RebootRequest.Mode.DEFAULT
+                    RebootMode.POWERCYCLE -> RebootRequest.Mode.POWERCYCLE
+                },
+            )
+            val described = Described(WriteAction.REBOOT, node, mode, force = false, image = null, stage = false)
+            return write(described, check, callTimeout, longAnswer = false, unknownIsRefusal = true, REBOOT, request) { response ->
+                WriteAccepted(only(response.messages, node) { it.metadata }.actor_id, "")
+            }
+        }
+
+        override suspend fun shutdown(node: String, force: Boolean): WriteAccepted {
+            val described = Described(WriteAction.SHUTDOWN, node, rebootMode = null, force = force, image = null, stage = false)
+            return write(
+                described,
+                check,
+                callTimeout,
+                longAnswer = false,
+                unknownIsRefusal = true,
+                SHUTDOWN,
+                ShutdownRequest(force = force),
+            ) {
+                WriteAccepted(only(it.messages, node) { m -> m.metadata }.actor_id, "")
+            }
+        }
+
+        override suspend fun upgrade(
+            node: String,
+            image: String,
+            stage: Boolean,
+            force: Boolean,
+            rebootMode: RebootMode,
+            timeout: Duration,
+        ): WriteAccepted {
+            require(image.isNotBlank()) { "the image must not be blank" }
+            require(timeout.isPositive()) { "the timeout must be positive" }
+            val request = UpgradeRequest(
+                image = image,
+                // Talos skips the etcd checks for "preserve" too; it is never set, so only force skips them.
+                preserve = false,
+                stage = stage,
+                force = force,
+                reboot_mode = when (rebootMode) {
+                    RebootMode.DEFAULT -> UpgradeRequest.RebootMode.DEFAULT
+                    RebootMode.POWERCYCLE -> UpgradeRequest.RebootMode.POWERCYCLE
+                },
+            )
+            val described = Described(WriteAction.UPGRADE, node, rebootMode, force, image, stage)
+            // A staged upgrade writes its image to the node's META before it can fail: an UNKNOWN then may have left
+            // that behind, and the next reboot installs it.
+            return write(described, check, timeout, longAnswer = true, unknownIsRefusal = !stage, UPGRADE, request) { response ->
+                val message = only(response.messages, node) { it.metadata }
+                WriteAccepted(message.actor_id, message.ack)
+            }
         }
     }
 
-    override suspend fun shutdown(node: String, force: Boolean): WriteAccepted =
-        write(node, callTimeout, longAnswer = false, unknownIsRefusal = true, SHUTDOWN, ShutdownRequest(force = force)) {
-            WriteAccepted(only(it.messages, node) { m -> m.metadata }.actor_id, "")
-        }
-
-    override suspend fun upgrade(
-        node: String,
-        image: String,
-        stage: Boolean,
-        force: Boolean,
-        rebootMode: RebootMode,
-        timeout: Duration,
-    ): WriteAccepted {
-        require(image.isNotBlank()) { "the image must not be blank" }
-        require(timeout.isPositive()) { "the timeout must be positive" }
-        val request = UpgradeRequest(
-            image = image,
-            // Talos skips the etcd checks for "preserve" too; it is never set, so only force skips them.
-            preserve = false,
-            stage = stage,
-            force = force,
-            reboot_mode = when (rebootMode) {
-                RebootMode.DEFAULT -> UpgradeRequest.RebootMode.DEFAULT
-                RebootMode.POWERCYCLE -> UpgradeRequest.RebootMode.POWERCYCLE
-            },
-        )
-        // A staged upgrade writes its image to the node's META before it can fail: an UNKNOWN then may have left
-        // that behind, and the next reboot installs it.
-        return write(node, timeout, longAnswer = true, unknownIsRefusal = !stage, UPGRADE, request) { response ->
-            val message = only(response.messages, node) { it.metadata }
-            WriteAccepted(message.actor_id, message.ack)
-        }
+    /** What a write sends, but for the endpoint and the attempt: [outgoing] adds them for one endpoint attempt. */
+    private class Described(
+        val action: WriteAction,
+        val node: String,
+        val rebootMode: RebootMode?,
+        val force: Boolean,
+        val image: String?,
+        val stage: Boolean,
+    ) {
+        fun outgoing(endpoint: TalosEndpoint, attempt: Int) =
+            OutgoingWrite(action, node, endpoint.toString(), rebootMode, force, image, stage, attempt)
     }
 
     override fun close() {
@@ -697,7 +734,8 @@ public class GrpcTalosClient(
      *   happened: true for a call whose handler fails only before it acts.
      */
     private suspend fun <S : Any, R : Any> write(
-        node: String,
+        write: Described,
+        check: SendCheck,
         timeout: Duration,
         longAnswer: Boolean,
         unknownIsRefusal: Boolean,
@@ -705,6 +743,8 @@ public class GrpcTalosClient(
         request: S,
         map: (R) -> WriteAccepted,
     ): WriteAccepted {
+        val node = write.node
+        // The node is checked before anything else, the check included.
         val metadata = metadataFor(node)
         val start = preferred
         val unreachable = mutableListOf<TalosException.Unavailable>()
@@ -712,6 +752,11 @@ public class GrpcTalosClient(
             val index = (start + offset) % transports.size
             val transport = transports[index]
             val endpoint = transport.endpoint
+            // A closed client sends nothing, and its writer does not ask the check for it.
+            if (closed.isCompleted) throw TalosException.Unavailable("the client was closed")
+            // The caller's last word, right before this attempt is handed to the transport; nothing that waits comes
+            // between the two. A refusal ends the write: no further endpoint is tried.
+            ask(check, write.outgoing(endpoint, attempt = offset + 1), unreachable)
             val answer = try {
                 withTimeout(timeout) {
                     val grpcCall = (if (longAnswer) transport.streams else transport.calls).newCall(method)
@@ -767,6 +812,24 @@ public class GrpcTalosClient(
         throw unreachable.report()
     }
 
+    /**
+     * Asks [check] about [outgoing]; a refusal or a check that throws becomes [TalosException.NotSent], with the
+     * failures of the endpoints tried before as its suppressed exceptions. A cancellation stays a cancellation.
+     */
+    private fun ask(check: SendCheck, outgoing: OutgoingWrite, unreachable: List<TalosException.Unavailable>) {
+        val allowed = try {
+            check.allows(outgoing)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            throw notSent(NotSentReason.CHECK_FAILED, outgoing.attempt, e, unreachable)
+        }
+        if (!allowed) throw notSent(NotSentReason.REFUSED, outgoing.attempt, null, unreachable)
+    }
+
+    private fun notSent(reason: NotSentReason, attempt: Int, cause: Throwable?, unreachable: List<TalosException.Unavailable>) =
+        TalosException.NotSent(reason, attempt, cause).apply { unreachable.forEach(::addSuppressed) }
+
     private fun metadataFor(node: String?): Map<String, String> {
         if (node == null) return emptyMap()
         // Printable ASCII without a comma: a name or an address, never a list. Anything else could not even be sent
@@ -780,8 +843,9 @@ public class GrpcTalosClient(
         public val DEFAULT_CALL_TIMEOUT: Duration = 15.seconds
 
         /**
-         * How long [TalosClient.upgrade] waits for the node's answer unless told otherwise. The default of
-         * `TalosWriter.upgrade` in talos-kmp-writes is the same value; a test holds the two together.
+         * How long [TalosWriter.upgrade] waits for the node's answer unless told otherwise: the default of its
+         * `timeout`, which is a literal in talos-kmp-writes; a test holds the two together. Useful to pass a multiple
+         * of it.
          */
         public val DEFAULT_UPGRADE_TIMEOUT: Duration = 5.minutes
 

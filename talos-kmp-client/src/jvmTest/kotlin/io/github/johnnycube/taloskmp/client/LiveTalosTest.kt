@@ -313,16 +313,16 @@ class LiveTalosTest {
 
     @Test
     fun rebootOfEveryNodeIsRefusedWhereItCannotChangeAnything() =
-        refusedWrite(setOf("os:admin", "os:operator")) { talos, node -> talos.reboot(node) }
+        refusedWrite(setOf("os:admin", "os:operator")) { talos, node -> talos.writer().reboot(node) }
 
     @Test
     fun shutdownOfEveryNodeIsRefusedWhereItCannotChangeAnything() =
-        refusedWrite(setOf("os:admin", "os:operator")) { talos, node -> talos.shutdown(node) }
+        refusedWrite(setOf("os:admin", "os:operator")) { talos, node -> talos.writer().shutdown(node) }
 
     @Test
     fun upgradeOfEveryNodeIsRefusedWhereItCannotChangeAnything() =
         refusedWrite(setOf("os:admin")) { talos, node ->
-            talos.upgrade(node, "ghcr.io/siderolabs/installer:${talos.version(node).tag}")
+            talos.writer().upgrade(node, "ghcr.io/siderolabs/installer:${talos.version(node).tag}")
         }
 
     /** Not a call: a client closed while it follows a log, as a lock of the app closes it, must leave nothing in the log. */
