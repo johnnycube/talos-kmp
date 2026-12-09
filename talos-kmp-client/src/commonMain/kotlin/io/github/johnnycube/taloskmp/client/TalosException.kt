@@ -143,6 +143,12 @@ public enum class NotSentReason {
 internal annotation class TalosExceptionSubclass
 
 /**
+ * A guarded transport's refusal of a request for [path] (see `TalosTransport.guarded`): a method not on the client's
+ * read allow-list, or a write method without the write gate. Thrown before anything of the request leaves.
+ */
+internal class PathRefusedException(val path: String) : okio.IOException("the transport does not send $path for this call")
+
+/**
  * A transport's word for a TLS handshake the server refused for its version (TLS 1.3 is the only one offered); the
  * client turns it into [TalosException.TlsVersionUnsupported]. The JVM transport throws it.
  */

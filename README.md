@@ -183,8 +183,12 @@ Another role is `PermissionDenied`, before the node does anything. A node in doc
   one: `GrpcMachineServiceClient` has none of them, so nothing there goes around these rules. The build holds the
   client to it. `talos-kmp-client/api/public-api.txt` classifies every public entry as one that hands out the writer,
   one that cannot reach the network, or a read. Every read is called against a fake apid that allows only read
-  methods. `consumer-check` compiles a write in a module without `talos-kmp-writes` and one without the opt-in, and
-  both must fail.
+  methods, and source rules keep the write methods and every raw call of a transport in the writer. `consumer-check`
+  compiles a write in a module without `talos-kmp-writes` and one without the opt-in, and both must fail. At run
+  time, the transports `TalosClients` builds send only the read methods the client uses, and the three writes only
+  with a gate that the writer alone attaches (and that never leaves the device); anything else is refused before it
+  leaves, and the call fails with an `IllegalStateException`, a fault of the library, with nothing sent. A
+  `GrpcTalosClient` over transports a consumer builds has no such guard: those transports send what they are given.
 - **Following it.** Poll `machineStatus(node)`: `RUNNING`, then `REBOOTING`, `SHUTTING_DOWN` or `UPGRADING`, then
   unreachable, then `BOOTING` and `RUNNING` and ready again; after an upgrade `version(node)` says which release
   runs. A poll that never saw the node leave `RUNNING` proves nothing: a reboot by kexec can fall between two polls.
@@ -260,6 +264,9 @@ release; `api/` in each module records it. Tested against Talos 1.12 to 1.14, se
   transport tells a call that failed before its request went out from one that failed afterwards, follows no
   redirect and never sends a request a second time, for every call: a call OkHttp would have sent again fails instead
   (a read then moves on to the next endpoint). Messages of read calls are unchanged.
+- The transports of a `TalosClients` client send only the client's read methods, and its three writes only from its
+  writer; any other request fails with `IllegalStateException` before it leaves. Transports a consumer builds for
+  `GrpcTalosClient` are not guarded.
 - Every write runs on `TalosTransport.streams`, whose dispatcher of a `TalosClients` client has no limit: a write
   never waits behind running reads after its check said yes. `GrpcTalosClient.DEFAULT_UPGRADE_TIMEOUT` is the
   writer's default for `upgrade`.

@@ -20,6 +20,10 @@ public object TalosClients {
      * The client speaks TLS 1.3 alone, as apid does: an endpoint that does not fails the call with
      * [TalosException.TlsVersionUnsupported].
      *
+     * Its transports send only the methods the client reads with, and the three writes only from its writer: any other
+     * request is refused before it leaves, a fault of the library that a call reports as an `IllegalStateException`.
+     * A [GrpcTalosClient] over transports a consumer builds has no such guard.
+     *
      * Closing the client ends its log streams and its connections: [AutoCloseable.close] returns at once, and every
      * connection is closed within moments, with a TLS close_notify. Bouncy Castle's TLS logs through
      * `java.util.logging` (on Android to logcat); on the JVM a close leaves nothing there, tested. It may log a warning
@@ -69,6 +73,15 @@ public object TalosClients {
             .sslSocketFactory(sockets, tls.trustManager)
             // TLS 1.3 only, as the sockets already are: OkHttp's default spec would also allow TLS 1.2.
             .connectionSpecs(listOf(TLS_13))
+            // The path allow-list, first of all interceptors so a refused request goes nowhere: a read method of the
+            // client, or a write method with the write gate that only GrpcTalosClient's write attaches. The gate is
+            // taken off here and never leaves. The streams' client below is built from this one and keeps it.
+            .addInterceptor { chain ->
+                val request = chain.request()
+                val gate = request.header(WRITE_GATE_HEADER)
+                if (!admits(request.url.encodedPath, gate)) throw PathRefusedException(request.url.encodedPath)
+                chain.proceed(if (gate == null) request else request.newBuilder().removeHeader(WRITE_GATE_HEADER).build())
+            }
             // A handshake refused for its version becomes a failure of its own, see TalosException.TlsVersionUnsupported.
             // A call that failed before its request could go out says so: only then may a write move on to the next
             // endpoint. OkHttp runs the network interceptors once the connection and its TLS handshake are up, right
@@ -133,7 +146,9 @@ public object TalosClients {
 
         fun grpc(client: OkHttpClient, endpoint: TalosEndpoint) =
             GrpcClient.Builder().client(client).baseUrl(endpoint.baseUrl).minMessageToCompress(Long.MAX_VALUE).build()
-        val transports = endpoints.map { TalosTransport(it, calls = grpc(http, it), streams = grpc(streamHttp, it)) }
+        val transports = endpoints.map {
+            TalosTransport(it, calls = grpc(http, it), streams = grpc(streamHttp, it)).apply { guarded = true }
+        }
         return GrpcTalosClient(transports, callTimeout, maxLogStreams) {
             // The streams are cancelled by now. Every connection, idle or still held by a cancelled call, ends from
             // its own reader thread, see ClientSockets; once they are closed and their calls let go of them, the pool

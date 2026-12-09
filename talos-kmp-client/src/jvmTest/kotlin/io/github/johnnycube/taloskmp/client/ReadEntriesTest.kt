@@ -166,11 +166,15 @@ class ReadEntriesTest {
 
     @Test
     fun everyReadEntryCallsOnlyReadMethods() = runBlocking {
+        val used = mutableSetOf<String>()
         for ((entry, call) in calls) {
             val paths = record(call)
             assertEquals(emptyList(), offending(paths), "$entry called a method that does not read")
             if (call.sends) assertTrue(paths.isNotEmpty(), "$entry reached FakeApid") else assertEquals(emptyList(), paths, entry)
+            used += paths
         }
+        // The allow-list of the transports is this test's list, and holds nothing the reads do not use.
+        assertEquals(READ_PATHS, used, "the read methods the client uses and its transports' allow-list")
     }
 
     @Test
@@ -184,23 +188,28 @@ class ReadEntriesTest {
         assertEquals(listOf("/machine.MachineService/Upgrade"), offending(record(upgrade)))
     }
 
-    /** The method paths that [call] sent to FakeApid, each with a client of its own. */
+    /**
+     * The method paths that [call] sent to FakeApid, each with a client of its own, and the one its transport refused
+     * to send, if any: what the call tried to send counts, whether the guard let it out or not.
+     */
     private suspend fun record(call: Call): List<String> {
         apid.requests.clear()
         val grpc = client()
+        var refused: String? = null
         try {
             withTimeout(20.seconds) { call.run(grpc, grpc) }
         } catch (e: CancellationException) {
             throw e
-        } catch (_: Exception) {
+        } catch (e: Exception) {
             // UNIMPLEMENTED from FakeApid, or what a write makes of it: only what was sent counts here.
+            refused = generateSequence<Throwable>(e) { it.cause }.filterIsInstance<PathRefusedException>().firstOrNull()?.path
         } finally {
             grpc.close()
         }
-        return apid.requests.map { it.url.encodedPath }
+        return apid.requests.map { it.url.encodedPath } + listOfNotNull(refused)
     }
 
-    private fun offending(paths: List<String>) = paths.filterNot { it in READ_METHODS }
+    private fun offending(paths: List<String>) = paths.filterNot { it in READ_PATHS }
 
     private companion object {
         const val CLIENT = "io/github/johnnycube/taloskmp/client"
@@ -213,21 +222,5 @@ class ReadEntriesTest {
         const val FUNCTION = "Lkotlin/jvm/functions/Function0;"
         const val MARKER = "Lkotlin/jvm/internal/DefaultConstructorMarker;"
         const val MACHINE_STATUSES = "MachineStatuses.runtime.talos.dev"
-
-        /** The methods of apid that only read, and that the client calls. */
-        val READ_METHODS = setOf(
-            "/machine.MachineService/Version",
-            "/machine.MachineService/Hostname",
-            "/machine.MachineService/ServiceList",
-            "/machine.MachineService/Memory",
-            "/machine.MachineService/LoadAvg",
-            "/machine.MachineService/EtcdMemberList",
-            "/machine.MachineService/EtcdStatus",
-            "/machine.MachineService/LogsContainers",
-            "/machine.MachineService/Logs",
-            "/machine.MachineService/Dmesg",
-            "/cosi.resource.State/Get",
-            "/cosi.resource.State/List",
-        )
     }
 }

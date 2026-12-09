@@ -53,6 +53,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import okio.ByteString
 import okio.IOException
 import kotlin.concurrent.Volatile
+import kotlin.random.Random
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -77,6 +78,13 @@ public class TalosTransport(
     public val calls: GrpcClient,
     public val streams: GrpcClient = calls,
 ) {
+    /**
+     * Whether this transport's clients refuse what is not on the client's allow-list, as those of `TalosClients` do:
+     * then a write carries the write gate in its metadata, and the transport takes it off before the request leaves.
+     * A transport a consumer builds is not guarded, and no write gate is sent over it.
+     */
+    internal var guarded: Boolean = false
+
     override fun toString(): String = "TalosTransport($endpoint)"
 }
 
@@ -87,8 +95,9 @@ public class TalosTransport(
  * did not leave (the JVM transport of `TalosClients` does); any other transport failure of a write is
  * [TalosException.UnknownOutcome], see "Writes" in [TalosWriter]. The writes are on the client's [writer].
  *
- * The platform factories (`TalosClients` on the JVM) build the [GrpcClient]s with the TLS setup; this class is the
- * protocol logic, so it is also usable with a [GrpcClient] a consumer builds itself.
+ * The platform factories (`TalosClients` on the JVM) build the [GrpcClient]s with the TLS setup and a guard that lets
+ * out only this client's read methods, and its write methods only from its writer; this class is the protocol logic,
+ * so it is also usable with a [GrpcClient] a consumer builds itself, which has no such guard.
  *
  * Wire sets no maximum size for a gRPC message, and neither does this class: an answer is read into memory whole,
  * whatever its size. The endpoint is trusted by its CA; nothing here protects against one that sends too much in
@@ -618,6 +627,7 @@ public class GrpcTalosClient(
                 answered = true
                 e.toTalosException(endpoint)
             } catch (e: IOException) {
+                e.refusedPath()?.let { throw notAllowed(it, e) }
                 val why = e.message ?: e::class.simpleName
                 val unavailable = when {
                     closed.isCompleted -> TalosException.Unavailable("the client was closed")
@@ -714,6 +724,7 @@ public class GrpcTalosClient(
             } catch (e: GrpcException) {
                 throw e.toTalosException(endpoint)
             } catch (e: IOException) {
+                e.refusedPath()?.let { throw notAllowed(it, e) }
                 // The endpoint itself is out of reach: the next one may not be.
                 unreachable +=
                     if (e.isTlsVersionRefused()) {
@@ -769,7 +780,8 @@ public class GrpcTalosClient(
             val answer = try {
                 withTimeout(timeout) {
                     val grpcCall = transport.streams.newCall(method)
-                    grpcCall.requestMetadata = metadata
+                    // The write gate, which only this line attaches: a guarded transport lets no write out without it.
+                    grpcCall.requestMetadata = if (transport.guarded) metadata + (WRITE_GATE_HEADER to WRITE_GATE) else metadata
                     grpcCall.execute(request)
                 }
             } catch (e: TimeoutCancellationException) {
@@ -790,6 +802,9 @@ public class GrpcTalosClient(
                 }
                 throw failure
             } catch (e: IOException) {
+                // Refused by the transport before anything left: the outcome is certain, as with NotSent, but it is a
+                // fault of this library, so no further endpoint is tried.
+                e.refusedPath()?.let { throw notAllowed(it, e).also { failure -> unreachable.forEach(failure::addSuppressed) } }
                 val why = e.message ?: e::class.simpleName
                 when {
                     e.isTlsVersionRefused() -> unreachable += tlsVersionUnsupported(endpoint, e)
@@ -894,6 +909,54 @@ private val REFUSAL_STATUSES = setOf(
 private val REBOOT = GrpcMethod("/machine.MachineService/Reboot", RebootRequest.ADAPTER, RebootResponse.ADAPTER)
 private val SHUTDOWN = GrpcMethod("/machine.MachineService/Shutdown", ShutdownRequest.ADAPTER, ShutdownResponse.ADAPTER)
 private val UPGRADE = GrpcMethod("/machine.MachineService/Upgrade", UpgradeRequest.ADAPTER, UpgradeResponse.ADAPTER)
+private val WRITE_PATHS = setOf(REBOOT.path, SHUTDOWN.path, UPGRADE.path)
+
+/**
+ * The methods of apid this client reads with, and the only ones a guarded transport lets out without the write gate.
+ * ReadEntriesTest calls every read entry of the public API against this same set.
+ */
+internal val READ_PATHS: Set<String> = setOf(
+    "/machine.MachineService/Version",
+    "/machine.MachineService/Hostname",
+    "/machine.MachineService/ServiceList",
+    "/machine.MachineService/Memory",
+    "/machine.MachineService/LoadAvg",
+    "/machine.MachineService/EtcdMemberList",
+    "/machine.MachineService/EtcdStatus",
+    "/machine.MachineService/LogsContainers",
+    "/machine.MachineService/Logs",
+    "/machine.MachineService/Dmesg",
+    "/cosi.resource.State/Get",
+    "/cosi.resource.State/List",
+)
+
+/** The metadata that carries the write gate from `write` to a guarded transport, which takes it off. */
+internal const val WRITE_GATE_HEADER: String = "talos-kmp-write-gate"
+
+/**
+ * The write gate: random for each process and private to this file, so only `write` can attach it. It guards against
+ * a mistake in this library, such as a read that sends a write method through the raw transport; reflection or
+ * code written to get round it gets round it.
+ */
+private val WRITE_GATE: String = Random.nextBytes(16).joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
+
+/**
+ * Whether a guarded transport lets a request for [path] out: a read method of [READ_PATHS] without a write gate, or
+ * one of the three write methods with the write gate [gate] that `write` attached.
+ */
+internal fun admits(path: String, gate: String?): Boolean {
+    if (gate == null) return path in READ_PATHS
+    return gate == WRITE_GATE && path in WRITE_PATHS
+}
+
+/** The path a guarded transport refused, if it refused this call. */
+private fun IOException.refusedPath(): String? =
+    generateSequence<Throwable>(this) { it.cause }.take(MAX_CAUSES).filterIsInstance<PathRefusedException>().firstOrNull()?.path
+
+private fun notAllowed(path: String, cause: IOException) = IllegalStateException(
+    "the transport refused $path, which this call may not send; nothing was sent. This is a fault of talos-kmp",
+    cause,
+)
 
 /**
  * The one message of the answer to a write, which apid sends for a call to one node; none or more than one is
