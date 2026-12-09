@@ -650,6 +650,10 @@ sealed class io.github.johnnycube.taloskmp.client/TalosException : kotlin/Except
             final fun <get-status>(): kotlin/String // io.github.johnnycube.taloskmp.client/TalosException.Failed.status.<get-status>|<get-status>(){}[0]
     }
 
+    final class NotSent : io.github.johnnycube.taloskmp.client/TalosException { // io.github.johnnycube.taloskmp.client/TalosException.NotSent|null[0]
+        constructor <init>(kotlin/String, kotlin/Throwable? = ...) // io.github.johnnycube.taloskmp.client/TalosException.NotSent.<init>|<init>(kotlin.String;kotlin.Throwable?){}[0]
+    }
+
     final class PermissionDenied : io.github.johnnycube.taloskmp.client/TalosException { // io.github.johnnycube.taloskmp.client/TalosException.PermissionDenied|null[0]
         constructor <init>(kotlin/String) // io.github.johnnycube.taloskmp.client/TalosException.PermissionDenied.<init>|<init>(kotlin.String){}[0]
     }

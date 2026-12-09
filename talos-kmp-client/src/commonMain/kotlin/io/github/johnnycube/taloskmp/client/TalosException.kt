@@ -86,6 +86,20 @@ public sealed class TalosException(message: String, cause: Throwable? = null) : 
      */
     public class UnknownOutcome(public val status: String?, message: String, cause: Throwable? = null) :
         TalosException(message, cause)
+
+    /**
+     * A write that was certainly not sent, because the caller's check (`SendCheck` of `talos-kmp-writes`) refused
+     * it: right before an endpoint attempt was to leave, the check said no, or threw. That attempt did not leave and
+     * no further endpoint was tried, so nothing of the write reached any node. Endpoints tried before the refusal
+     * were unreachable, which also means they received nothing.
+     *
+     * The check is asked again before every endpoint attempt, and its last answer counts: a write that was allowed
+     * when it began and is refused at a later endpoint is not sent. The library never retries it; the caller decides
+     * whether to ask again.
+     *
+     * [cause] is what the check threw, if it threw; null when it answered false.
+     */
+    public class NotSent(message: String, cause: Throwable? = null) : TalosException(message, cause)
 }
 
 /**

@@ -205,6 +205,13 @@ release; `api/` in each module records it. Tested against Talos 1.12 to 1.14, se
 
 Unreleased (on `main`, not tagged):
 
+- A new artifact, `talos-kmp-writes`, with `TalosWriter`, `SendCheck`, `OutgoingWrite`, `WriteAction` and the opt-in
+  marker `TalosWriteApi`. `RebootMode` and `WriteAccepted` moved into it with their package and names, so imports do
+  not change; `talos-kmp-client` exports it. The package `io.github.johnnycube.taloskmp.client` is now split across
+  the two artifacts, which matters only on the Java module path. Nothing implements the writer yet; the client's
+  writes are unchanged.
+- `TalosException.NotSent`, for a write the caller's `SendCheck` refused before it left. `TalosException` is sealed,
+  so a `when` over its kinds without an `else` has to add it.
 - A time a node names as Go's zero time (0001-01-01T00:00:00Z), or at or before the Unix epoch, is null:
   `ServiceStatus.lastHealthChange`, which Talos sends that way for a service not checked yet, and
   `ResourceMetadata.created` and `updated`. Before, `lastHealthChange` was that date. The fields were nullable
