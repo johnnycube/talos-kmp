@@ -27,3 +27,11 @@ kotlin {
         }
     }
 }
+
+// WritesArtifactTest reads the committed ABI dumps, which checkKotlinAbi ties to the compiled code. talos-kmp filters
+// nothing out of its dumps (no internal-API marker is excluded), so the test sees every public declaration.
+tasks.named<Test>("jvmTest") {
+    val api = layout.projectDirectory.dir("api")
+    inputs.dir(api).withPathSensitivity(PathSensitivity.RELATIVE)
+    systemProperty("taloskmp.writes.apiDir", api.asFile.absolutePath)
+}

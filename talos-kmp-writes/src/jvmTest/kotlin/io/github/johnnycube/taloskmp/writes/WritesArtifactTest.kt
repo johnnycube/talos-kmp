@@ -4,101 +4,195 @@ import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlin.test.fail
 
 /**
- * Reads the committed ABI dumps of this artifact, which `checkKotlinAbi` ties to the compiled code, and holds them to
- * what the artifact is for. Above all: a writer is a view of a connected client and never sets up a session of its own
- * (see [TalosWriter]), so no type of the public API may name an endpoint, a credential, TLS or a transport. Only the
- * Kotlin standard library and the artifact's own types may appear.
+ * Holds talos-kmp-writes to what it is for, over its committed ABI dumps, which `checkKotlinAbi` ties to the compiled
+ * code (JVM, and the klib of the iOS targets). talos-kmp filters nothing out of its dumps, so they show every public
+ * declaration.
+ *
+ * One session for reads and writes (the owner's decision Q94 of 9 December 2026): a writer is a view of a connected
+ * client, never a second connection or login. This artifact can only keep that true if it offers no other way to a
+ * writer. So:
+ * - it declares the marker, `SendCheck`, `OutgoingWrite`, `WriteAction`, `TalosWriter`, and the moved `RebootMode`
+ *   and `WriteAccepted`, and nothing else, also at top level;
+ * - no declaration names a type of the client, the transport, TLS or the talosconfig: nothing here takes an endpoint,
+ *   a credential, a key, a CA or a client. The only client-package types it may name are `RebootMode` and
+ *   `WriteAccepted`;
+ * - nothing here returns a `TalosWriter`, also not wrapped (`List<TalosWriter>`, `TalosWriter?`, a lambda), and the
+ *   writer has no companion: a writer comes from a client only;
+ * - `TalosWriter` has no supertype, so no `close`: it owns nothing; its members are its three writes;
+ * - `SendCheck.allows` is not `suspend`, and `SendCheck` and its companion have no other member: a check cannot start
+ *   a login or ask the user at the last moment;
+ * - `OutgoingWrite` holds only strings, flags, numbers and enums: nothing a check could change.
+ *
+ * A change that breaks one of these is a change of the design (M4-5, section 5.2), not of this test.
  */
 class WritesArtifactTest {
-    private val jvmDump = File("api/talos-kmp-writes.api").readText()
-    private val klibDump = File("api/talos-kmp-writes.klib.api").readText()
+    private val dir = File(System.getProperty("taloskmp.writes.apiDir") ?: fail("taloskmp.writes.apiDir is not set"))
+    private val jvm = File(dir, "talos-kmp-writes.api").readLines()
+    private val rawKlib = File(dir, "talos-kmp-writes.klib.api").readLines().filterNot { it.startsWith("//") }
 
-    private val ownClasses = setOf(
-        "io/github/johnnycube/taloskmp/client/RebootMode",
-        "io/github/johnnycube/taloskmp/client/WriteAccepted",
-        "io/github/johnnycube/taloskmp/writes/OutgoingWrite",
-        "io/github/johnnycube/taloskmp/writes/SendCheck",
-        "io/github/johnnycube/taloskmp/writes/SendCheck\$Companion",
-        "io/github/johnnycube/taloskmp/writes/TalosWriteApi",
-        "io/github/johnnycube/taloskmp/writes/TalosWriter",
-        "io/github/johnnycube/taloskmp/writes/TalosWriter\$DefaultImpls",
-        "io/github/johnnycube/taloskmp/writes/WriteAction",
-    )
+    /** The declarations of the klib dump, without their signature comments. */
+    private val klib = rawKlib.map { it.substringBefore(" // ") }
 
-    private val standardTypes = setOf(
-        "java/lang/Object",
-        "java/lang/String",
-        "java/lang/Enum",
-        "java/lang/annotation/Annotation",
-        "kotlin/coroutines/Continuation",
-        "kotlin/enums/EnumEntries",
-    )
+    /** The fully qualified signature of every klib declaration, `package/Class.member`. */
+    private val klibNames = rawKlib.mapNotNull { line -> line.substringAfter(" // ", "").substringBefore('|').ifEmpty { null } }
 
     @Test
-    fun theArtifactHoldsTheWriterItsCheckAndTheWriteTypesOnly() {
-        val classes = Regex("""^public .*?\bclass (\S+)""", RegexOption.MULTILINE)
-            .findAll(jvmDump).map { it.groupValues[1] }.toSet()
-        assertEquals(ownClasses, classes)
-    }
-
-    @Test
-    fun noPublicSignatureNamesAnythingButTheStandardLibraryAndItsOwnTypes() {
-        val foreign = foreignJvmTypes(jvmDump)
-        assertTrue(foreign.isEmpty(), "the writes artifact names types from elsewhere: $foreign")
-    }
-
-    @Test
-    fun theKlibDumpNamesNoOtherPackageEither() {
-        val foreign = foreignKlibPackages(klibDump)
-        assertTrue(foreign.isEmpty(), "the klib dump names packages from elsewhere: $foreign")
-    }
-
-    @Test
-    fun aWayToConnectOrAuthenticateWouldBeSeen() {
-        val connect = "\tpublic abstract fun connect (Lio/github/johnnycube/taloskmp/client/TalosEndpoint;Ljava/lang/String;)" +
-            "Lio/github/johnnycube/taloskmp/writes/TalosWriter;\n"
-        assertEquals(setOf("io/github/johnnycube/taloskmp/client/TalosEndpoint"), foreignJvmTypes(jvmDump + connect))
-        val supertype = "public final class io/github/johnnycube/taloskmp/writes/Session : javax/net/ssl/X509KeyManager {\n}\n"
-        assertEquals(setOf("javax/net/ssl/X509KeyManager"), foreignJvmTypes(jvmDump + supertype))
-        val klib = "    abstract fun connect(io.github.johnnycube.taloskmp.config/TalosContext) // x|connect(){}[0]\n"
-        assertEquals(setOf("io.github.johnnycube.taloskmp.config"), foreignKlibPackages(klibDump + klib))
-    }
-
-    private fun foreignJvmTypes(dump: String): Set<String> {
-        val inSignatures = Regex("""L([A-Za-z0-9_/$]+);""").findAll(dump).map { it.groupValues[1] }
-        val supertypes = Regex(""" : ([^{]+) \{""").findAll(dump).flatMap { it.groupValues[1].split(',') }.map { it.trim() }
-        return (inSignatures + supertypes).toSet() - ownClasses - standardTypes
-    }
-
-    private fun foreignKlibPackages(dump: String): Set<String> {
-        val declarations = dump.lineSequence().filterNot { it.startsWith("//") }.joinToString("\n")
-        val packages = Regex("""([a-z][a-z0-9_.]*)/[A-Z]""").findAll(declarations).map { it.groupValues[1] }.toSet()
-        return packages - setOf("kotlin", "kotlin.enums", "kotlin.time", CLIENT_PACKAGE, WRITES_PACKAGE)
-    }
-
-    @Test
-    fun theWriterHasTheThreeWritesAndNothingElse() {
-        val writer = jvmDump.substringAfter("public abstract interface class io/github/johnnycube/taloskmp/writes/TalosWriter {")
-            .substringBefore("}")
-        val members = Regex("""public (?:abstract |static )?(?:synthetic )?fun (\S+) """).findAll(writer).map { it.groupValues[1] }.toSet()
+    fun theArtifactDeclaresTheWriteApiAndNothingElse() {
+        val classes = jvm.mapNotNull { CLASS_LINE.find(it)?.groupValues?.get(1) }.toSet()
         assertEquals(
             setOf(
-                "reboot",
-                "reboot\$default",
-                "shutdown",
-                "shutdown\$default",
-                "upgrade-x2RqbK4",
-                "upgrade-x2RqbK4\$default",
+                "$CLIENT/RebootMode",
+                "$CLIENT/WriteAccepted",
+                "$WRITES/OutgoingWrite",
+                "$WRITES/SendCheck",
+                "$WRITES/SendCheck\$Companion",
+                "$WRITES/TalosWriteApi",
+                "$WRITES/TalosWriter",
+                "$WRITES/TalosWriter\$DefaultImpls",
+                "$WRITES/WriteAction",
             ),
-            members,
-            "a writer's members are its writes; it has no close, no session and no way to be given credentials",
+            classes,
+        )
+        val topLevel = klibNames.filter { '.' !in it.substringAfter('/') }.toSet()
+        assertEquals(
+            setOf(
+                "${CLIENT.dots()}/RebootMode",
+                "${CLIENT.dots()}/WriteAccepted",
+                "${WRITES.dots()}/OutgoingWrite",
+                "${WRITES.dots()}/SendCheck",
+                "${WRITES.dots()}/TalosWriteApi",
+                "${WRITES.dots()}/TalosWriter",
+                "${WRITES.dots()}/WriteAction",
+            ),
+            topLevel,
+            "the top-level declarations of the klib",
         )
     }
 
+    @Test
+    fun noDeclarationNamesAnEndpointACredentialOrAClient() {
+        val foreign = foreignTypes(jvm + klib)
+        assertTrue(foreign.isEmpty(), "talos-kmp-writes names types it must not: $foreign")
+        assertTrue(TYPE.findAll(jvm.joinToString("\n")).any { it.groupValues[2] == "RebootMode" }, "the type scan reads the dumps")
+    }
+
+    @Test
+    fun nothingHereMakesAWriter() {
+        val makers = writerMakers(jvm, klib)
+        assertTrue(makers.isEmpty(), "a writer comes only from a client: $makers")
+        assertTrue(jvm.none { "TalosWriter\$Companion" in it }, "the writer has no companion")
+        assertTrue(klibNames.none { it.startsWith("${WRITES.dots()}/TalosWriter.Companion") }, "the writer has no companion")
+    }
+
+    @Test
+    fun aWriterOwnsNothingAndOnlyWrites() {
+        assertTrue("public abstract interface class $WRITES/TalosWriter {" in jvm, "TalosWriter has no supertype")
+        assertEquals(
+            setOf("reboot", "reboot\$default", "shutdown", "shutdown\$default", "upgrade-x2RqbK4", "upgrade-x2RqbK4\$default"),
+            jvmMembers("$WRITES/TalosWriter"),
+        )
+        assertEquals(setOf("reboot", "shutdown", "upgrade"), klibMembers("TalosWriter"))
+    }
+
+    @Test
+    fun theCheckCannotSuspendAndDoesNothingElse() {
+        assertEquals(setOf("Companion", "allows"), jvmMembers("$WRITES/SendCheck"))
+        assertTrue("public abstract fun allows (L$WRITES/OutgoingWrite;)Z" in jvm.map { it.trim() })
+        assertEquals(setOf("getAlways"), jvmMembers("$WRITES/SendCheck\$Companion"))
+        assertEquals(setOf("allows", "Companion", "Companion.Always", "Companion.Always.<get-Always>"), klibMembers("SendCheck"))
+        assertTrue(jvm.none { "SendCheck" in it && "Continuation" in it }, "SendCheck.allows is not suspend")
+        assertTrue(klib.none { "suspend" in it && "allows" in it }, "SendCheck.allows is not suspend")
+    }
+
+    @Test
+    fun aWriteDescriptionHoldsNothingACheckCouldChange() {
+        val getters = jvmBlock("$WRITES/OutgoingWrite").filter { " fun get" in it }
+        val types = getters.map { it.substringAfterLast(')') }.toSet()
+        assertEquals(setOf("Ljava/lang/String;", "Z", "I", "L$WRITES/WriteAction;", "L$CLIENT/RebootMode;"), types)
+        assertEquals(
+            setOf(
+                "<init>",
+                "getAction",
+                "getAttempt",
+                "getEndpoint",
+                "getForce",
+                "getImage",
+                "getNode",
+                "getRebootMode",
+                "getStage",
+                "toString",
+            ),
+            jvmMembers("$WRITES/OutgoingWrite"),
+        )
+    }
+
+    /** Each rule above sees what it is meant to see: signatures planted into the real dumps. */
+    @Test
+    fun theRulesSeeWhatTheyGuardAgainst() {
+        val connect = "\tpublic abstract fun connect (L$CLIENT/TalosEndpoint;Ljava/lang/String;)L$WRITES/TalosWriter;"
+        assertEquals(setOf("$CLIENT/TalosEndpoint"), foreignTypes(jvm + connect))
+        assertEquals(listOf(connect), writerMakers(jvm + connect, klib))
+        val keyManager = "public final class $WRITES/Session : javax/net/ssl/X509KeyManager {"
+        assertEquals(setOf("javax/net/ssl/X509KeyManager"), foreignTypes(jvm + keyManager))
+        val context = "    abstract fun connect(io.github.johnnycube.taloskmp.config/TalosContext): kotlin/Unit"
+        assertEquals(setOf("io/github/johnnycube/taloskmp/config/TalosContext"), foreignTypes(klib + context))
+        val wrapped = listOf(
+            "    final fun writers(): kotlin.collections/List<${WRITES.dots()}/TalosWriter>",
+            "    final val maybe: ${WRITES.dots()}/TalosWriter?",
+            "    final fun later(): kotlin/Function0<${WRITES.dots()}/TalosWriter>",
+        )
+        assertEquals(wrapped, writerMakers(jvm, klib + wrapped))
+        val nullable = "\tpublic final fun maybe ()L$WRITES/TalosWriter;"
+        assertEquals(listOf(nullable), writerMakers(jvm + nullable, klib))
+    }
+
+    /** Lines that return or hold a writer: on the JVM by their return type, in the klib by any mention, generics too. */
+    private fun writerMakers(jvm: List<String>, klib: List<String>): List<String> {
+        val writer = "L$WRITES/TalosWriter;"
+        val onJvm = jvm.filter { line ->
+            (" fun " in line && writer in line.substringAfterLast(')')) || (" field " in line && line.trimEnd().endsWith(writer))
+        }
+        val header = "abstract interface ${WRITES.dots()}/TalosWriter {"
+        val inKlib = klib.filter { "${WRITES.dots()}/TalosWriter" in it && it.trim() != header }
+        return onJvm + inKlib
+    }
+
+    private fun foreignTypes(lines: List<String>): Set<String> =
+        lines.flatMap { line -> TYPE.findAll(line).map { it.groupValues[1].replace('.', '/') to it.groupValues[2] } }
+            .filterNot { (pkg, name) -> allowed(pkg, name) }
+            .map { (pkg, name) -> "$pkg/$name" }
+            .toSet()
+
+    private fun allowed(pkg: String, name: String): Boolean = when {
+        pkg == "kotlin" || pkg.startsWith("kotlin/") -> true
+        pkg in setOf("java/lang", "java/lang/annotation") -> true
+        pkg == WRITES -> true
+        pkg == CLIENT -> name in setOf("RebootMode", "WriteAccepted")
+        else -> false
+    }
+
+    private fun jvmBlock(name: String): List<String> =
+        jvm.dropWhile { CLASS_LINE.find(it)?.groupValues?.get(1) != name }.drop(1).takeWhile { it != "}" }.filter { it.isNotBlank() }
+
+    private fun jvmMembers(name: String): Set<String> =
+        jvmBlock(name).map { MEMBER.find(it)?.groupValues?.get(1) ?: fail("not a member: $it") }.toSet()
+
+    /** The members of a class of the writes package in the klib, by their signature below the class. */
+    private fun klibMembers(name: String): Set<String> {
+        val prefix = "${WRITES.dots()}/$name."
+        return klibNames.filter { it.startsWith(prefix) }.map { it.removePrefix(prefix) }.toSet()
+    }
+
+    private fun String.dots() = replace('/', '.')
+
     private companion object {
-        const val CLIENT_PACKAGE = "io.github.johnnycube.taloskmp.client"
-        const val WRITES_PACKAGE = "io.github.johnnycube.taloskmp.writes"
+        const val WRITES = "io/github/johnnycube/taloskmp/writes"
+        const val CLIENT = "io/github/johnnycube/taloskmp/client"
+        val CLASS_LINE = Regex("""^public .*\bclass (\S+)""")
+        val MEMBER = Regex("""\b(?:fun|field) (\S+) """)
+        val TYPE = Regex("""([a-z][a-z0-9_]*(?:[./][a-z][a-z0-9_]*)*)/([A-Z][A-Za-z0-9_$]*)""")
     }
 }
