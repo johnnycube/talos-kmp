@@ -129,12 +129,19 @@ try {
     // may or may not have happened: look at the node first, never repeat it blindly
 } catch (e: TalosException) {
     // refused, nothing happened: PermissionDenied for the role, Failed with the node's reason, Unavailable
+} catch (e: TalosFenceRefusedException) {
+    // a bug of talos-kmp: its transport refused the request, nothing was sent; report it, do not retry
 }
 ```
 
-`talos-kmp-client` depends on `talos-kmp-writes` with `implementation`: on the JVM and Android a module that does not
-declare it cannot name the writer, so it cannot write. On Kotlin/Native the klibs of dependencies are visible, and
-there only the opt-in marker stands.
+`talos-kmp-client` depends on `talos-kmp-writes` with `implementation`, and that fences JVM and Android compilations
+only: there a module that does not declare it cannot name the writer, so it cannot write. Kotlin/Native compilations
+and the shared metadata compilations (`commonMain`, `iosMain` and other intermediate source sets) see
+`talos-kmp-writes` transitively through the client's `commonMain` `implementation` dependency, so there a module can
+name `TalosWriter` without declaring the artifact, and only the opt-in marker stands. Keep a module that must stay
+read-only a JVM or Android module (poctos's read-only modules are), and look for writes with a check of the JVM
+bytecode: any public entry of the client that returns a writer is named `writer`, today and in later versions
+(`api/public-api.txt` classifies each as `GATED`), so such a check finds it by that name.
 
 `reboot`, `shutdown` and `upgrade` change a machine; nothing else does. Each needs exactly one node, an address or a
 name in printable ASCII without a comma; anything else is refused before any call (for a read too) and before the
@@ -145,8 +152,8 @@ check is asked.
   every write fails with `Unavailable` before the check is asked, also between two endpoint attempts. Closing the
   client while a write is under way may end that write with `UnknownOutcome` although its request had not left yet:
   the client cannot always tell, and does not guess.
-- **The check.** `SendCheck.allows` gets the `OutgoingWrite` of each endpoint attempt (action, node, endpoint, reboot
-  mode, force, image, stage, attempt) right before the attempt is handed to the transport, and again for every
+- **The check.** `SendCheck.allows` gets the `OutgoingWrite` of each endpoint attempt (action, node, endpoint, TLS
+  trust, reboot mode, force, image, stage, attempt) right before the attempt is handed to the transport, and again for every
   further endpoint. False, or a check that throws an `Exception`, ends the write with `TalosException.NotSent`
   (`REFUSED`, `CHECK_FAILED`, the attempt); no further endpoint is tried, and the failures of endpoints tried before
   are its suppressed exceptions. An `Error` from the check (an `AssertionError`, a `TODO()`) is not caught: it leaves
@@ -156,6 +163,23 @@ check is asked.
   the TLS handshake. `writer()` without a check allows every attempt. A check may be asked more than once per
   attempt and from any thread (talos-kmp asks once, kube-kmp twice, and a fake may differ), so it must be
   idempotent, free of side effects and thread-safe; a write is sent only if every asking said yes.
+- **The trust.** `OutgoingWrite.trust`, a `ConnectionTrust`, says which certificates the connection of the attempt
+  accepts from the node, from the client's own TLS setup and never from the caller: a check can bind a write to the
+  CA the user confirmed for the cluster. For a client of `TalosClients` its `kind` is `TrustKind.CUSTOM_CA` and
+  `caCertificatesSha256` holds the SHA-256 of the DER encoding of each certificate of the CA PEM, in the PEM's order,
+  as 64 lowercase hex digits (what `openssl x509 -noout -fingerprint -sha256` prints per certificate, without the
+  colons). The first entry is the fingerprint poctos stores when it imports a talosconfig. Over transports a consumer
+  builds it is `TrustKind.UNKNOWN`. Every certificate of the CA PEM is a trust anchor, so for a PEM with more than one
+  certificate the first fingerprint alone does not say what the client trusts: a check compares the whole list with
+  what was confirmed, and an app that stores only the first fingerprint either stores them all or refuses such a PEM.
+  kube-kmp's `OutgoingWrite.trust` has the same type and names, with the kinds a Kubernetes connection can have too.
+
+  ```kotlin
+  val writer = talos.writer { write ->
+      write.trust.kind == TrustKind.CUSTOM_CA && write.trust.caCertificatesSha256 == confirmed.caSha256 &&
+          write.node == confirmed.node
+  }
+  ```
 
 | Call | Role Talos 1.12 to 1.14 require | What Talos does |
 | --- | --- | --- |
@@ -187,8 +211,13 @@ Another role is `PermissionDenied`, before the node does anything. A node in doc
   compiles a write in a module without `talos-kmp-writes` and one without the opt-in, and both must fail. At run
   time, the transports `TalosClients` builds send only the read methods the client uses, and the three writes only
   with a gate that the writer alone attaches (and that never leaves the device); anything else is refused before it
-  leaves, and the call fails with an `IllegalStateException`, a fault of the library, with nothing sent. A
+  leaves, and the call fails with a `TalosFenceRefusedException` (an `IllegalStateException`, not a
+  `TalosException`), a fault of the library, with nothing sent, no further endpoint tried and nothing retried. A
   `GrpcTalosClient` over transports a consumer builds has no such guard: those transports send what they are given.
+- **Not sent, or not known.** Three ends of a write each have a type of their own: the guard refused it,
+  `TalosFenceRefusedException`, nothing sent, a bug of the library; the client was closed before an endpoint attempt,
+  `TalosException.Unavailable`, nothing sent; the client was closed while the write was under way,
+  `TalosException.UnknownOutcome`, it may have been sent.
 - **Following it.** Poll `machineStatus(node)`: `RUNNING`, then `REBOOTING`, `SHUTTING_DOWN` or `UPGRADING`, then
   unreachable, then `BOOTING` and `RUNNING` and ready again; after an upgrade `version(node)` says which release
   runs. A poll that never saw the node leave `RUNNING` proves nothing: a reboot by kexec can fall between two polls.
@@ -252,7 +281,9 @@ release; `api/` in each module records it. Tested against Talos 1.12 to 1.14, se
   are on its writer, `talos.writer(check).reboot(node)`, which asks the caller's `SendCheck` right before every
   endpoint attempt leaves. The writer, the check and the opt-in marker `TalosWriteApi` are in a new artifact,
   `talos-kmp-writes`, which only the module that writes declares and opts in to; `talos-kmp-client` uses it without
-  exporting it, so on the JVM a module without it cannot write.
+  exporting it, so in a JVM or Android compilation a module without it cannot write. Kotlin/Native and the shared
+  metadata compilations see it transitively, and there the opt-in alone fences it: keep a read-only module a JVM or
+  Android module.
 - **Split package.** `RebootMode` and `WriteAccepted` are in `talos-kmp-writes` but keep the package
   `io.github.johnnycube.taloskmp.client`, so that package is now in two artifacts. Imports do not change; it matters
   only on the Java module path, which does not allow a split package.
@@ -265,8 +296,18 @@ release; `api/` in each module records it. Tested against Talos 1.12 to 1.14, se
   redirect and never sends a request a second time, for every call: a call OkHttp would have sent again fails instead
   (a read then moves on to the next endpoint). Messages of read calls are unchanged.
 - The transports of a `TalosClients` client send only the client's read methods, and its three writes only from its
-  writer; any other request fails with `IllegalStateException` before it leaves. Transports a consumer builds for
+  writer; any other request fails with `TalosFenceRefusedException` before it leaves. Transports a consumer builds for
   `GrpcTalosClient` are not guarded.
+- **`TalosFenceRefusedException`** (`path`), an `IllegalStateException` and not a `TalosException`: the guard of a
+  transport refused a request of the client; a fault of the library, nothing was sent, not retried. A type of its own
+  so that it cannot be taken for a node's answer or for any other `IllegalStateException`; still an
+  `IllegalStateException`, so a catch of that keeps working. kube-kmp 0.3.0 has the same for its fence,
+  `KubeFenceRefusedException`. A closed client needed no new type here: before an endpoint attempt it is
+  `TalosException.Unavailable` (nothing sent), during a write `TalosException.UnknownOutcome` (maybe sent), as
+  kube-kmp's `KubeClientClosedException` tells with `maybeSent`.
+- **`OutgoingWrite.trust`**, a `ConnectionTrust` (`kind`, a `TrustKind`: `CUSTOM_CA` or `UNKNOWN`;
+  `caCertificatesSha256`, the SHA-256 of the DER of each certificate of the client's CA, in order), filled in from
+  the CA `TalosClients` was given, see "Writes". The same type and names as in kube-kmp 0.3.0.
 - Every write runs on `TalosTransport.streams`, whose dispatcher of a `TalosClients` client has no limit: a write
   never waits behind running reads after its check said yes. `GrpcTalosClient.DEFAULT_UPGRADE_TIMEOUT` is the
   writer's default for `upgrade`.
@@ -304,6 +345,9 @@ were members of `TalosClient`:
 | `import io.github.johnnycube.taloskmp.client.RebootMode` (and `WriteAccepted`) | unchanged; the classes come from `talos-kmp-writes` |
 | a `TalosClient` of one's own that writes (a fake, a class delegating with `by`) | it implements `TalosWriterProvider` too: `writer()` hands out what its `writer(check)` returns, and throws `IllegalArgumentException` for any other client that is not a `GrpcTalosClient` |
 | `when (e) { is TalosException.UnknownOutcome -> ...; ... }` without `else` | a branch for `TalosException.NotSent`: certainly nothing was sent |
+| `catch (e: IllegalStateException)` for the guard's refusal | still works; `catch (e: TalosFenceRefusedException)` says what it is |
+| `OutgoingWrite(action, node, endpoint, rebootMode, ...)` in a test of a check | `OutgoingWrite(action, node, endpoint, trust, rebootMode, ...)` with a `ConnectionTrust` |
+| a read-only module in `commonMain` or on Kotlin/Native | the opt-in alone keeps it from writing there; keep it a JVM or Android module for the artifact fence |
 
 0.2.0:
 
