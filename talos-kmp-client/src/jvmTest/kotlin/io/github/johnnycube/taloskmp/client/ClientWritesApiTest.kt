@@ -154,6 +154,13 @@ class ClientWritesApiTest {
         // FV's logIds(node, fresh) overload names nothing these rules know: ReadEntriesTest finds it as a READ entry
         // without a call, and its Reboot is refused at run time (PathGuardTest).
         assertTrue(caughtInClient("    private fun gate() = WRITE_GATE"), "the write gate outside write")
+        // The review's WV: a read overload that builds the Writer itself and writes through write and its gate.
+        assertTrue(
+            caughtInClient(
+                "    public suspend fun logIds(node: String?, fresh: Boolean): List<String> {\n" +
+                    "        if (fresh) Writer(SendCheck.Always).reboot(node ?: \"\")\n        return logIds(node)\n    }",
+            ),
+        )
         assertTrue(caughtInClient("    private fun again(m: GrpcMethod<Unit, Unit>) = transports.first().streams.newCall(m)"))
     }
 
@@ -169,7 +176,8 @@ class ClientWritesApiTest {
      *   anywhere but at their sites today ([TRANSPORT_SITES]): the import, write's parameter and its one `newCall`,
      *   and the three declarations. The reads go through the generated clients of talos-kmp-api;
      * - a `typealias` of a Wire type, or a Wire type imported under another name;
-     * - `runBlocking`: the main code never blocks, so no function that is not `suspend` runs a call.
+     * - `runBlocking`: the main code never blocks, so no function that is not `suspend` runs a call;
+     * - the Writer built anywhere but in `newWriter`. The compiler refuses that too, as the Writer carries the marker.
      *
      * Text rules see what is written, not what runs: a path built at run time passes them. The transports of
      * `TalosClients` refuse such a request (PathGuardTest).
@@ -223,6 +231,7 @@ class ClientWritesApiTest {
                     if (!(site in TRANSPORT_SITES && (site !in WRITE_SITES || inWrite))) found += "$name:${index + 1}: ${bare.trim()}"
                 }
                 if ("runBlocking" in bare) found += "$name:${index + 1}: ${bare.trim()}"
+                if (WRITER_CONSTRUCTION.containsMatchIn(bare) && site !in WRITER_SITES) found += "$name:${index + 1}: ${bare.trim()}"
             }
             val sites = code.count { TRANSPORT_TOKENS.containsMatchIn(it.substringBefore("//")) }
             if (client && sites != TRANSPORT_SITES.size) found += "$name: $sites sites of the transport, not ${TRANSPORT_SITES.size}"
@@ -452,7 +461,7 @@ class ClientWritesApiTest {
         /** The only mentions of TalosWriteApi in the client's main code: the writer entries and the writer. */
         val OPT_INS = listOf(
             "GrpcTalosClient.kt: @OptIn(TalosWriteApi::class)",
-            "GrpcTalosClient.kt: @OptIn(TalosWriteApi::class)",
+            "GrpcTalosClient.kt: @TalosWriteApi",
             "GrpcTalosClient.kt: import io.github.johnnycube.taloskmp.writes.TalosWriteApi",
             "Writer.kt: @TalosWriteApi",
             "Writer.kt: @TalosWriteApi",
@@ -497,6 +506,11 @@ class ClientWritesApiTest {
             "GrpcTalosClient.kt: private val REBOOT = GrpcMethod(\"/machine.MachineService/Reboot\", RebootRequest.ADAPTER, RebootResponse.ADAPTER)",
             "GrpcTalosClient.kt: private val SHUTDOWN = GrpcMethod(\"/machine.MachineService/Shutdown\", ShutdownRequest.ADAPTER, ShutdownResponse.ADAPTER)",
             "GrpcTalosClient.kt: private val UPGRADE = GrpcMethod(\"/machine.MachineService/Upgrade\", UpgradeRequest.ADAPTER, UpgradeResponse.ADAPTER)",
+        )
+        val WRITER_CONSTRUCTION = Regex("""\bWriter\(""")
+        val WRITER_SITES = setOf(
+            "GrpcTalosClient.kt: internal fun newWriter(check: SendCheck): TalosWriter = Writer(check)",
+            "GrpcTalosClient.kt: private inner class Writer(private val check: SendCheck) : TalosWriter {",
         )
         val TYPEALIAS = Regex("""typealias\s+\w+(?:\s*<[^>=]*>)?\s*=\s*([\w.]+)""")
 

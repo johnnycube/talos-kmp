@@ -40,9 +40,9 @@ kotlin {
         jvmTest.dependencies {
             implementation(libs.okhttp.mockwebserver)
         }
-        // The main code opts in to the writes only on the two declarations of GrpcTalosClient that build the writer:
-        // a new file that writes does not compile without an opt-in of its own, which ClientWritesApiTest then
-        // refuses. The tests write freely.
+        // The main code opts in to the writes only on GrpcTalosClient.newWriter; its inner class Writer carries the
+        // marker itself. Code anywhere else that writes, or that builds a Writer, does not compile without an opt-in
+        // of its own, which ClientWritesApiTest then refuses. The tests write freely.
         matching { it.name.endsWith("Test") }.configureEach {
             languageSettings.optIn("io.github.johnnycube.taloskmp.writes.TalosWriteApi")
         }

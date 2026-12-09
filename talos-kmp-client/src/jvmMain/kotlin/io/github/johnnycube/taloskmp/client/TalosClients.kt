@@ -75,11 +75,18 @@ public object TalosClients {
             .connectionSpecs(listOf(TLS_13))
             // The path allow-list, first of all interceptors so a refused request goes nowhere: a read method of the
             // client, or a write method with the write gate that only GrpcTalosClient's write attaches. The gate is
-            // taken off here and never leaves. The streams' client below is built from this one and keeps it.
+            // taken off here and never leaves. The streams' client below is built from this one and keeps it. A gRPC
+            // request has neither a query nor a fragment: one with either is refused whatever its path, so nothing
+            // rides along behind a read method.
             .addInterceptor { chain ->
                 val request = chain.request()
                 val gate = request.header(WRITE_GATE_HEADER)
-                if (!admits(request.url.encodedPath, gate)) throw PathRefusedException(request.url.encodedPath)
+                val url = request.url
+                if (url.encodedQuery != null || url.encodedFragment != null || !admits(url.encodedPath, gate)) {
+                    val target =
+                        url.encodedPath + url.encodedQuery?.let { "?$it" }.orEmpty() + url.encodedFragment?.let { "#$it" }.orEmpty()
+                    throw PathRefusedException(target)
+                }
                 chain.proceed(if (gate == null) request else request.newBuilder().removeHeader(WRITE_GATE_HEADER).build())
             }
             // A handshake refused for its version becomes a failure of its own, see TalosException.TlsVersionUnsupported.

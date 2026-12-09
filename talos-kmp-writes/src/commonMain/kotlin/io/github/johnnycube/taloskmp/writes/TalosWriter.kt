@@ -66,6 +66,9 @@ import kotlin.time.Duration.Companion.minutes
  *     repeat it before looking at the node. A coroutine cancelled while its write is under way leaves the same
  *     uncertainty; the cancellation is rethrown as it is. So does a client closed while its write is under way, even
  *     before the request left.
+ *
+ *   Outside these four, an `IllegalStateException` from a write is a fault of the library (its transport refused
+ *   a request the writer should not have made): nothing was sent, and no further endpoint was tried.
  * - **Following it.** Poll the client's `machineStatus`, every few seconds: the stage goes from `RUNNING` to
  *   `REBOOTING`, `SHUTTING_DOWN` or `UPGRADING`, then the node cannot be reached (`TalosException.Unavailable`,
  *   `TalosException.DeadlineExceeded`), then it is `BOOTING` and finally `RUNNING` and ready again. A shut-down node

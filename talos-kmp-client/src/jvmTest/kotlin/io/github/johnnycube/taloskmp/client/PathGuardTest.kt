@@ -78,6 +78,56 @@ class PathGuardTest {
     }
 
     @Test
+    fun everyOtherSpellingOfAPathIsRefused() = runBlocking<Unit> {
+        // The review's GA: what a path can carry besides a read method. A query or a fragment is refused whatever the
+        // path before it, so nothing rides behind a read method.
+        val spellings = listOf(
+            "/machine.MachineService/Version?/Reboot",
+            "/machine.MachineService/Version#/Reboot",
+            "/machine.MachineService/Version?x",
+            "/machine.MachineService/Reboot/",
+            "/machine.MachineService/reboot",
+            "/Machine.MachineService/Reboot",
+            "/machine.MachineService/%52eboot",
+            "/machine.MachineService/Version/../Reboot",
+            "/machine.MachineService/Version/%2e%2e/Reboot",
+            "//machine.MachineService/Reboot",
+            "machine.MachineService/Reboot",
+            "/machine.MachineService//Reboot",
+            "/machine.MachineService/Reboot;x",
+            "/machine.MachineService/Version%3F/Reboot",
+            "/machine.MachineService/Version/",
+            "/machine.MachineService/version",
+        )
+        client().use { client ->
+            val transport = client.transports().single()
+            for (grpc in listOf(transport.calls, transport.streams)) {
+                for (path in spellings) {
+                    val call = grpc.newCall(GrpcMethod(path, RebootRequest.ADAPTER, RebootResponse.ADAPTER))
+                    call.requestMetadata = mapOf("node" to "n1")
+                    assertNotNull(refused(assertFailsWith<IOException>(path) { call.execute(RebootRequest()) }), path)
+                }
+                // A gate on a read path, a gate under another case or name, an empty one: none is the gate.
+                for (metadata in listOf(
+                    mapOf(WRITE_GATE_HEADER to "x"),
+                    mapOf(WRITE_GATE_HEADER.uppercase() to "0".repeat(32)),
+                    mapOf(WRITE_GATE_HEADER to ""),
+                    mapOf("$WRITE_GATE_HEADER-bin" to "AAAA"),
+                )) {
+                    for (path in listOf("/machine.MachineService/Version", "/machine.MachineService/Reboot")) {
+                        val call = grpc.newCall(GrpcMethod(path, ProtoAdapter.EMPTY, ProtoAdapter.EMPTY))
+                        call.requestMetadata = metadata + ("node" to "n1")
+                        if (path.endsWith("Version") && WRITE_GATE_HEADER !in metadata.keys.map { it.lowercase() }) continue
+                        assertNotNull(refused(assertFailsWith<IOException>("$path $metadata") { call.execute(Unit) }), "$path $metadata")
+                    }
+                }
+            }
+        }
+        assertEquals(emptyList(), apid.requests.map { it.url.toString() })
+        assertEquals(emptyList(), writes.received)
+    }
+
+    @Test
     fun aMethodOffTheReadListIsRefused() = runBlocking<Unit> {
         val containers = GrpcMethod("/machine.MachineService/Containers", ProtoAdapter.EMPTY, VersionResponse.ADAPTER)
         client().use { client ->
