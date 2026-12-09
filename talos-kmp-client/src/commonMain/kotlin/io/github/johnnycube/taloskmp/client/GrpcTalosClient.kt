@@ -161,7 +161,7 @@ public class GrpcTalosClient(
                         else -> ServiceHealth.UNHEALTHY
                     },
                     healthMessage = health?.last_message.orEmpty(),
-                    lastHealthChange = health?.last_change?.let { kotlin.time.Instant.fromEpochSeconds(it.getEpochSecond(), it.getNano()) },
+                    lastHealthChange = health?.last_change?.toTimeOrNull(),
                 )
             }
         }

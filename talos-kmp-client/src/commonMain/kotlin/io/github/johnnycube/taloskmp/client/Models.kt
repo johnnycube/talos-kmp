@@ -53,6 +53,10 @@ public data class ServiceStatus(
     public val health: ServiceHealth,
     /** The last health check message; empty when healthy or unknown. */
     public val healthMessage: String,
+    /**
+     * When the health last changed, by the node's clock. Null when the node names no time: a service that has not been
+     * checked yet, for which Talos sends Go's zero time, or a time at or before the Unix epoch.
+     */
     public val lastHealthChange: Instant?,
 )
 

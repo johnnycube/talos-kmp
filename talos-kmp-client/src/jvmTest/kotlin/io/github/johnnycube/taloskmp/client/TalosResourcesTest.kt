@@ -251,6 +251,24 @@ class TalosResourcesTest {
     }
 
     @Test
+    fun `a resource time at Go's zero time or not after the epoch is no time`() = runBlocking<Unit> {
+        val goZero = java.time.Instant.ofEpochSecond(-62_135_596_800)
+        val updated = java.time.Instant.parse("2026-12-09T00:38:00.624884578Z")
+        fun disk(id: String, created: java.time.Instant?, updated: java.time.Instant?) =
+            disk(id, DiskSpec(size = 1)).let { it.copy(metadata = it.metadata!!.copy(created = created, updated = updated)) }
+        serve(disk("a", goZero, updated), disk("b", java.time.Instant.EPOCH, java.time.Instant.ofEpochSecond(-1)))
+        val resources = client().use { it.resources("runtime", "Disks.block.talos.dev", node = "n1") }
+
+        assertEquals(
+            listOf(
+                Triple("a", null, kotlin.time.Instant.parse("2026-12-09T00:38:00.624884578Z")),
+                Triple("b", null, null),
+            ),
+            resources.map { Triple(it.metadata.id, it.metadata.created, it.metadata.updated) },
+        )
+    }
+
+    @Test
     fun `a resource of any type comes with its metadata and its spec undecoded`() = runBlocking<Unit> {
         val spec = DiskSpec(size = 42, model = "QEMU", dev_path = "/dev/vda")
         serve(FakeCosiState.resource("runtime", "Disks.block.talos.dev", "vda", spec, yaml = "size: 42\nmodel: QEMU\n"))

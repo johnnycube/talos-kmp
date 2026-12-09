@@ -13,7 +13,6 @@ import dev.talos.api.resource.definitions.network.AddressStatusSpec
 import dev.talos.api.resource.definitions.network.LinkStatusSpec
 import okio.Buffer
 import okio.ByteString
-import kotlin.time.Instant
 import dev.talos.api.resource.definitions.block.MountStatusSpec as BlockMountStatusSpec
 
 // The specs of the typed resources, decoded into the models of Resources.kt. Fields that only some Talos minors send
@@ -110,8 +109,8 @@ internal fun Resource.toTalosResource(): TalosResource {
             version = metadata?.version.orEmpty(),
             owner = metadata?.owner.orEmpty(),
             phase = metadata?.phase.orEmpty(),
-            created = metadata?.created?.let { Instant.fromEpochSeconds(it.getEpochSecond(), it.getNano()) },
-            updated = metadata?.updated?.let { Instant.fromEpochSeconds(it.getEpochSecond(), it.getNano()) },
+            created = metadata?.created?.toTimeOrNull(),
+            updated = metadata?.updated?.toTimeOrNull(),
         ),
         protoSpec = spec?.proto_spec?.toByteArray() ?: ByteArray(0),
         yamlSpec = spec?.yaml_spec.orEmpty(),

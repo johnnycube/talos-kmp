@@ -204,6 +204,11 @@ release; `api/` in each module records it. Tested against Talos 1.12 to 1.14, se
 
 Unreleased (on `main`, not tagged):
 
+- A time a node names as Go's zero time (0001-01-01T00:00:00Z), or at or before the Unix epoch, is null:
+  `ServiceStatus.lastHealthChange`, which Talos sends that way for a service not checked yet, and
+  `ResourceMetadata.created` and `updated`. Before, `lastHealthChange` was that date. The fields were nullable
+  already; the API is unchanged.
+
 - Writes: `reboot`, `shutdown` and `upgrade`, with `RebootMode` and `WriteAccepted`, see "Writes". A write is sent at
   most once and moves on to another endpoint only when the request did not leave.
 - `TalosException.UnknownOutcome` for a write whose outcome cannot be known. `TalosException` is sealed, so a `when`

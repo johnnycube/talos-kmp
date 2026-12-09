@@ -139,6 +139,44 @@ class TalosClientTest {
     }
 
     @Test
+    fun `a health change at Go's zero time or not after the epoch is no time`() = runBlocking<Unit> {
+        // Talos sends Go's zero time for a service that has not had a health check yet (seen on v1.14.7, etcd "Waiting").
+        val goZero = java.time.Instant.ofEpochSecond(-62_135_596_800)
+        fun service(id: String, changed: java.time.Instant?) =
+            ServiceInfo(id = id, state = "Running", health = ServiceHealth(last_change = changed))
+        apid.answer(
+            "/machine.MachineService/ServiceList",
+            ServiceListResponse(
+                listOf(
+                    ServiceList(
+                        services = listOf(
+                            service("zero", goZero),
+                            service("epoch", java.time.Instant.EPOCH),
+                            service("before", java.time.Instant.ofEpochSecond(-1)),
+                            service("after", java.time.Instant.ofEpochSecond(0, 1)),
+                            service("changed", java.time.Instant.parse("2026-12-09T00:38:00.624884578Z")),
+                            service("none", null),
+                        ),
+                    ),
+                ),
+            ),
+        )
+        client().use { talos ->
+            assertEquals(
+                listOf(
+                    "zero" to null,
+                    "epoch" to null,
+                    "before" to null,
+                    "after" to kotlin.time.Instant.fromEpochSeconds(0, 1),
+                    "changed" to kotlin.time.Instant.parse("2026-12-09T00:38:00.624884578Z"),
+                    "none" to null,
+                ),
+                talos.services("n1").map { it.id to it.lastHealthChange },
+            )
+        }
+    }
+
+    @Test
     fun `services memory load and etcd map their fields`() = runBlocking<Unit> {
         apid.answer(
             "/machine.MachineService/ServiceList",

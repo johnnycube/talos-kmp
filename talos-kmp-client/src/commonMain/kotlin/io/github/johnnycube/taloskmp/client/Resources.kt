@@ -155,7 +155,12 @@ public data class ResourceMetadata(
     public val owner: String,
     /** `running`, or `tearingDown` while the resource is being removed. */
     public val phase: String,
+    /** When the resource was created, by the node's clock; null when the node names no time, see [updated]. */
     public val created: Instant?,
+    /**
+     * When the resource last changed, by the node's clock. Null when the node sends none, Go's zero time, or a time at
+     * or before the Unix epoch.
+     */
     public val updated: Instant?,
 )
 
