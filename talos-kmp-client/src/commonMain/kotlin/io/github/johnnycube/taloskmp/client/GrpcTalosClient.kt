@@ -32,6 +32,7 @@ import dev.talos.api.resource.definitions.network.LinkStatusSpec
 import dev.talos.api.resource.definitions.runtime.MachineStatusSpec
 import io.github.johnnycube.taloskmp.writes.OutgoingWrite
 import io.github.johnnycube.taloskmp.writes.SendCheck
+import io.github.johnnycube.taloskmp.writes.TalosWriteApi
 import io.github.johnnycube.taloskmp.writes.TalosWriter
 import io.github.johnnycube.taloskmp.writes.WriteAction
 import kotlinx.coroutines.CancellationException
@@ -349,9 +350,14 @@ public class GrpcTalosClient(
     /**
      * The writer of this client, see [writer]: an inner object over this client's own transports, endpoints and
      * identity, which asks [check] before each endpoint attempt.
+     *
+     * These two declarations are the only ones of the client's main code that opt in to [TalosWriteApi], each by
+     * itself; ClientWritesApiTest holds the code to that.
      */
+    @OptIn(TalosWriteApi::class)
     internal fun newWriter(check: SendCheck): TalosWriter = Writer(check)
 
+    @OptIn(TalosWriteApi::class)
     private inner class Writer(private val check: SendCheck) : TalosWriter {
         override suspend fun reboot(node: String, mode: RebootMode): WriteAccepted {
             val request = RebootRequest(

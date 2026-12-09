@@ -8,11 +8,6 @@ kotlin {
     // Explicit API mode: every public declaration of a published library is a decision, not an accident.
     explicitApi()
 
-    // The client implements the writes of talos-kmp-writes and hands out its writer, so it opts in to them.
-    compilerOptions {
-        optIn.add("io.github.johnnycube.taloskmp.writes.TalosWriteApi")
-    }
-
     jvm {
         compilerOptions {
             jvmTarget.set(JvmTarget.JVM_17)
@@ -45,14 +40,24 @@ kotlin {
         jvmTest.dependencies {
             implementation(libs.okhttp.mockwebserver)
         }
+        // The main code opts in to TalosWriteApi file by file, only where it implements or hands out the writer
+        // (Writer.kt, GrpcTalosClient.kt): a new file that writes does not compile without an opt-in of its own,
+        // which ClientWritesApiTest then refuses. The tests write freely.
+        matching { it.name.endsWith("Test") }.configureEach {
+            languageSettings.optIn("io.github.johnnycube.taloskmp.writes.TalosWriteApi")
+        }
     }
 }
 
-// ClientWritesApiTest reads the committed ABI dumps, which checkKotlinAbi ties to the compiled code: only the writer
-// entries name a type of talos-kmp-writes.
+// ClientWritesApiTest reads the committed ABI dumps, which checkKotlinAbi ties to the compiled code, and
+// api/public-api.txt, which classifies every entry of them; and the main sources, for their opt-ins.
 tasks.named<Test>("jvmTest") {
     val api = layout.projectDirectory.dir("api")
+    val sources = layout.projectDirectory.dir("src")
     inputs.dir(api).withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.dir(sources).withPathSensitivity(PathSensitivity.RELATIVE)
     systemProperty("taloskmp.client.apiDir", api.asFile.absolutePath)
+    systemProperty("taloskmp.client.srcDir", sources.asFile.absolutePath)
+    systemProperty("taloskmp.client.buildDir", layout.buildDirectory.dir("public-api").get().asFile.absolutePath)
     mustRunAfter("updateKotlinAbi")
 }
