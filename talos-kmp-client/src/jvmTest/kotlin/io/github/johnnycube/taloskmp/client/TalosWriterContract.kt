@@ -1,0 +1,205 @@
+package io.github.johnnycube.taloskmp.client
+
+import io.github.johnnycube.taloskmp.writes.OutgoingWrite
+import io.github.johnnycube.taloskmp.writes.SendCheck
+import io.github.johnnycube.taloskmp.writes.WriteAction
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.runBlocking
+import java.util.concurrent.CopyOnWriteArrayList
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertIs
+import kotlin.test.assertSame
+import kotlin.test.assertTrue
+import kotlin.time.Duration
+
+/**
+ * How a writer honours its check, held equally for the client's writer over FakeApid and for [FakeTalosWriter]: a
+ * test that writes through the fake sees what the client would do.
+ */
+abstract class TalosWriterContract {
+    /** A client under test and what reached its nodes. */
+    internal interface Subject : AutoCloseable {
+        val client: TalosClient
+
+        /** The endpoints as an [OutgoingWrite] names them, in the order they are tried. */
+        val endpoints: List<String>
+
+        /** Every request that reached a node, as `ACTION node` for a write and the method path for anything else. */
+        fun reached(): List<String>
+    }
+
+    /**
+     * A client with [endpoints] endpoints, of which the first [unreachable] cannot be reached. With
+     * [closeAfterFirstFails], the client is closed once its first endpoint attempt has failed and before the second.
+     */
+    internal abstract fun subject(endpoints: Int = 1, unreachable: Int = 0, closeAfterFirstFails: Boolean = false): Subject
+
+    /** A check that records what it is asked and answers with [answer]. */
+    private class Recording(private val answer: (OutgoingWrite) -> Boolean = { true }) : SendCheck {
+        val asked = CopyOnWriteArrayList<OutgoingWrite>()
+
+        override fun allows(write: OutgoingWrite): Boolean {
+            asked += write
+            return answer(write)
+        }
+    }
+
+    @Test
+    fun `an allowed write is sent once, as the check saw it`() = runBlocking<Unit> {
+        subject().use { s ->
+            val check = Recording()
+            val writer = s.client.writer(check)
+            writer.reboot("n1", RebootMode.POWERCYCLE)
+            writer.shutdown("n2", force = true)
+            writer.upgrade("n3", "installer:v1", stage = true, force = true)
+
+            assertEquals(listOf("REBOOT n1", "SHUTDOWN n2", "UPGRADE n3"), s.reached())
+            val at = s.endpoints.single()
+            assertEquals(
+                listOf(
+                    listOf(WriteAction.REBOOT, "n1", at, RebootMode.POWERCYCLE, false, null, false, 1),
+                    listOf(WriteAction.SHUTDOWN, "n2", at, null, true, null, false, 1),
+                    listOf(WriteAction.UPGRADE, "n3", at, RebootMode.DEFAULT, true, "installer:v1", true, 1),
+                ),
+                check.asked.map { listOf(it.action, it.node, it.endpoint, it.rebootMode, it.force, it.image, it.stage, it.attempt) },
+            )
+        }
+    }
+
+    @Test
+    fun `a refusal at the first attempt sends nothing and tries no other endpoint`() = runBlocking<Unit> {
+        subject(endpoints = 2).use { s ->
+            val check = Recording { false }
+            val e = assertFailsWith<TalosException.NotSent> { s.client.writer(check).reboot("n1") }
+            assertEquals(NotSentReason.REFUSED, e.reason)
+            assertEquals(1, e.attempt)
+            assertEquals(0, e.suppressed.size)
+            assertEquals(listOf(1), check.asked.map { it.attempt })
+            assertEquals(emptyList(), s.reached())
+        }
+    }
+
+    @Test
+    fun `a refusal after an unreachable endpoint sends nothing and keeps that failure`() = runBlocking<Unit> {
+        subject(endpoints = 2, unreachable = 1).use { s ->
+            val check = Recording { it.attempt == 1 }
+            val e = assertFailsWith<TalosException.NotSent> { s.client.writer(check).shutdown("n1") }
+            assertEquals(NotSentReason.REFUSED, e.reason)
+            assertEquals(2, e.attempt)
+            assertIs<TalosException.Unavailable>(e.suppressed.single())
+            assertEquals(s.endpoints, check.asked.map { it.endpoint })
+            assertEquals(emptyList(), s.reached())
+        }
+    }
+
+    @Test
+    fun `an endpoint that cannot be reached is followed by the next, asked again`() = runBlocking<Unit> {
+        subject(endpoints = 2, unreachable = 1).use { s ->
+            val check = Recording()
+            s.client.writer(check).upgrade("n1", "installer:v2")
+            assertEquals(listOf(1, 2), check.asked.map { it.attempt })
+            assertEquals(s.endpoints, check.asked.map { it.endpoint })
+            assertEquals(listOf("UPGRADE n1"), s.reached())
+        }
+    }
+
+    @Test
+    fun `a check that throws an exception sends nothing`() = runBlocking<Unit> {
+        subject(endpoints = 2).use { s ->
+            val thrown = IllegalStateException("no session")
+            val check = Recording { throw thrown }
+            val e = assertFailsWith<TalosException.NotSent> { s.client.writer(check).reboot("n1") }
+            assertEquals(NotSentReason.CHECK_FAILED, e.reason)
+            assertEquals(1, e.attempt)
+            assertSame(thrown, e.cause)
+            assertEquals(1, check.asked.size)
+            assertEquals(emptyList(), s.reached())
+        }
+    }
+
+    @Test
+    fun `an error from the check leaves the write unchanged, and nothing is sent`() = runBlocking<Unit> {
+        for (thrown in listOf<Error>(AssertionError("a test's check"), NotImplementedError())) {
+            subject(endpoints = 2).use { s ->
+                val check = Recording { throw thrown }
+                val e = assertFailsWith<Error> { s.client.writer(check).reboot("n1") }
+                assertSame(thrown, e)
+                assertEquals(1, check.asked.size, "no further endpoint is tried")
+                assertEquals(emptyList(), s.reached())
+            }
+        }
+    }
+
+    @Test
+    fun `a cancellation from the check stays itself, and nothing is sent`() = runBlocking<Unit> {
+        subject(endpoints = 2).use { s ->
+            val thrown = CancellationException("the screen left")
+            val check = Recording { throw thrown }
+            val e = assertFailsWith<CancellationException> { s.client.writer(check).shutdown("n1") }
+            assertSame(thrown, e)
+            assertEquals(1, check.asked.size)
+            assertEquals(emptyList(), s.reached())
+        }
+    }
+
+    @Test
+    fun `the writer of a closed client fails before it asks the check`() = runBlocking<Unit> {
+        subject().use { s ->
+            val check = Recording()
+            val writer = s.client.writer(check)
+            s.client.close()
+            assertFailsWith<TalosException.Unavailable> { writer.reboot("n1") }
+            assertEquals(emptyList(), check.asked)
+            assertEquals(emptyList(), s.reached())
+        }
+    }
+
+    @Test
+    fun `a client closed between two attempts stops the write and keeps the failure before`() = runBlocking<Unit> {
+        subject(endpoints = 2, unreachable = 1, closeAfterFirstFails = true).use { s ->
+            val check = Recording()
+            val e = assertFailsWith<TalosException.Unavailable> { s.client.writer(check).reboot("n1") }
+            assertEquals("the client was closed", e.message)
+            assertIs<TalosException.Unavailable>(e.suppressed.single())
+            assertEquals(listOf(1), check.asked.map { it.attempt })
+            assertEquals(emptyList(), s.reached())
+        }
+    }
+
+    @Test
+    fun `arguments are refused before the check is asked`() = runBlocking<Unit> {
+        subject().use { s ->
+            val check = Recording()
+            val writer = s.client.writer(check)
+            for (node in listOf("", "a,b", "n 1", "nä")) {
+                assertFailsWith<IllegalArgumentException> { writer.reboot(node) }
+            }
+            assertFailsWith<IllegalArgumentException> { writer.upgrade("n1", " ") }
+            assertFailsWith<IllegalArgumentException> { writer.upgrade("n1", "installer:v1", timeout = Duration.ZERO) }
+            assertEquals(emptyList(), check.asked)
+            assertEquals(emptyList(), s.reached())
+        }
+    }
+
+    @Test
+    fun `a check that turns false between two writes stops the second only`() = runBlocking<Unit> {
+        subject().use { s ->
+            var allowed = true
+            val writer = s.client.writer { allowed }
+            writer.reboot("n1")
+            allowed = false
+            assertFailsWith<TalosException.NotSent> { writer.reboot("n2") }
+            assertEquals(listOf("REBOOT n1"), s.reached())
+        }
+    }
+
+    @Test
+    fun `with the default check every write is sent`() = runBlocking<Unit> {
+        subject().use { s ->
+            s.client.writer().shutdown("n1")
+            assertTrue(s.reached() == listOf("SHUTDOWN n1"))
+        }
+    }
+}

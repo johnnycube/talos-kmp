@@ -388,8 +388,7 @@ public class GrpcTalosClient(
             rebootMode: RebootMode,
             timeout: Duration,
         ): WriteAccepted {
-            require(image.isNotBlank()) { "the image must not be blank" }
-            require(timeout.isPositive()) { "the timeout must be positive" }
+            requireUpgrade(image, timeout)
             val request = UpgradeRequest(
                 image = image,
                 // Talos skips the etcd checks for "preserve" too; it is never set, so only force skips them.
@@ -757,10 +756,10 @@ public class GrpcTalosClient(
             val transport = transports[index]
             val endpoint = transport.endpoint
             // A closed client sends nothing, and its writer does not ask the check for it.
-            if (closed.isCompleted) throw TalosException.Unavailable("the client was closed")
+            if (closed.isCompleted) throw closedBeforeAttempt(unreachable)
             // The caller's last word, right before this attempt is handed to the transport; nothing that waits comes
             // between the two. A refusal ends the write: no further endpoint is tried.
-            ask(check, write.outgoing(endpoint, attempt = offset + 1), unreachable)
+            check.ask(write.outgoing(endpoint, attempt = offset + 1), unreachable)
             val answer = try {
                 withTimeout(timeout) {
                     val grpcCall = transport.streams.newCall(method)
@@ -816,32 +815,7 @@ public class GrpcTalosClient(
         throw unreachable.report()
     }
 
-    /**
-     * Asks [check] about [outgoing]; a refusal or a check that throws becomes [TalosException.NotSent], with the
-     * failures of the endpoints tried before as its suppressed exceptions. A cancellation stays a cancellation.
-     */
-    private fun ask(check: SendCheck, outgoing: OutgoingWrite, unreachable: List<TalosException.Unavailable>) {
-        val allowed = try {
-            check.allows(outgoing)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            throw notSent(NotSentReason.CHECK_FAILED, outgoing.attempt, e, unreachable)
-        }
-        if (!allowed) throw notSent(NotSentReason.REFUSED, outgoing.attempt, null, unreachable)
-    }
-
-    private fun notSent(reason: NotSentReason, attempt: Int, cause: Throwable?, unreachable: List<TalosException.Unavailable>) =
-        TalosException.NotSent(reason, attempt, cause).apply { unreachable.forEach(::addSuppressed) }
-
-    private fun metadataFor(node: String?): Map<String, String> {
-        if (node == null) return emptyMap()
-        // Printable ASCII without a comma: a name or an address, never a list. Anything else could not even be sent
-        // as gRPC metadata, and a write would fail after it had been counted as sent.
-        require(node.isNotEmpty() && node.all { it in '!'..'~' && it != ',' }) { "invalid node name" }
-        // apid proxies the call to this one node. "nodes" (plural) would fan out and aggregate.
-        return mapOf("node" to node)
-    }
+    private fun metadataFor(node: String?): Map<String, String> = if (node == null) emptyMap() else nodeMetadata(node)
 
     public companion object {
         public val DEFAULT_CALL_TIMEOUT: Duration = 15.seconds
@@ -943,7 +917,7 @@ private fun tlsVersionUnsupported(endpoint: TalosEndpoint, cause: IOException) =
  * endpoint that does not speak TLS 1.3 is a setup to fix and says more than one out of reach, which may come back, so
  * the first such one; otherwise the last failure.
  */
-private fun List<TalosException.Unavailable>.report(): TalosException.Unavailable {
+internal fun List<TalosException.Unavailable>.report(): TalosException.Unavailable {
     val reported = firstOrNull { it is TalosException.TlsVersionUnsupported } ?: lastOrNull()
         ?: return TalosException.Unavailable("no Talos endpoint answered")
     for (other in this) if (other !== reported) reported.addSuppressed(other)

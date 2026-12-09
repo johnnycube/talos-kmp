@@ -100,6 +100,9 @@ public sealed class TalosException(message: String, cause: Throwable? = null) : 
      *
      * The failures of the endpoints tried before the refusal, each a [Unavailable], are its suppressed exceptions.
      *
+     * A check that throws an [Error] (an `AssertionError`, a `TODO()`) gives no [NotSent]: the error leaves the call
+     * unchanged, and as with a refusal nothing of that attempt is sent and no further endpoint is tried.
+     *
      * The message names the reason and the attempt, never the request.
      */
     public class NotSent(
@@ -124,7 +127,10 @@ public enum class NotSentReason {
     /** The check answered false. */
     REFUSED,
 
-    /** The check threw. A check that fails counts as a refusal: the write is not sent. */
+    /**
+     * The check threw an `Exception`. A check that fails counts as a refusal: the write is not sent. An `Error` is
+     * not caught; see [TalosException.NotSent].
+     */
     CHECK_FAILED,
 }
 

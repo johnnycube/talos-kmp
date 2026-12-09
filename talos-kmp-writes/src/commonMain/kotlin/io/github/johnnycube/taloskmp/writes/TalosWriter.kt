@@ -20,7 +20,8 @@ import kotlin.time.Duration.Companion.minutes
  * - it needs no further authentication step, no second connection setup and no other credentials: the session that
  *   reads is the session that writes;
  * - it has no lifecycle of its own, no `close` and no companion: it owns nothing. Once the client is closed, every
- *   write of its writers fails with `TalosException.Unavailable` before the check is asked.
+ *   write of its writers fails with `TalosException.Unavailable` before the check is asked, also a write whose
+ *   client is closed between two of its endpoint attempts.
  *
  * That is why this artifact depends on nothing but the Kotlin standard library and offers no way to build a writer:
  * neither an endpoint nor a credential type can appear here. The TLS trust and the client identity are the client's
@@ -33,8 +34,9 @@ import kotlin.time.Duration.Companion.minutes
  * anything else, as are a blank image and a timeout that is not positive.
  *
  * - **The check, every attempt.** Before each endpoint attempt the writer builds the [OutgoingWrite] of that attempt
- *   and asks the [SendCheck]. A refusal, or a check that throws, ends the write with `TalosException.NotSent`:
- *   certainly nothing was sent, and no further endpoint is tried. See [SendCheck] for when exactly it is asked.
+ *   and asks the [SendCheck]. A refusal, or a check that throws an `Exception`, ends the write with
+ *   `TalosException.NotSent`: certainly nothing was sent, and no further endpoint is tried. An `Error` from the check
+ *   leaves the write unchanged, with nothing sent either. See [SendCheck] for when exactly it is asked.
  * - **Roles.** Talos decides by the role of the client certificate (`internal/app/machined/pkg/system/services/
  *   machined.go`, the same in 1.12, 1.13 and 1.14): [reboot] and [shutdown] need `os:operator` or `os:admin`,
  *   [upgrade] needs `os:admin`. Any other role is `TalosException.PermissionDenied`, before the node does anything.
