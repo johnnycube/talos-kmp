@@ -30,6 +30,7 @@ import dev.talos.api.resource.definitions.enums.RuntimeMachineStage
 import dev.talos.api.resource.definitions.network.AddressStatusSpec
 import dev.talos.api.resource.definitions.network.LinkStatusSpec
 import dev.talos.api.resource.definitions.runtime.MachineStatusSpec
+import io.github.johnnycube.taloskmp.writes.TalosWriter
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -49,7 +50,6 @@ import okio.ByteString
 import okio.IOException
 import kotlin.concurrent.Volatile
 import kotlin.time.Duration
-import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import dev.talos.api.resource.definitions.block.MountStatusSpec as BlockMountStatusSpec
 import dev.talos.api.resource.definitions.enums.MachineType as ProtoMachineType
@@ -779,8 +779,11 @@ public class GrpcTalosClient(
     public companion object {
         public val DEFAULT_CALL_TIMEOUT: Duration = 15.seconds
 
-        /** How long [TalosClient.upgrade] waits for the node's answer unless told otherwise. */
-        public val DEFAULT_UPGRADE_TIMEOUT: Duration = 5.minutes
+        /**
+         * How long [TalosClient.upgrade] waits for the node's answer unless told otherwise: the writer's
+         * [TalosWriter.DEFAULT_UPGRADE_TIMEOUT], one value for both.
+         */
+        public val DEFAULT_UPGRADE_TIMEOUT: Duration = TalosWriter.DEFAULT_UPGRADE_TIMEOUT
 
         /** How many log streams one client runs at a time unless told otherwise. */
         public const val DEFAULT_MAX_LOG_STREAMS: Int = 64

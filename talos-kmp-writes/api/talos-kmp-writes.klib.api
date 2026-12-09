@@ -6,6 +6,10 @@
 // - Show declarations: true
 
 // Library unique name: <io.github.johnnycube:talos-kmp-writes>
+open annotation class io.github.johnnycube.taloskmp.writes/TalosWriteApi : kotlin/Annotation { // io.github.johnnycube.taloskmp.writes/TalosWriteApi|null[0]
+    constructor <init>() // io.github.johnnycube.taloskmp.writes/TalosWriteApi.<init>|<init>(){}[0]
+}
+
 final enum class io.github.johnnycube.taloskmp.client/RebootMode : kotlin/Enum<io.github.johnnycube.taloskmp.client/RebootMode> { // io.github.johnnycube.taloskmp.client/RebootMode|null[0]
     enum entry DEFAULT // io.github.johnnycube.taloskmp.client/RebootMode.DEFAULT|null[0]
     enum entry POWERCYCLE // io.github.johnnycube.taloskmp.client/RebootMode.POWERCYCLE|null[0]
@@ -15,6 +19,38 @@ final enum class io.github.johnnycube.taloskmp.client/RebootMode : kotlin/Enum<i
 
     final fun valueOf(kotlin/String): io.github.johnnycube.taloskmp.client/RebootMode // io.github.johnnycube.taloskmp.client/RebootMode.valueOf|valueOf#static(kotlin.String){}[0]
     final fun values(): kotlin/Array<io.github.johnnycube.taloskmp.client/RebootMode> // io.github.johnnycube.taloskmp.client/RebootMode.values|values#static(){}[0]
+}
+
+final enum class io.github.johnnycube.taloskmp.writes/WriteAction : kotlin/Enum<io.github.johnnycube.taloskmp.writes/WriteAction> { // io.github.johnnycube.taloskmp.writes/WriteAction|null[0]
+    enum entry REBOOT // io.github.johnnycube.taloskmp.writes/WriteAction.REBOOT|null[0]
+    enum entry SHUTDOWN // io.github.johnnycube.taloskmp.writes/WriteAction.SHUTDOWN|null[0]
+    enum entry UPGRADE // io.github.johnnycube.taloskmp.writes/WriteAction.UPGRADE|null[0]
+
+    final val entries // io.github.johnnycube.taloskmp.writes/WriteAction.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<io.github.johnnycube.taloskmp.writes/WriteAction> // io.github.johnnycube.taloskmp.writes/WriteAction.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): io.github.johnnycube.taloskmp.writes/WriteAction // io.github.johnnycube.taloskmp.writes/WriteAction.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<io.github.johnnycube.taloskmp.writes/WriteAction> // io.github.johnnycube.taloskmp.writes/WriteAction.values|values#static(){}[0]
+}
+
+abstract fun interface io.github.johnnycube.taloskmp.writes/SendCheck { // io.github.johnnycube.taloskmp.writes/SendCheck|null[0]
+    abstract fun allows(io.github.johnnycube.taloskmp.writes/OutgoingWrite): kotlin/Boolean // io.github.johnnycube.taloskmp.writes/SendCheck.allows|allows(io.github.johnnycube.taloskmp.writes.OutgoingWrite){}[0]
+
+    final object Companion { // io.github.johnnycube.taloskmp.writes/SendCheck.Companion|null[0]
+        final val Always // io.github.johnnycube.taloskmp.writes/SendCheck.Companion.Always|{}Always[0]
+            final fun <get-Always>(): io.github.johnnycube.taloskmp.writes/SendCheck // io.github.johnnycube.taloskmp.writes/SendCheck.Companion.Always.<get-Always>|<get-Always>(){}[0]
+    }
+}
+
+abstract interface io.github.johnnycube.taloskmp.writes/TalosWriter { // io.github.johnnycube.taloskmp.writes/TalosWriter|null[0]
+    abstract suspend fun reboot(kotlin/String, io.github.johnnycube.taloskmp.client/RebootMode = ...): io.github.johnnycube.taloskmp.client/WriteAccepted // io.github.johnnycube.taloskmp.writes/TalosWriter.reboot|reboot(kotlin.String;io.github.johnnycube.taloskmp.client.RebootMode){}[0]
+    abstract suspend fun shutdown(kotlin/String, kotlin/Boolean = ...): io.github.johnnycube.taloskmp.client/WriteAccepted // io.github.johnnycube.taloskmp.writes/TalosWriter.shutdown|shutdown(kotlin.String;kotlin.Boolean){}[0]
+    abstract suspend fun upgrade(kotlin/String, kotlin/String, kotlin/Boolean = ..., kotlin/Boolean = ..., io.github.johnnycube.taloskmp.client/RebootMode = ..., kotlin.time/Duration = ...): io.github.johnnycube.taloskmp.client/WriteAccepted // io.github.johnnycube.taloskmp.writes/TalosWriter.upgrade|upgrade(kotlin.String;kotlin.String;kotlin.Boolean;kotlin.Boolean;io.github.johnnycube.taloskmp.client.RebootMode;kotlin.time.Duration){}[0]
+
+    final object Companion { // io.github.johnnycube.taloskmp.writes/TalosWriter.Companion|null[0]
+        final val DEFAULT_UPGRADE_TIMEOUT // io.github.johnnycube.taloskmp.writes/TalosWriter.Companion.DEFAULT_UPGRADE_TIMEOUT|{}DEFAULT_UPGRADE_TIMEOUT[0]
+            final fun <get-DEFAULT_UPGRADE_TIMEOUT>(): kotlin.time/Duration // io.github.johnnycube.taloskmp.writes/TalosWriter.Companion.DEFAULT_UPGRADE_TIMEOUT.<get-DEFAULT_UPGRADE_TIMEOUT>|<get-DEFAULT_UPGRADE_TIMEOUT>(){}[0]
+    }
 }
 
 final class io.github.johnnycube.taloskmp.client/WriteAccepted { // io.github.johnnycube.taloskmp.client/WriteAccepted|null[0]
@@ -31,4 +67,27 @@ final class io.github.johnnycube.taloskmp.client/WriteAccepted { // io.github.jo
     final fun equals(kotlin/Any?): kotlin/Boolean // io.github.johnnycube.taloskmp.client/WriteAccepted.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // io.github.johnnycube.taloskmp.client/WriteAccepted.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // io.github.johnnycube.taloskmp.client/WriteAccepted.toString|toString(){}[0]
+}
+
+final class io.github.johnnycube.taloskmp.writes/OutgoingWrite { // io.github.johnnycube.taloskmp.writes/OutgoingWrite|null[0]
+    constructor <init>(io.github.johnnycube.taloskmp.writes/WriteAction, kotlin/String, kotlin/String, io.github.johnnycube.taloskmp.client/RebootMode?, kotlin/Boolean, kotlin/String?, kotlin/Boolean, kotlin/Int) // io.github.johnnycube.taloskmp.writes/OutgoingWrite.<init>|<init>(io.github.johnnycube.taloskmp.writes.WriteAction;kotlin.String;kotlin.String;io.github.johnnycube.taloskmp.client.RebootMode?;kotlin.Boolean;kotlin.String?;kotlin.Boolean;kotlin.Int){}[0]
+
+    final val action // io.github.johnnycube.taloskmp.writes/OutgoingWrite.action|{}action[0]
+        final fun <get-action>(): io.github.johnnycube.taloskmp.writes/WriteAction // io.github.johnnycube.taloskmp.writes/OutgoingWrite.action.<get-action>|<get-action>(){}[0]
+    final val attempt // io.github.johnnycube.taloskmp.writes/OutgoingWrite.attempt|{}attempt[0]
+        final fun <get-attempt>(): kotlin/Int // io.github.johnnycube.taloskmp.writes/OutgoingWrite.attempt.<get-attempt>|<get-attempt>(){}[0]
+    final val endpoint // io.github.johnnycube.taloskmp.writes/OutgoingWrite.endpoint|{}endpoint[0]
+        final fun <get-endpoint>(): kotlin/String // io.github.johnnycube.taloskmp.writes/OutgoingWrite.endpoint.<get-endpoint>|<get-endpoint>(){}[0]
+    final val force // io.github.johnnycube.taloskmp.writes/OutgoingWrite.force|{}force[0]
+        final fun <get-force>(): kotlin/Boolean // io.github.johnnycube.taloskmp.writes/OutgoingWrite.force.<get-force>|<get-force>(){}[0]
+    final val image // io.github.johnnycube.taloskmp.writes/OutgoingWrite.image|{}image[0]
+        final fun <get-image>(): kotlin/String? // io.github.johnnycube.taloskmp.writes/OutgoingWrite.image.<get-image>|<get-image>(){}[0]
+    final val node // io.github.johnnycube.taloskmp.writes/OutgoingWrite.node|{}node[0]
+        final fun <get-node>(): kotlin/String // io.github.johnnycube.taloskmp.writes/OutgoingWrite.node.<get-node>|<get-node>(){}[0]
+    final val rebootMode // io.github.johnnycube.taloskmp.writes/OutgoingWrite.rebootMode|{}rebootMode[0]
+        final fun <get-rebootMode>(): io.github.johnnycube.taloskmp.client/RebootMode? // io.github.johnnycube.taloskmp.writes/OutgoingWrite.rebootMode.<get-rebootMode>|<get-rebootMode>(){}[0]
+    final val stage // io.github.johnnycube.taloskmp.writes/OutgoingWrite.stage|{}stage[0]
+        final fun <get-stage>(): kotlin/Boolean // io.github.johnnycube.taloskmp.writes/OutgoingWrite.stage.<get-stage>|<get-stage>(){}[0]
+
+    final fun toString(): kotlin/String // io.github.johnnycube.taloskmp.writes/OutgoingWrite.toString|toString(){}[0]
 }
