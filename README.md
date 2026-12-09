@@ -172,7 +172,10 @@ check is asked.
   builds it is `TrustKind.UNKNOWN`. Every certificate of the CA PEM is a trust anchor, so for a PEM with more than one
   certificate the first fingerprint alone does not say what the client trusts: a check compares the whole list with
   what was confirmed, and an app that stores only the first fingerprint either stores them all or refuses such a PEM.
-  kube-kmp's `OutgoingWrite.trust` has the same type and names, with the kinds a Kubernetes connection can have too.
+  kube-kmp's `OutgoingWrite.trust` has the same type with the same property names, but the kinds only partly
+  overlap: `CUSTOM_CA` is in both; `UNKNOWN` is talos-kmp's only up to kube-kmp 0.3.0 (kube-kmp 0.3.1 adds it, for
+  an engine it did not build); `SYSTEM_ROOTS`, `INSECURE_SKIP_VERIFY`, `PLAIN_HTTP` and CA pins are kube-kmp's only.
+  A check written for both libraries compares values, not a `when` over one library's kinds.
 
   ```kotlin
   val writer = talos.writer { write ->
@@ -275,7 +278,17 @@ Version 0.3.0, not published to a Maven repository: consume it as an included bu
 release; `api/` in each module records it. Tested against Talos 1.12 to 1.14, see
 [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md).
 
-0.3.0 (not tagged yet):
+Unreleased (0.3.1):
+
+- Documentation only so far. The notes of 0.3.0, the "Writes" section and the KDoc of `ConnectionTrust` said
+  talos-kmp's trust has the same type and names as kube-kmp's. The type and its property names are the same, but
+  the kinds only partly overlap: `CUSTOM_CA` is in both, `UNKNOWN` is talos-kmp's only up to kube-kmp 0.3.0, and
+  `SYSTEM_ROOTS`, `INSECURE_SKIP_VERIFY`, `PLAIN_HTTP` and CA pins are kube-kmp's only. kube-kmp 0.3.1 adds
+  `UNKNOWN` with the same meaning (an engine it did not build), reading the trust from its engine as talos-kmp reads
+  it from `TalosTls`.
+- 0.3.0 is tagged (`v0.3.0`); the notes no longer say otherwise.
+
+0.3.0:
 
 - **Writes, apart from the reads.** Reboot, shutdown and upgrade, see "Writes". `TalosClient` only reads; the writes
   are on its writer, `talos.writer(check).reboot(node)`, which asks the caller's `SendCheck` right before every
@@ -307,7 +320,9 @@ release; `api/` in each module records it. Tested against Talos 1.12 to 1.14, se
   kube-kmp's `KubeClientClosedException` tells with `maybeSent`.
 - **`OutgoingWrite.trust`**, a `ConnectionTrust` (`kind`, a `TrustKind`: `CUSTOM_CA` or `UNKNOWN`;
   `caCertificatesSha256`, the SHA-256 of the DER of each certificate of the client's CA, in order), filled in from
-  the CA `TalosClients` was given, see "Writes". The same type and names as in kube-kmp 0.3.0.
+  the CA `TalosClients` was given, see "Writes". The same type and property names as kube-kmp 0.3.0's, but only
+  `CUSTOM_CA` is a kind of both: `UNKNOWN` is talos-kmp's only, and kube-kmp's `SYSTEM_ROOTS`,
+  `INSECURE_SKIP_VERIFY`, `PLAIN_HTTP` and CA pins are not here.
 - Every write runs on `TalosTransport.streams`, whose dispatcher of a `TalosClients` client has no limit: a write
   never waits behind running reads after its check said yes. `GrpcTalosClient.DEFAULT_UPGRADE_TIMEOUT` is the
   writer's default for `upgrade`.

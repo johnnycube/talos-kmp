@@ -18,9 +18,11 @@ public enum class TrustKind {
 /**
  * The TLS trust a write's attempt goes out with: which certificates the client's connection accepts from the server,
  * described in neutral terms. The client fills it in from the TLS setup its transports were built with, never from
- * the caller of the write; a check can bind a write to the CA the user confirmed for the cluster. The same type, with
- * the same [kind] and [caCertificatesSha256], is in kube-kmp, whose [TrustKind] also has the system roots, no
- * verification and plain http, which talos-kmp never uses.
+ * the caller of the write; a check can bind a write to the CA the user confirmed for the cluster. kube-kmp has the
+ * same type with the same property names ([kind], [caCertificatesSha256]), but the kinds only partly overlap: both
+ * have [TrustKind.CUSTOM_CA]; [TrustKind.UNKNOWN] is talos-kmp's only up to kube-kmp 0.3.0 (kube-kmp 0.3.1 adds it,
+ * for an engine it did not build); kube-kmp's system roots, no verification, plain http and CA pins are not here,
+ * since talos-kmp never uses them.
  *
  * What is hashed. [caCertificatesSha256] has the SHA-256 of the DER encoding of each certificate of the client's CA
  * PEM, one per `CERTIFICATE` block, in the PEM's order, as lowercase hex without separators: per certificate the
