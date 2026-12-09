@@ -69,6 +69,13 @@ class OutgoingWriteTest {
     }
 
     @Test
+    fun theEndpointHostIsLowercase() {
+        assertEquals("node-1.lan:50000", write(WriteAction.SHUTDOWN, endpoint = "Node-1.LAN:50000").endpoint)
+        assertEquals("[fd00::abcd]:50000", write(WriteAction.SHUTDOWN, endpoint = "[FD00::ABCD]:50000").endpoint)
+        assertEquals("N1", write(WriteAction.SHUTDOWN, node = "N1").node, "the node is metadata, sent as given")
+    }
+
+    @Test
     fun alwaysAllowsEveryWrite() {
         val writes = listOf(
             write(WriteAction.REBOOT, rebootMode = RebootMode.POWERCYCLE),

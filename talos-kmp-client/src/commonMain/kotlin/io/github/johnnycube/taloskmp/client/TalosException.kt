@@ -95,9 +95,8 @@ public sealed class TalosException(message: String, cause: Throwable? = null) : 
      * the node is needed to learn it.
      *
      * Strict and final: the check is asked before every endpoint attempt, also after the earlier endpoints could not
-     * be reached, and a refusal at any of those moments ends the call here (the owner's decision Q95 of
-     * 9 December 2026). The client never sends that attempt anyway and tries no further endpoint. Whether to ask the
-     * user again is the caller's decision, with a new check.
+     * be reached, and a refusal at any of those moments ends the call here. The client never sends that attempt
+     * anyway and tries no further endpoint. Whether to ask the user again is the caller's decision, with a new check.
      *
      * The failures of the endpoints tried before the refusal, each a [Unavailable], are its suppressed exceptions.
      *
