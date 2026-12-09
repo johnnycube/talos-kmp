@@ -8,11 +8,6 @@ kotlin {
     // Explicit API mode: every public declaration of a published library is a decision, not an accident.
     explicitApi()
 
-    // The client implements the writes of talos-kmp-writes, so it opts in to them here, for the whole module.
-    compilerOptions {
-        optIn.add("io.github.johnnycube.taloskmp.writes.TalosWriteApi")
-    }
-
     jvm {
         compilerOptions {
             jvmTarget.set(JvmTarget.JVM_17)

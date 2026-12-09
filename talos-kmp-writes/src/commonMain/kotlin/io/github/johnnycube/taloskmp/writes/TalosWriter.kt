@@ -19,7 +19,7 @@ import kotlin.time.Duration.Companion.minutes
  *   endpoints or TLS settings of its own and has no way to be given any;
  * - it needs no further authentication step, no second connection setup and no other credentials: the session that
  *   reads is the session that writes;
- * - it has no lifecycle of its own and no `close`: it owns nothing. Closing the client ends its writers, which then
+ * - it has no lifecycle of its own, no `close` and no companion: it owns nothing. Closing the client ends its writers, which then
  *   fail as the client's calls do.
  *
  * That is why this artifact depends on nothing but the Kotlin standard library and offers no way to build a writer:
@@ -81,8 +81,9 @@ public interface TalosWriter {
      * @param force skip the checks of etcd's health and members on a control plane node. Talos warns that this may
      *   lose data.
      * @param rebootMode how the node restarts into the new release.
-     * @param timeout how long the node may take to answer, [DEFAULT_UPGRADE_TIMEOUT] unless given. When the time is
-     *   up, the call is `TalosException.UnknownOutcome`.
+     * @param timeout how long the node may take to answer: 5 minutes unless given, the value of
+     *   `GrpcTalosClient.DEFAULT_UPGRADE_TIMEOUT`, since the node answers only after it has pulled the image. When the
+     *   time is up, the call is `TalosException.UnknownOutcome`.
      * @throws IllegalArgumentException for an invalid [node], a blank [image] or a [timeout] that is not positive,
      *   before any call and before the check is asked.
      */
@@ -92,14 +93,6 @@ public interface TalosWriter {
         stage: Boolean = false,
         force: Boolean = false,
         rebootMode: RebootMode = RebootMode.DEFAULT,
-        timeout: Duration = DEFAULT_UPGRADE_TIMEOUT,
+        timeout: Duration = 5.minutes,
     ): WriteAccepted
-
-    public companion object {
-        /**
-         * How long [upgrade] waits for the node's answer unless told otherwise: 5 minutes, since the node answers
-         * only after it has pulled the image. `GrpcTalosClient.DEFAULT_UPGRADE_TIMEOUT` is this value.
-         */
-        public val DEFAULT_UPGRADE_TIMEOUT: Duration = 5.minutes
-    }
 }

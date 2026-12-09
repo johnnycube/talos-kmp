@@ -6,7 +6,6 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.time.Duration
-import kotlin.time.Duration.Companion.minutes
 
 @OptIn(TalosWriteApi::class)
 class TalosWriterTest {
@@ -47,10 +46,5 @@ class TalosWriterTest {
             listOf("reboot n1 DEFAULT", "shutdown n1 force=false", "upgrade n1 installer:v1 stage=false force=false DEFAULT 5m"),
             writer.calls,
         )
-    }
-
-    @Test
-    fun anUpgradeWaitsFiveMinutesUnlessToldOtherwise() {
-        assertEquals(5.minutes, TalosWriter.DEFAULT_UPGRADE_TIMEOUT)
     }
 }

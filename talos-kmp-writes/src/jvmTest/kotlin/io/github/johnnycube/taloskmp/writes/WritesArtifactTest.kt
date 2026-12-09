@@ -23,7 +23,6 @@ class WritesArtifactTest {
         "io/github/johnnycube/taloskmp/writes/SendCheck\$Companion",
         "io/github/johnnycube/taloskmp/writes/TalosWriteApi",
         "io/github/johnnycube/taloskmp/writes/TalosWriter",
-        "io/github/johnnycube/taloskmp/writes/TalosWriter\$Companion",
         "io/github/johnnycube/taloskmp/writes/TalosWriter\$DefaultImpls",
         "io/github/johnnycube/taloskmp/writes/WriteAction",
     )

@@ -45,17 +45,12 @@ public abstract interface annotation class io/github/johnnycube/taloskmp/writes/
 }
 
 public abstract interface class io/github/johnnycube/taloskmp/writes/TalosWriter {
-	public static final field Companion Lio/github/johnnycube/taloskmp/writes/TalosWriter$Companion;
 	public abstract fun reboot (Ljava/lang/String;Lio/github/johnnycube/taloskmp/client/RebootMode;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun reboot$default (Lio/github/johnnycube/taloskmp/writes/TalosWriter;Ljava/lang/String;Lio/github/johnnycube/taloskmp/client/RebootMode;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public abstract fun shutdown (Ljava/lang/String;ZLkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun shutdown$default (Lio/github/johnnycube/taloskmp/writes/TalosWriter;Ljava/lang/String;ZLkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public abstract fun upgrade-x2RqbK4 (Ljava/lang/String;Ljava/lang/String;ZZLio/github/johnnycube/taloskmp/client/RebootMode;JLkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun upgrade-x2RqbK4$default (Lio/github/johnnycube/taloskmp/writes/TalosWriter;Ljava/lang/String;Ljava/lang/String;ZZLio/github/johnnycube/taloskmp/client/RebootMode;JLkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
-}
-
-public final class io/github/johnnycube/taloskmp/writes/TalosWriter$Companion {
-	public final fun getDEFAULT_UPGRADE_TIMEOUT-UwyO8pc ()J
 }
 
 public final class io/github/johnnycube/taloskmp/writes/TalosWriter$DefaultImpls {

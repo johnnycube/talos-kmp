@@ -46,11 +46,6 @@ abstract interface io.github.johnnycube.taloskmp.writes/TalosWriter { // io.gith
     abstract suspend fun reboot(kotlin/String, io.github.johnnycube.taloskmp.client/RebootMode = ...): io.github.johnnycube.taloskmp.client/WriteAccepted // io.github.johnnycube.taloskmp.writes/TalosWriter.reboot|reboot(kotlin.String;io.github.johnnycube.taloskmp.client.RebootMode){}[0]
     abstract suspend fun shutdown(kotlin/String, kotlin/Boolean = ...): io.github.johnnycube.taloskmp.client/WriteAccepted // io.github.johnnycube.taloskmp.writes/TalosWriter.shutdown|shutdown(kotlin.String;kotlin.Boolean){}[0]
     abstract suspend fun upgrade(kotlin/String, kotlin/String, kotlin/Boolean = ..., kotlin/Boolean = ..., io.github.johnnycube.taloskmp.client/RebootMode = ..., kotlin.time/Duration = ...): io.github.johnnycube.taloskmp.client/WriteAccepted // io.github.johnnycube.taloskmp.writes/TalosWriter.upgrade|upgrade(kotlin.String;kotlin.String;kotlin.Boolean;kotlin.Boolean;io.github.johnnycube.taloskmp.client.RebootMode;kotlin.time.Duration){}[0]
-
-    final object Companion { // io.github.johnnycube.taloskmp.writes/TalosWriter.Companion|null[0]
-        final val DEFAULT_UPGRADE_TIMEOUT // io.github.johnnycube.taloskmp.writes/TalosWriter.Companion.DEFAULT_UPGRADE_TIMEOUT|{}DEFAULT_UPGRADE_TIMEOUT[0]
-            final fun <get-DEFAULT_UPGRADE_TIMEOUT>(): kotlin.time/Duration // io.github.johnnycube.taloskmp.writes/TalosWriter.Companion.DEFAULT_UPGRADE_TIMEOUT.<get-DEFAULT_UPGRADE_TIMEOUT>|<get-DEFAULT_UPGRADE_TIMEOUT>(){}[0]
-    }
 }
 
 final class io.github.johnnycube.taloskmp.client/WriteAccepted { // io.github.johnnycube.taloskmp.client/WriteAccepted|null[0]
