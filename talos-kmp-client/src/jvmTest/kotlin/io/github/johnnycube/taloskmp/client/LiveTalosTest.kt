@@ -79,10 +79,16 @@ class LiveTalosTest {
         }
     }
 
+    /**
+     * The Hostname call answers the kernel's hostname, which Talos sets without the domain; discovery lists the name with
+     * it (`HostnameStatus` FQDN). A node in docker keeps its container's name in the kernel: Talos does not set it there.
+     */
     @Test
     fun hostnameOfEveryNode() = live { talos, members ->
         for (member in members) {
-            assertEquals(member.hostname, talos.hostname(member.node))
+            val hostname = talos.hostname(member.node)
+            println("${member.hostname}: kernel hostname $hostname")
+            assertEquals(member.hostname.substringBefore('.'), hostname)
         }
     }
 
