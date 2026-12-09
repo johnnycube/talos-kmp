@@ -42,7 +42,7 @@ tasks.named<Test>("jvmTest") {
     inputs.property("mainDependencies", mainDependencies)
     jvmArgumentProviders.add(CommandLineArgumentProvider { listOf("-Dtaloskmp.writes.mainDependencies=${mainDependencies.get()}") })
     val api = layout.projectDirectory.dir("api")
-    inputs.dir(api).withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.dir(api).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("apiDumps")
     systemProperty("taloskmp.writes.apiDir", api.asFile.absolutePath)
     // After a dump update in the same build: `./gradlew updateKotlinAbi build` tests the dumps just written.
     mustRunAfter("updateKotlinAbi")

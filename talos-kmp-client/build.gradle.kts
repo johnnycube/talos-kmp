@@ -49,13 +49,17 @@ kotlin {
     }
 }
 
-// ClientWritesApiTest reads the committed ABI dumps, which checkKotlinAbi ties to the compiled code, and
-// api/public-api.txt, which classifies every entry of them; and the main sources, for their opt-ins.
+// ClientWritesApiTest and ReadEntriesTest read the committed ABI dumps, which checkKotlinAbi ties to the compiled code,
+// and api/public-api.txt, which classifies every entry of them; ClientWritesApiTest also reads the sources, for their
+// opt-ins, and this build file. They read them as text, so each must be a declared input: otherwise a change to one
+// of them leaves the cache key alone and the rule is taken FROM-CACHE without running.
 tasks.named<Test>("jvmTest") {
     val api = layout.projectDirectory.dir("api")
     val sources = layout.projectDirectory.dir("src")
-    inputs.dir(api).withPathSensitivity(PathSensitivity.RELATIVE)
-    inputs.dir(sources).withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.dir(api).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("apiDumps")
+    inputs.dir(sources).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("sourceRules")
+    inputs.file(layout.projectDirectory.file("build.gradle.kts")).withPathSensitivity(PathSensitivity.RELATIVE)
+        .withPropertyName("clientBuildFile")
     systemProperty("taloskmp.client.apiDir", api.asFile.absolutePath)
     systemProperty("taloskmp.client.srcDir", sources.asFile.absolutePath)
     systemProperty("taloskmp.client.buildDir", layout.buildDirectory.dir("public-api").get().asFile.absolutePath)
