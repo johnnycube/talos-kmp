@@ -1,5 +1,6 @@
 package io.github.johnnycube.taloskmp.client
 
+import io.github.johnnycube.taloskmp.writes.ConnectionTrust
 import io.github.johnnycube.taloskmp.writes.OutgoingWrite
 import io.github.johnnycube.taloskmp.writes.SendCheck
 import io.github.johnnycube.taloskmp.writes.WriteAction
@@ -26,6 +27,9 @@ abstract class TalosWriterContract {
 
         /** The endpoints as an [OutgoingWrite] names them, in the order they are tried. */
         val endpoints: List<String>
+
+        /** `OutgoingWrite.trust` of the subject's writes: the TLS trust of its transports, worked out apart. */
+        val trust: ConnectionTrust
 
         /** Every request that reached a node, as `ACTION node` for a write and the method path for anything else. */
         fun reached(): List<String>
@@ -67,6 +71,7 @@ abstract class TalosWriterContract {
             writer.upgrade("n3", "installer:v1", stage = true, force = true)
 
             assertEquals(listOf("REBOOT n1", "SHUTDOWN n2", "UPGRADE n3"), s.reached())
+            assertEquals(listOf(s.trust), check.asked.map { it.trust }.distinct(), "every attempt names the client's trust")
             val at = s.endpoints.single()
             assertEquals(
                 listOf(

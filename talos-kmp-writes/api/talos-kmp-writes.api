@@ -19,8 +19,18 @@ public final class io/github/johnnycube/taloskmp/client/WriteAccepted {
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class io/github/johnnycube/taloskmp/writes/ConnectionTrust {
+	public fun <init> (Lio/github/johnnycube/taloskmp/writes/TrustKind;Ljava/util/List;)V
+	public synthetic fun <init> (Lio/github/johnnycube/taloskmp/writes/TrustKind;Ljava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCaCertificatesSha256 ()Ljava/util/List;
+	public final fun getKind ()Lio/github/johnnycube/taloskmp/writes/TrustKind;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public final class io/github/johnnycube/taloskmp/writes/OutgoingWrite {
-	public fun <init> (Lio/github/johnnycube/taloskmp/writes/WriteAction;Ljava/lang/String;Ljava/lang/String;Lio/github/johnnycube/taloskmp/client/RebootMode;ZLjava/lang/String;ZI)V
+	public fun <init> (Lio/github/johnnycube/taloskmp/writes/WriteAction;Ljava/lang/String;Ljava/lang/String;Lio/github/johnnycube/taloskmp/writes/ConnectionTrust;Lio/github/johnnycube/taloskmp/client/RebootMode;ZLjava/lang/String;ZI)V
 	public final fun getAction ()Lio/github/johnnycube/taloskmp/writes/WriteAction;
 	public final fun getAttempt ()I
 	public final fun getEndpoint ()Ljava/lang/String;
@@ -29,6 +39,7 @@ public final class io/github/johnnycube/taloskmp/writes/OutgoingWrite {
 	public final fun getNode ()Ljava/lang/String;
 	public final fun getRebootMode ()Lio/github/johnnycube/taloskmp/client/RebootMode;
 	public final fun getStage ()Z
+	public final fun getTrust ()Lio/github/johnnycube/taloskmp/writes/ConnectionTrust;
 	public fun toString ()Ljava/lang/String;
 }
 
@@ -57,6 +68,14 @@ public final class io/github/johnnycube/taloskmp/writes/TalosWriter$DefaultImpls
 	public static synthetic fun reboot$default (Lio/github/johnnycube/taloskmp/writes/TalosWriter;Ljava/lang/String;Lio/github/johnnycube/taloskmp/client/RebootMode;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public static synthetic fun shutdown$default (Lio/github/johnnycube/taloskmp/writes/TalosWriter;Ljava/lang/String;ZLkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public static synthetic fun upgrade-x2RqbK4$default (Lio/github/johnnycube/taloskmp/writes/TalosWriter;Ljava/lang/String;Ljava/lang/String;ZZLio/github/johnnycube/taloskmp/client/RebootMode;JLkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+}
+
+public final class io/github/johnnycube/taloskmp/writes/TrustKind : java/lang/Enum {
+	public static final field CUSTOM_CA Lio/github/johnnycube/taloskmp/writes/TrustKind;
+	public static final field UNKNOWN Lio/github/johnnycube/taloskmp/writes/TrustKind;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/johnnycube/taloskmp/writes/TrustKind;
+	public static fun values ()[Lio/github/johnnycube/taloskmp/writes/TrustKind;
 }
 
 public final class io/github/johnnycube/taloskmp/writes/WriteAction : java/lang/Enum {

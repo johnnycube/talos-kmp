@@ -14,8 +14,8 @@ import kotlin.test.fail
  * One session for reads and writes (the owner's decision Q94 of 9 December 2026): a writer is a view of a connected
  * client, never a second connection or login. This artifact can only keep that true if it offers no other way to a
  * writer. So:
- * - it declares the marker, `SendCheck`, `OutgoingWrite`, `WriteAction`, `TalosWriter`, and the moved `RebootMode`
- *   and `WriteAccepted`, and nothing else, also at top level;
+ * - it declares the marker, `SendCheck`, `OutgoingWrite`, `WriteAction`, `ConnectionTrust`, `TrustKind`, `TalosWriter`,
+ *   and the moved `RebootMode` and `WriteAccepted`, and nothing else, also at top level;
  * - no declaration names a type of the client, the transport, TLS or the talosconfig: nothing here takes an endpoint,
  *   a credential, a key, a CA or a client. The only client-package types it may name are `RebootMode` and
  *   `WriteAccepted`;
@@ -24,7 +24,8 @@ import kotlin.test.fail
  * - `TalosWriter` has no supertype, so no `close`: it owns nothing; its members are its three writes;
  * - `SendCheck.allows` is not `suspend`, and `SendCheck` and its companion have no other member: a check cannot start
  *   a login or ask the user at the last moment;
- * - `OutgoingWrite` holds only strings, flags, numbers and enums: nothing a check could change.
+ * - `OutgoingWrite` holds only strings, flags, numbers, enums and its `ConnectionTrust`, which holds an enum and a
+ *   read-only list of strings: nothing a check could change.
  *
  * A change that breaks one of these is a change of the design (M4-5, section 5.2), not of this test.
  */
@@ -46,12 +47,14 @@ class WritesArtifactTest {
             setOf(
                 "$CLIENT/RebootMode",
                 "$CLIENT/WriteAccepted",
+                "$WRITES/ConnectionTrust",
                 "$WRITES/OutgoingWrite",
                 "$WRITES/SendCheck",
                 "$WRITES/SendCheck\$Companion",
                 "$WRITES/TalosWriteApi",
                 "$WRITES/TalosWriter",
                 "$WRITES/TalosWriter\$DefaultImpls",
+                "$WRITES/TrustKind",
                 "$WRITES/WriteAction",
             ),
             classes,
@@ -61,10 +64,12 @@ class WritesArtifactTest {
             setOf(
                 "${CLIENT.dots()}/RebootMode",
                 "${CLIENT.dots()}/WriteAccepted",
+                "${WRITES.dots()}/ConnectionTrust",
                 "${WRITES.dots()}/OutgoingWrite",
                 "${WRITES.dots()}/SendCheck",
                 "${WRITES.dots()}/TalosWriteApi",
                 "${WRITES.dots()}/TalosWriter",
+                "${WRITES.dots()}/TrustKind",
                 "${WRITES.dots()}/WriteAction",
             ),
             topLevel,
@@ -111,7 +116,10 @@ class WritesArtifactTest {
     fun aWriteDescriptionHoldsNothingACheckCouldChange() {
         val getters = jvmBlock("$WRITES/OutgoingWrite").filter { " fun get" in it }
         val types = getters.map { it.substringAfterLast(')') }.toSet()
-        assertEquals(setOf("Ljava/lang/String;", "Z", "I", "L$WRITES/WriteAction;", "L$CLIENT/RebootMode;"), types)
+        assertEquals(
+            setOf("Ljava/lang/String;", "Z", "I", "L$WRITES/WriteAction;", "L$CLIENT/RebootMode;", "L$WRITES/ConnectionTrust;"),
+            types,
+        )
         assertEquals(
             setOf(
                 "<init>",
@@ -123,10 +131,17 @@ class WritesArtifactTest {
                 "getNode",
                 "getRebootMode",
                 "getStage",
+                "getTrust",
                 "toString",
             ),
             jvmMembers("$WRITES/OutgoingWrite"),
         )
+        assertEquals(
+            setOf("<init>", "equals", "getCaCertificatesSha256", "getKind", "hashCode", "toString"),
+            jvmMembers("$WRITES/ConnectionTrust"),
+        )
+        val trustGetters = jvmBlock("$WRITES/ConnectionTrust").filter { " fun get" in it }.map { it.substringAfterLast(')') }.toSet()
+        assertEquals(setOf("Ljava/util/List;", "L$WRITES/TrustKind;"), trustGetters, "an enum and a read-only list of strings")
     }
 
     @Test
@@ -170,6 +185,8 @@ class WritesArtifactTest {
             klibMembers("WriteAction"),
         )
         assertEquals(setOf("<init>"), klibMembers("TalosWriteApi"))
+        assertEquals(setOf("CUSTOM_CA", "UNKNOWN", "getEntries", "valueOf", "values"), jvmMembers("$WRITES/TrustKind"))
+        assertEquals(setOf("CUSTOM_CA", "UNKNOWN", "entries", "entries.<get-entries>", "valueOf", "values"), klibMembers("TrustKind"))
     }
 
     @Test
@@ -237,6 +254,7 @@ class WritesArtifactTest {
     private fun allowed(pkg: String, name: String): Boolean = when {
         pkg == "kotlin" || pkg.startsWith("kotlin/") -> true
         pkg in setOf("java/lang", "java/lang/annotation") -> true
+        pkg == "java/util" -> name == "List"
         pkg == WRITES -> true
         pkg == CLIENT -> name in setOf("RebootMode", "WriteAccepted")
         else -> false

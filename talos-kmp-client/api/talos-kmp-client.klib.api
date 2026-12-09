@@ -579,6 +579,13 @@ final class io.github.johnnycube.taloskmp.client/TalosEndpoint { // io.github.jo
     }
 }
 
+final class io.github.johnnycube.taloskmp.client/TalosFenceRefusedException : kotlin/IllegalStateException { // io.github.johnnycube.taloskmp.client/TalosFenceRefusedException|null[0]
+    constructor <init>(kotlin/String, kotlin/Throwable? = ...) // io.github.johnnycube.taloskmp.client/TalosFenceRefusedException.<init>|<init>(kotlin.String;kotlin.Throwable?){}[0]
+
+    final val path // io.github.johnnycube.taloskmp.client/TalosFenceRefusedException.path|{}path[0]
+        final fun <get-path>(): kotlin/String // io.github.johnnycube.taloskmp.client/TalosFenceRefusedException.path.<get-path>|<get-path>(){}[0]
+}
+
 final class io.github.johnnycube.taloskmp.client/TalosResource { // io.github.johnnycube.taloskmp.client/TalosResource|null[0]
     constructor <init>(io.github.johnnycube.taloskmp.client/ResourceMetadata, kotlin/ByteArray, kotlin/String) // io.github.johnnycube.taloskmp.client/TalosResource.<init>|<init>(io.github.johnnycube.taloskmp.client.ResourceMetadata;kotlin.ByteArray;kotlin.String){}[0]
 

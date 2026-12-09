@@ -7,7 +7,10 @@ import kotlinx.coroutines.flow.Flow
  * `talosctl --nodes` does; null asks the endpoint itself. Nothing here changes a machine; the writes are on the
  * client's writer, see "Writes" below.
  *
- * Calls throw [TalosException]. Closing the client releases its connections and ends its log streams.
+ * Calls throw [TalosException]; a call of a closed client fails with [TalosException.Unavailable] before it sends
+ * anything. A [TalosFenceRefusedException] (an [IllegalStateException], not a [TalosException]) is a fault of the
+ * library: the path guard of a `TalosClients` transport refused the call's request; nothing was sent and nothing
+ * retries it. Closing the client releases its connections and ends its log streams.
  *
  * ## Text from a node
  *

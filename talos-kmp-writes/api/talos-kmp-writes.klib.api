@@ -21,6 +21,17 @@ final enum class io.github.johnnycube.taloskmp.client/RebootMode : kotlin/Enum<i
     final fun values(): kotlin/Array<io.github.johnnycube.taloskmp.client/RebootMode> // io.github.johnnycube.taloskmp.client/RebootMode.values|values#static(){}[0]
 }
 
+final enum class io.github.johnnycube.taloskmp.writes/TrustKind : kotlin/Enum<io.github.johnnycube.taloskmp.writes/TrustKind> { // io.github.johnnycube.taloskmp.writes/TrustKind|null[0]
+    enum entry CUSTOM_CA // io.github.johnnycube.taloskmp.writes/TrustKind.CUSTOM_CA|null[0]
+    enum entry UNKNOWN // io.github.johnnycube.taloskmp.writes/TrustKind.UNKNOWN|null[0]
+
+    final val entries // io.github.johnnycube.taloskmp.writes/TrustKind.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<io.github.johnnycube.taloskmp.writes/TrustKind> // io.github.johnnycube.taloskmp.writes/TrustKind.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): io.github.johnnycube.taloskmp.writes/TrustKind // io.github.johnnycube.taloskmp.writes/TrustKind.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<io.github.johnnycube.taloskmp.writes/TrustKind> // io.github.johnnycube.taloskmp.writes/TrustKind.values|values#static(){}[0]
+}
+
 final enum class io.github.johnnycube.taloskmp.writes/WriteAction : kotlin/Enum<io.github.johnnycube.taloskmp.writes/WriteAction> { // io.github.johnnycube.taloskmp.writes/WriteAction|null[0]
     enum entry REBOOT // io.github.johnnycube.taloskmp.writes/WriteAction.REBOOT|null[0]
     enum entry SHUTDOWN // io.github.johnnycube.taloskmp.writes/WriteAction.SHUTDOWN|null[0]
@@ -64,8 +75,21 @@ final class io.github.johnnycube.taloskmp.client/WriteAccepted { // io.github.jo
     final fun toString(): kotlin/String // io.github.johnnycube.taloskmp.client/WriteAccepted.toString|toString(){}[0]
 }
 
+final class io.github.johnnycube.taloskmp.writes/ConnectionTrust { // io.github.johnnycube.taloskmp.writes/ConnectionTrust|null[0]
+    constructor <init>(io.github.johnnycube.taloskmp.writes/TrustKind, kotlin.collections/List<kotlin/String> = ...) // io.github.johnnycube.taloskmp.writes/ConnectionTrust.<init>|<init>(io.github.johnnycube.taloskmp.writes.TrustKind;kotlin.collections.List<kotlin.String>){}[0]
+
+    final val caCertificatesSha256 // io.github.johnnycube.taloskmp.writes/ConnectionTrust.caCertificatesSha256|{}caCertificatesSha256[0]
+        final fun <get-caCertificatesSha256>(): kotlin.collections/List<kotlin/String> // io.github.johnnycube.taloskmp.writes/ConnectionTrust.caCertificatesSha256.<get-caCertificatesSha256>|<get-caCertificatesSha256>(){}[0]
+    final val kind // io.github.johnnycube.taloskmp.writes/ConnectionTrust.kind|{}kind[0]
+        final fun <get-kind>(): io.github.johnnycube.taloskmp.writes/TrustKind // io.github.johnnycube.taloskmp.writes/ConnectionTrust.kind.<get-kind>|<get-kind>(){}[0]
+
+    final fun equals(kotlin/Any?): kotlin/Boolean // io.github.johnnycube.taloskmp.writes/ConnectionTrust.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // io.github.johnnycube.taloskmp.writes/ConnectionTrust.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // io.github.johnnycube.taloskmp.writes/ConnectionTrust.toString|toString(){}[0]
+}
+
 final class io.github.johnnycube.taloskmp.writes/OutgoingWrite { // io.github.johnnycube.taloskmp.writes/OutgoingWrite|null[0]
-    constructor <init>(io.github.johnnycube.taloskmp.writes/WriteAction, kotlin/String, kotlin/String, io.github.johnnycube.taloskmp.client/RebootMode?, kotlin/Boolean, kotlin/String?, kotlin/Boolean, kotlin/Int) // io.github.johnnycube.taloskmp.writes/OutgoingWrite.<init>|<init>(io.github.johnnycube.taloskmp.writes.WriteAction;kotlin.String;kotlin.String;io.github.johnnycube.taloskmp.client.RebootMode?;kotlin.Boolean;kotlin.String?;kotlin.Boolean;kotlin.Int){}[0]
+    constructor <init>(io.github.johnnycube.taloskmp.writes/WriteAction, kotlin/String, kotlin/String, io.github.johnnycube.taloskmp.writes/ConnectionTrust, io.github.johnnycube.taloskmp.client/RebootMode?, kotlin/Boolean, kotlin/String?, kotlin/Boolean, kotlin/Int) // io.github.johnnycube.taloskmp.writes/OutgoingWrite.<init>|<init>(io.github.johnnycube.taloskmp.writes.WriteAction;kotlin.String;kotlin.String;io.github.johnnycube.taloskmp.writes.ConnectionTrust;io.github.johnnycube.taloskmp.client.RebootMode?;kotlin.Boolean;kotlin.String?;kotlin.Boolean;kotlin.Int){}[0]
 
     final val action // io.github.johnnycube.taloskmp.writes/OutgoingWrite.action|{}action[0]
         final fun <get-action>(): io.github.johnnycube.taloskmp.writes/WriteAction // io.github.johnnycube.taloskmp.writes/OutgoingWrite.action.<get-action>|<get-action>(){}[0]
@@ -83,6 +107,8 @@ final class io.github.johnnycube.taloskmp.writes/OutgoingWrite { // io.github.jo
         final fun <get-rebootMode>(): io.github.johnnycube.taloskmp.client/RebootMode? // io.github.johnnycube.taloskmp.writes/OutgoingWrite.rebootMode.<get-rebootMode>|<get-rebootMode>(){}[0]
     final val stage // io.github.johnnycube.taloskmp.writes/OutgoingWrite.stage|{}stage[0]
         final fun <get-stage>(): kotlin/Boolean // io.github.johnnycube.taloskmp.writes/OutgoingWrite.stage.<get-stage>|<get-stage>(){}[0]
+    final val trust // io.github.johnnycube.taloskmp.writes/OutgoingWrite.trust|{}trust[0]
+        final fun <get-trust>(): io.github.johnnycube.taloskmp.writes/ConnectionTrust // io.github.johnnycube.taloskmp.writes/OutgoingWrite.trust.<get-trust>|<get-trust>(){}[0]
 
     final fun toString(): kotlin/String // io.github.johnnycube.taloskmp.writes/OutgoingWrite.toString|toString(){}[0]
 }

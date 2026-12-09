@@ -34,6 +34,9 @@ public enum class WriteAction {
  *   alone, and talos-kmp has no TLS server-name override, so it names the server the attempt can reach, its TLS name
  *   included. For a `GrpcTalosClient` over transports a consumer built itself, it is only the label of the
  *   `TalosTransport` the attempt goes to; where that transport's `GrpcClient` connects is the consumer's.
+ * @property trust the TLS trust this attempt goes out with, from the client's TLS setup, never from the caller: for a
+ *   client of `TalosClients` [TrustKind.CUSTOM_CA] with the SHA-256 of the DER of each certificate of its CA, in
+ *   order; [TrustKind.UNKNOWN] over a transport a consumer built. See [ConnectionTrust] for exactly what is hashed.
  * @property rebootMode how the node restarts: the mode of a reboot, or the reboot mode of an upgrade; null for a
  *   shutdown.
  * @property force a shutdown without cordoning and draining first, or an upgrade that skips the etcd checks; false
@@ -46,6 +49,7 @@ public class OutgoingWrite(
     public val action: WriteAction,
     public val node: String,
     endpoint: String,
+    public val trust: ConnectionTrust,
     public val rebootMode: RebootMode?,
     public val force: Boolean,
     public val image: String?,
@@ -73,6 +77,7 @@ public class OutgoingWrite(
 
     override fun toString(): String = buildString {
         append("OutgoingWrite(").append(action).append(" of ").append(node).append(" at ").append(endpoint)
+        append(", ").append(trust.kind)
         rebootMode?.let { append(", rebootMode=").append(it) }
         if (force) append(", force")
         image?.let { append(", image=").append(it) }

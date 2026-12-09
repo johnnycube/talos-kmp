@@ -1,8 +1,10 @@
 package io.github.johnnycube.taloskmp.client
 
+import io.github.johnnycube.taloskmp.writes.ConnectionTrust
 import io.github.johnnycube.taloskmp.writes.OutgoingWrite
 import io.github.johnnycube.taloskmp.writes.SendCheck
 import io.github.johnnycube.taloskmp.writes.TalosWriter
+import io.github.johnnycube.taloskmp.writes.TrustKind
 import io.github.johnnycube.taloskmp.writes.WriteAction
 import java.lang.reflect.Proxy
 import java.util.concurrent.CopyOnWriteArrayList
@@ -21,6 +23,7 @@ internal class FakeTalosWriter(
     private val unreachable: Set<String>,
     private val isClosed: () -> Boolean,
     private val sent: MutableList<OutgoingWrite>,
+    private val trust: ConnectionTrust,
     private val onUnreachable: () -> Unit = {},
 ) : TalosWriter {
     override suspend fun reboot(node: String, mode: RebootMode): WriteAccepted =
@@ -53,7 +56,7 @@ internal class FakeTalosWriter(
         val failures = mutableListOf<TalosException.Unavailable>()
         for ((index, endpoint) in endpoints.withIndex()) {
             if (isClosed()) throw closedBeforeAttempt(failures)
-            val outgoing = OutgoingWrite(action, node, endpoint, rebootMode, force, image, stage, attempt = index + 1)
+            val outgoing = OutgoingWrite(action, node, endpoint, trust, rebootMode, force, image, stage, attempt = index + 1)
             check.ask(outgoing, failures)
             if (endpoint in unreachable) {
                 failures += TalosException.Unavailable("cannot reach $endpoint")
@@ -74,6 +77,8 @@ internal class FakeTalosWriter(
 internal class FakeTalosClient(
     private val endpoints: List<String> = listOf("fake-1:50000"),
     private val unreachable: Set<String> = emptySet(),
+    /** What its writers report as `OutgoingWrite.trust`, as a client of `TalosClients` reports its CA. */
+    val trust: ConnectionTrust = ConnectionTrust(TrustKind.CUSTOM_CA, listOf("5e".repeat(32))),
     private val onUnreachable: (FakeTalosClient) -> Unit = {},
 ) : TalosClient by noReads(),
     TalosWriterProvider {
@@ -83,7 +88,7 @@ internal class FakeTalosClient(
     private var closed = false
 
     override fun writer(check: SendCheck): TalosWriter =
-        FakeTalosWriter(check, endpoints, unreachable, { closed }, sent) { onUnreachable(this) }
+        FakeTalosWriter(check, endpoints, unreachable, { closed }, sent, trust) { onUnreachable(this) }
 
     override fun close() {
         closed = true

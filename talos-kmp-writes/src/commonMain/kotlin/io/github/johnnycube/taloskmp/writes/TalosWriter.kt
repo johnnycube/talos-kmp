@@ -27,7 +27,7 @@ import kotlin.time.Duration.Companion.minutes
  *
  * That is why this artifact depends on nothing but the Kotlin standard library and offers no way to build a writer:
  * neither an endpoint nor a credential type can appear here. The TLS trust and the client identity are the client's
- * and stay unchanged by the writes.
+ * and stay unchanged by the writes; [OutgoingWrite.trust] only describes that trust to the check.
  *
  * ## Writes
  *
@@ -67,8 +67,14 @@ import kotlin.time.Duration.Companion.minutes
  *     uncertainty; the cancellation is rethrown as it is. So does a client closed while its write is under way, even
  *     before the request left.
  *
- *   Outside these four, an `IllegalStateException` from a write is a fault of the library (its transport refused
- *   a request the writer should not have made): nothing was sent, and no further endpoint was tried.
+ *   Outside these four, a `TalosFenceRefusedException` (an `IllegalStateException`) from a write is a fault of the
+ *   library (the path guard of its transport refused a request the writer should not have made): nothing was sent,
+ *   no further endpoint was tried, and nothing tries it again.
+ *
+ *   The three ways a write ends without being sent or with an outcome nobody knows, each with a type of its own, as
+ *   in kube-kmp: `TalosFenceRefusedException`, nothing sent, a bug of the library; a client closed before an
+ *   endpoint attempt, `TalosException.Unavailable`, nothing sent; a client closed while the write is under way,
+ *   `TalosException.UnknownOutcome`.
  * - **Following it.** Poll the client's `machineStatus`, every few seconds: the stage goes from `RUNNING` to
  *   `REBOOTING`, `SHUTTING_DOWN` or `UPGRADING`, then the node cannot be reached (`TalosException.Unavailable`,
  *   `TalosException.DeadlineExceeded`), then it is `BOOTING` and finally `RUNNING` and ready again. A shut-down node

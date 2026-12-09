@@ -7,6 +7,10 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 class OutgoingWriteTest {
+    private companion object {
+        val TRUST = ConnectionTrust(TrustKind.CUSTOM_CA, listOf("ab".repeat(32)))
+    }
+
     private fun write(
         action: WriteAction,
         rebootMode: RebootMode? = null,
@@ -16,7 +20,7 @@ class OutgoingWriteTest {
         node: String = "10.5.0.2",
         endpoint: String = "10.5.0.2:50000",
         attempt: Int = 1,
-    ) = OutgoingWrite(action, node, endpoint, rebootMode, force, image, stage, attempt)
+    ) = OutgoingWrite(action, node, endpoint, TRUST, rebootMode, force, image, stage, attempt)
 
     @Test
     fun eachWriteHasTheFieldsOfItsRequest() {
@@ -59,11 +63,11 @@ class OutgoingWriteTest {
             attempt = 2,
         )
         assertEquals(
-            "OutgoingWrite(UPGRADE of 10.5.0.2 at [fd00::2]:50000, rebootMode=DEFAULT, image=installer:v1, stage, attempt 2)",
+            "OutgoingWrite(UPGRADE of 10.5.0.2 at [fd00::2]:50000, CUSTOM_CA, rebootMode=DEFAULT, image=installer:v1, stage, attempt 2)",
             upgrade.toString(),
         )
         assertEquals(
-            "OutgoingWrite(SHUTDOWN of 10.5.0.2 at 10.5.0.2:50000, force, attempt 1)",
+            "OutgoingWrite(SHUTDOWN of 10.5.0.2 at 10.5.0.2:50000, CUSTOM_CA, force, attempt 1)",
             write(WriteAction.SHUTDOWN, force = true).toString(),
         )
     }

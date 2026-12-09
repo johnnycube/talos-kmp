@@ -185,6 +185,26 @@ class TalosWriteTest {
     }
 
     @Test
+    fun `a write the close cuts short after its request left is an unknown outcome`() = runBlocking<Unit> {
+        // The third of the three ways a write ends unsent or unknown (the fence and a client closed before an attempt
+        // are in PathGuardTest and TalosWriteCheckTest): the client is closed while the node holds the request.
+        val streams = apid.stream(FakeWrites.REBOOT)
+        other.writes(FakeWrites())
+        val talos = client(apid.endpoint, other.endpoint)
+        try {
+            val reboot = async(Dispatchers.Default) { runCatching { talos.writer().reboot("n1") } }
+            streams.next()
+            talos.close()
+            val failure = reboot.await().exceptionOrNull()
+            assertIs<TalosException.UnknownOutcome>(failure, "a close during the write: $failure")
+        } finally {
+            talos.close()
+        }
+        assertEquals(1, apid.requests.size)
+        assertTrue(other.requests.isEmpty(), "no other endpoint was asked")
+    }
+
+    @Test
     fun `an unreachable endpoint got nothing so the write goes to the next one once`() = runBlocking<Unit> {
         val closed = ServerSocket(0).use { TalosEndpoint("127.0.0.1", it.localPort) }
         val writes = FakeWrites().also(apid::writes)

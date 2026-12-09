@@ -8,6 +8,7 @@ class FakeWriterContractTest : TalosWriterContract() {
         return object : Subject {
             override val client = client
             override val endpoints = all
+            override val trust = client.trust
 
             override fun reached(): List<String> = client.sent.map { "${it.action} ${it.node}" }
 

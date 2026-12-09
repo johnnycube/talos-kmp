@@ -15,7 +15,10 @@ import io.github.johnnycube.taloskmp.writes.TalosWriter
  * - it takes nothing but [check]: no endpoint, credential, TLS setting or other parameter, and it needs no further
  *   authentication step. Whatever session the client has for reads, the writes use, and nothing else;
  * - it has no lifecycle of its own: once this client is closed, every write fails with
- *   [TalosException.Unavailable] before [check] is asked. Asking for a writer costs nothing, any number of times.
+ *   [TalosException.Unavailable] before [check] is asked, with nothing sent; a write the close cuts short after its
+ *   request left fails with [TalosException.UnknownOutcome]. Asking for a writer costs nothing, any number of times;
+ * - its attempts describe this client's TLS trust to [check] (`OutgoingWrite.trust`); a [TalosFenceRefusedException]
+ *   from a write is a fault of the library, with nothing sent.
  *
  * Without [check], every attempt is allowed ([SendCheck.Always]), as the writes of talos-kmp 0.2.0 were.
  *

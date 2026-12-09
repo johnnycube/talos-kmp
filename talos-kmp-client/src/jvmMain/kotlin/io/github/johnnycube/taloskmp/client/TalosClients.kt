@@ -21,7 +21,8 @@ public object TalosClients {
      * [TalosException.TlsVersionUnsupported].
      *
      * Its transports send only the methods the client reads with, and the three writes only from its writer: any other
-     * request is refused before it leaves, a fault of the library that a call reports as an `IllegalStateException`.
+     * request is refused before it leaves, a fault of the library that a call reports as a [TalosFenceRefusedException]
+     * (an `IllegalStateException`), with nothing sent. A write's `OutgoingWrite.trust` names [caPem]'s certificates.
      * A [GrpcTalosClient] over transports a consumer builds has no such guard.
      *
      * Closing the client ends its log streams and its connections: [AutoCloseable.close] returns at once, and every
@@ -154,7 +155,10 @@ public object TalosClients {
         fun grpc(client: OkHttpClient, endpoint: TalosEndpoint) =
             GrpcClient.Builder().client(client).baseUrl(endpoint.baseUrl).minMessageToCompress(Long.MAX_VALUE).build()
         val transports = endpoints.map {
-            TalosTransport(it, calls = grpc(http, it), streams = grpc(streamHttp, it)).apply { guarded = true }
+            TalosTransport(it, calls = grpc(http, it), streams = grpc(streamHttp, it)).apply {
+                guarded = true
+                trust = tls.trust
+            }
         }
         return GrpcTalosClient(transports, callTimeout, maxLogStreams) {
             // The streams are cancelled by now. Every connection, idle or still held by a cancelled call, ends from

@@ -133,6 +133,7 @@ INERT  class TalosException$Unauthenticated
 INERT  class TalosException$Unavailable
 INERT  class TalosException$UnknownOutcome
 INERT  class TalosException$UnknownResourceType
+INERT  class TalosFenceRefusedException
 INERT  class TalosIdentity
 INERT  TalosIdentity$Companion.of (Ljava/security/PrivateKey;Ljava/util/List;)Lio/github/johnnycube/taloskmp/client/TalosIdentity$KeyManager;
 INERT  class TalosIdentity$KeyManager

@@ -1,5 +1,7 @@
 package io.github.johnnycube.taloskmp.client
 
+import io.github.johnnycube.taloskmp.writes.ConnectionTrust
+import io.github.johnnycube.taloskmp.writes.TrustKind
 import org.bouncycastle.asn1.pkcs.PrivateKeyInfo
 import org.bouncycastle.cert.X509CertificateHolder
 import org.bouncycastle.jcajce.util.DefaultJcaJceHelper
@@ -15,6 +17,7 @@ import org.bouncycastle.tls.TlsFatalAlertReceived
 import org.bouncycastle.tls.crypto.impl.jcajce.JcaTlsCryptoProvider
 import java.io.StringReader
 import java.security.KeyStore
+import java.security.MessageDigest
 import java.security.PrivateKey
 import java.security.SecureRandom
 import java.security.cert.CertificateFactory
@@ -61,9 +64,17 @@ internal class TalosTls(caPem: String, identity: TalosIdentity?) {
     val trustManager: X509TrustManager
     val socketFactory: SSLSocketFactory
 
+    /**
+     * What this TLS setup trusts, as `OutgoingWrite.trust` describes it: the SHA-256 of the DER of each certificate of
+     * the CA PEM, in order, the certificates the trust manager is built from. The first is the fingerprint poctos
+     * computes when it imports a talosconfig (SHA-256 of the first certificate's DER).
+     */
+    val trust: ConnectionTrust
+
     init {
         val anchors = parseCertificates(caPem)
         if (anchors.isEmpty()) throw IllegalArgumentException("the Talos CA has no certificate")
+        trust = ConnectionTrust(TrustKind.CUSTOM_CA, anchors.map { sha256Hex(it.encoded) })
         val store = KeyStore.getInstance("PKCS12").apply { load(null, null) }
         anchors.forEachIndexed { index, certificate -> store.setCertificateEntry("talos-ca-$index", certificate) }
         val trustFactory = TrustManagerFactory.getInstance("PKIX", jsse).apply { init(store) }
@@ -81,6 +92,9 @@ internal class TalosTls(caPem: String, identity: TalosIdentity?) {
         context.init(keyManagers, arrayOf(trustManager), SecureRandom())
         socketFactory = context.socketFactory
     }
+
+    private fun sha256Hex(der: ByteArray): String =
+        MessageDigest.getInstance("SHA-256").digest(der).joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
 
     private fun reparse(certificate: X509Certificate): X509Certificate =
         certificateFactory.generateCertificate(certificate.encoded.inputStream()) as X509Certificate

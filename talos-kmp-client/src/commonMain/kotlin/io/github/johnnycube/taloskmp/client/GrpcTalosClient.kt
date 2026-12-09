@@ -30,10 +30,12 @@ import dev.talos.api.resource.definitions.enums.RuntimeMachineStage
 import dev.talos.api.resource.definitions.network.AddressStatusSpec
 import dev.talos.api.resource.definitions.network.LinkStatusSpec
 import dev.talos.api.resource.definitions.runtime.MachineStatusSpec
+import io.github.johnnycube.taloskmp.writes.ConnectionTrust
 import io.github.johnnycube.taloskmp.writes.OutgoingWrite
 import io.github.johnnycube.taloskmp.writes.SendCheck
 import io.github.johnnycube.taloskmp.writes.TalosWriteApi
 import io.github.johnnycube.taloskmp.writes.TalosWriter
+import io.github.johnnycube.taloskmp.writes.TrustKind
 import io.github.johnnycube.taloskmp.writes.WriteAction
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -84,6 +86,12 @@ public class TalosTransport(
      * A transport a consumer builds is not guarded, and no write gate is sent over it.
      */
     internal var guarded: Boolean = false
+
+    /**
+     * `OutgoingWrite.trust` of a write over this transport: the trust its clients were built with, which `TalosClients`
+     * describes from its CA; unknown for a transport a consumer builds, whose TLS setup is the consumer's.
+     */
+    internal var trust: ConnectionTrust = ConnectionTrust(TrustKind.UNKNOWN)
 
     override fun toString(): String = "TalosTransport($endpoint)"
 }
@@ -436,8 +444,8 @@ public class GrpcTalosClient(
         val image: String?,
         val stage: Boolean,
     ) {
-        fun outgoing(endpoint: TalosEndpoint, attempt: Int) =
-            OutgoingWrite(action, node, endpoint.toString(), rebootMode, force, image, stage, attempt)
+        fun outgoing(transport: TalosTransport, attempt: Int) =
+            OutgoingWrite(action, node, transport.endpoint.toString(), transport.trust, rebootMode, force, image, stage, attempt)
     }
 
     override fun close() {
@@ -778,7 +786,7 @@ public class GrpcTalosClient(
             if (closed.isCompleted) throw closedBeforeAttempt(unreachable)
             // The caller's last word, right before this attempt is handed to the transport; nothing that waits comes
             // between the two. A refusal ends the write: no further endpoint is tried.
-            check.ask(write.outgoing(endpoint, attempt = offset + 1), unreachable)
+            check.ask(write.outgoing(transport, attempt = offset + 1), unreachable)
             val answer = try {
                 withTimeout(timeout) {
                     val grpcCall = transport.streams.newCall(method)
@@ -955,10 +963,7 @@ internal fun admits(path: String, gate: String?): Boolean {
 private fun IOException.refusedPath(): String? =
     generateSequence<Throwable>(this) { it.cause }.take(MAX_CAUSES).filterIsInstance<PathRefusedException>().firstOrNull()?.path
 
-private fun notAllowed(path: String, cause: IOException) = IllegalStateException(
-    "the transport refused $path, which this call may not send; nothing was sent. This is a fault of talos-kmp",
-    cause,
-)
+private fun notAllowed(path: String, cause: IOException) = TalosFenceRefusedException(path, cause)
 
 /**
  * The one message of the answer to a write, which apid sends for a call to one node; none or more than one is

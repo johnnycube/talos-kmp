@@ -1,8 +1,11 @@
 package io.github.johnnycube.taloskmp.client
 
+import io.github.johnnycube.taloskmp.writes.ConnectionTrust
+import io.github.johnnycube.taloskmp.writes.TrustKind
 import kotlinx.coroutines.runBlocking
 import java.net.ServerSocket
 import java.net.Socket
+import java.security.MessageDigest
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.concurrent.thread
 import kotlin.test.Test
@@ -44,6 +47,9 @@ class GrpcWriterContractTest : TalosWriterContract() {
             override val client = client
             override val endpoints = all.map { it.toString() }
 
+            // The SHA-256 of the CA certificate's DER: what openssl prints, and what poctos stores at import.
+            override val trust = ConnectionTrust(TrustKind.CUSTOM_CA, listOf(sha256Hex(pki.ca.encoded)))
+
             override fun reached(): List<String> = servers.flatMap { it.requests }.map { request ->
                 val path = request.url.encodedPath
                 if (path in WRITES) "${path.substringAfterLast('/').uppercase()} ${request.headers["node"]}" else path
@@ -80,6 +86,8 @@ class GrpcWriterContractTest : TalosWriterContract() {
     }
 
     private companion object {
+        fun sha256Hex(der: ByteArray): String = MessageDigest.getInstance("SHA-256").digest(der).joinToString("") { "%02x".format(it) }
+
         val WRITES = setOf(FakeWrites.REBOOT, FakeWrites.SHUTDOWN, FakeWrites.UPGRADE)
     }
 }

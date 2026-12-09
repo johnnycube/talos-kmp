@@ -6,6 +6,7 @@ import com.squareup.wire.ProtoAdapter
 import dev.talos.api.machine.RebootRequest
 import dev.talos.api.machine.RebootResponse
 import dev.talos.api.machine.VersionResponse
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import okio.IOException
@@ -13,6 +14,8 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -158,8 +161,9 @@ class PathGuardTest {
         val grpc = GrpcClient.Builder().client(http).baseUrl(apid.endpoint.baseUrl).build()
         val unguarded = GrpcTalosClient(listOf(TalosTransport(apid.endpoint, grpc), TalosTransport(apid.endpoint, grpc)), 5.seconds)
         try {
-            val e = assertFailsWith<IllegalStateException> { unguarded.writer().reboot("n1") }
+            val e = assertFailsWith<TalosFenceRefusedException> { unguarded.writer().reboot("n1") }
             assertEquals("/machine.MachineService/Reboot", refused(e))
+            assertEquals("/machine.MachineService/Reboot", e.path)
             assertTrue("nothing was sent" in e.message.orEmpty())
             // A read is a read either way.
             assertFailsWith<TalosException> { unguarded.version("n1") }
@@ -174,17 +178,22 @@ class PathGuardTest {
     @Test
     fun aReadTheTransportRefusesIsAFaultNotAnUnreachableEndpoint() = runBlocking<Unit> {
         // A transport that refuses everything, as the guard refuses a read method missing from the allow-list: the
-        // read fails at once with IllegalStateException and does not move on to the next endpoint.
+        // read fails at once with TalosFenceRefusedException, an IllegalStateException, and does not move on to the
+        // next endpoint; a log stream too.
         val refusing = OkHttpClient.Builder().addInterceptor { chain ->
             throw PathRefusedException(chain.request().url.encodedPath)
         }.build()
         val grpc = GrpcClient.Builder().client(refusing).baseUrl(apid.endpoint.baseUrl).build()
         val client = GrpcTalosClient(listOf(TalosTransport(apid.endpoint, grpc), TalosTransport(apid.endpoint, grpc)), 5.seconds)
         client.use {
-            val e = assertFailsWith<IllegalStateException> { it.version("n1") }
+            val e = assertFailsWith<TalosFenceRefusedException> { it.version("n1") }
             assertEquals("/machine.MachineService/Version", refused(e))
-            val logs = assertFailsWith<IllegalStateException> { it.logIds("n1") }
+            assertIs<IllegalStateException>(e, "a catch of IllegalStateException still catches it")
+            assertFalse(TalosException::class.java.isInstance(e), "a bug of the library is no answer of a node")
+            val logs = assertFailsWith<TalosFenceRefusedException> { it.logIds("n1") }
             assertEquals("/machine.MachineService/LogsContainers", refused(logs))
+            val dmesg = assertFailsWith<TalosFenceRefusedException> { it.dmesg("n1").toList() }
+            assertEquals("/machine.MachineService/Dmesg", dmesg.path)
         }
     }
 }

@@ -546,6 +546,12 @@ public final class io/github/johnnycube/taloskmp/client/TalosException$UnknownRe
 	public final fun getType ()Ljava/lang/String;
 }
 
+public final class io/github/johnnycube/taloskmp/client/TalosFenceRefusedException : java/lang/IllegalStateException {
+	public fun <init> (Ljava/lang/String;Ljava/lang/Throwable;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getPath ()Ljava/lang/String;
+}
+
 public abstract class io/github/johnnycube/taloskmp/client/TalosIdentity {
 	public static final field Companion Lio/github/johnnycube/taloskmp/client/TalosIdentity$Companion;
 }
