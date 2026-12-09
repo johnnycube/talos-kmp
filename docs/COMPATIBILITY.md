@@ -1,6 +1,6 @@
 # Compatibility
 
-Which talos-kmp version can talk to which Talos version. As of 8 December 2026.
+Which talos-kmp version can talk to which Talos version. As of 9 December 2026.
 
 A cell has one of three states:
 
@@ -19,7 +19,7 @@ A cell has one of three states:
 | 0.1.0 | not supported | expected (?) | expected (?) | expected (1) |
 | 0.1.1 | not supported | expected (?) | expected (?) | expected (2) |
 | 0.2.0 | not supported | tested (3) | tested (3) | tested (3) |
-| next (`main`) | not supported | expected (?) (4, 5) | expected (?) (4, 5) | expected (4, 5) |
+| next (`main`) | not supported | expected (?) (4, 5, 6) | expected (?) (4, 5, 6) | expected (4, 5, 6) |
 
 The row of 0.2.0 is the first with "tested" cells: a run of the test matrix on GitHub, with its result files
 committed (3). The cells of 0.1.0 and 0.1.1 have no recorded run.
@@ -76,7 +76,26 @@ replaces this with a recorded version per run.
    carries out has never run against this library**, because Talos does none of them in docker. The answer of an
    accepted write (`actor_id`, `ack`) is decoded in the unit tests only. Not "tested": no result files are committed.
    After these runs the test's guard was tightened (writes only to nodes in docker on 1.12 or newer, for every role,
-   where before `os:reader` alone was enough); in docker that sends the same writes, and it has not run live since.
+   where before `os:reader` alone was enough); in docker that sends the same writes. It ran live with the tightened
+   guard on 9 December 2026, with the same answers, see (6).
+
+6. next on 1.12, 1.13 and 1.14, the whole `LiveTalosTest` with the tightened guard: on 9 December 2026 all 22 tests
+   passed by hand against a throwaway docker cluster of each minor (one control plane, one worker, the images of the
+   table below; the `talosctl` of the table for 1.12 and 1.13, checked against its sum, a Homebrew build of
+   `talosctl` v1.14.7 for 1.14), each with an `os:reader`, an `os:operator` and an `os:admin` talosconfig. The nodes
+   reported v1.12.12, v1.13.13 and v1.14.7 and the platform `container`. Library commit 8a10f54 on 1.14, 82c037c on
+   1.12 and 1.13; 82c037c changes only the hostname test and the documentation. The writes were sent on each minor
+   and answered as in (5): `os:reader` `PERMISSION_DENIED` for `reboot`, `shutdown` and `upgrade`; `os:operator`
+   `FAILED_PRECONDITION` "method is not supported in container mode" for `reboot` and `shutdown` and
+   `PERMISSION_DENIED` for `upgrade`; `os:admin` `FAILED_PRECONDITION` for all three. The nodes of 1.13 had a hostname
+   with a domain from their start (a `HostnameConfig` with `hostname: <container name>.poctos-live.test`, so the
+   kernel's name, which Talos does not set in docker, is the hostname without the domain, as on a machine). On 1.14 a
+   hostname with a domain was applied to the running nodes for more runs with `os:reader`: `hostnameOfEveryNode`
+   failed on 8a10f54, because it compared the name discovery lists, which has the domain, with the answer of
+   `Hostname`, the kernel's name, which has not (see "What decides compatibility"). With the test of 2707eb6 and
+   `<container name>.poctos-live.test` all 22 tests passed on 1.14, as on 1.13. Not "tested": no result files are
+   committed. `compatibility/results.py record` judged each of these runs "tested", the runs on 8a10f54 with a domain
+   aside.
 
 `ci.yml` does not set `TALOS_KMP_IT_TALOSCONFIG`, so the build skips the live test. The workflow
 `compatibility.yml` runs it against every supported minor, see "The test matrix".
@@ -185,12 +204,12 @@ What the library asks of a Talos machine. Since when Talos has each call or reso
 | --- | --- | --- |
 | apid on port 50000: gRPC over HTTP/2, mutual TLS 1.3, server certificates signed with Ed25519, the `node` metadata | Every call | The transport runs on Bouncy Castle's JSSE. Since 0.2.0 the client offers TLS 1.3 alone, with `TLS_AES_128_GCM_SHA256`, `TLS_AES_256_GCM_SHA384` and `TLS_CHACHA20_POLY1305_SHA256` (the TLS 1.3 suites of Go's TLS); 0.1.0 and 0.1.1 also offered TLS 1.2. A server without TLS 1.3 fails with `TalosException.TlsVersionUnsupported`. apid of Talos v1.14.7 speaks TLS 1.3 and refuses TLS 1.2 with a `protocol_version` alert (`openssl s_client` against a throwaway docker cluster, 7 December 2026); 1.12 and 1.13 were not checked (?). A Talos version that changed the port, the TLS version or the routing by `node` would break every call |
 | `machine.MachineService/Version` | `version` | |
-| `machine.MachineService/Hostname` | `hostname` | |
+| `machine.MachineService/Hostname` | `hostname` | Answers the kernel's hostname. Talos sets it to the `hostname` of `HostnameStatus`, without the domain (`internal/app/machined/pkg/controllers/network/hostname_spec.go` of v1.14.7), so with a domain it is not the name `clusterMembers` lists. In container mode Talos leaves the kernel's hostname alone: a node in docker answers its container's name (6) |
 | `machine.MachineService/ServiceList` | `services` | |
 | `machine.MachineService/Memory` | `memory` | |
 | `machine.MachineService/LoadAvg` | `loadAverage` | |
-| `machine.MachineService/EtcdMemberList` | `etcdMembers` | Control plane nodes only |
-| `machine.MachineService/EtcdStatus` | `etcdStatus` | Control plane nodes only |
+| `machine.MachineService/EtcdMemberList` | `etcdMembers` | Control plane nodes only. A member's `hostname` is the name its etcd was started with: the `hostname` of `HostnameStatus`, without the domain (`internal/app/machined/pkg/controllers/etcd/spec.go`, the same in v1.12.12, v1.13.13 and v1.14.7). So with a domain it is not the name `clusterMembers` lists (seen on v1.13.13, (6)), and after the hostname of a running node changed, the member kept its old name until etcd restarts (seen on v1.14.7). The peer and client URLs carry the node's address (`https://10.61.0.2:2380`, `https://10.61.0.2:2379`) |
+| `machine.MachineService/EtcdStatus` | `etcdStatus` | Control plane nodes only. Talos starts etcd without `--heartbeat-interval` and `--election-timeout`, so etcd's defaults apply, a heartbeat every 100 ms and an election timeout of 1 s, unless `cluster.etcd.extraArgs` sets them: the flags of the etcd process and its start log on v1.12.12, v1.13.13 and v1.14.7 in docker, 9 December 2026 (6) |
 | `cosi.resource.State/Get` through apid | `machineStatus`, `resource`; the check of an unknown type | The `Get` and `List` subset of the COSI `State` service, written against `cosi-project/runtime` v1.16.3 |
 | `cosi.resource.State/List` through apid | `clusterMembers`, `disks`, `networkLinks`, `networkAddresses`, `mounts`, `resources` | A server stream, read to its end |
 | apid's answers for resources | `resource`, `resources` and the typed resource calls | Seen on v1.12.12, v1.13.13 and v1.14.7 with `os:reader` (8 December 2026): a type apid does not know is `PERMISSION_DENIED` "resource type ... is not supported" for `Get` and `List`, a namespace it does not have `PERMISSION_DENIED` "namespace ... is not supported", a secret `PERMISSION_DENIED` "not authorized", a missing resource `NOT_FOUND`. apid's access policy (`internal/app/resources/access.go`, the same in the three versions) looks up the type's definition first, so an unknown type is never `NOT_FOUND`. The client tells an unknown type from the other refusals by its resource definition and throws `UnknownResourceType` |
@@ -207,7 +226,7 @@ What the library asks of a Talos machine. Since when Talos has each call or reso
 | `machine.MachineService/Reboot` | `reboot` | Modes `DEFAULT` and `POWERCYCLE`; Talos also has `FORCE`, which the library does not send. Talos answers at once with an actor id and reboots afterwards. Refused in container mode (docker) with `FAILED_PRECONDITION` |
 | `machine.MachineService/Shutdown` | `shutdown` | With `force`. Answers at once with an actor id. Refused in container mode |
 | `machine.MachineService/Upgrade` | `upgrade` | `image`, `stage`, `force`, `reboot_mode`; `preserve` is never set. Answers after it pulled and checked the image and, on a control plane node, etcd; then drains, installs and reboots. Refused in container mode. Deprecated since v1.13, removal announced for v1.18, see below |
-| Roles in the client certificate | Every call | Talos decides per call which role may make it, in `internal/app/machined/pkg/system/services/machined.go`, the same for these calls in v1.12.12, v1.13.13 and v1.14.7: every read call of the library is allowed to `os:reader` (sensitive resource types aside, see above); `Reboot` and `Shutdown` need `os:operator` or `os:admin`; `Upgrade` needs `os:admin`. A call the role may not make is `PERMISSION_DENIED`, before the handler runs. Confirmed live for the three writes on each minor (5) |
+| Roles in the client certificate | Every call | Talos decides per call which role may make it, in `internal/app/machined/pkg/system/services/machined.go`, the same for these calls in v1.12.12, v1.13.13 and v1.14.7: every read call of the library is allowed to `os:reader` (sensitive resource types aside, see above); `Reboot` and `Shutdown` need `os:operator` or `os:admin`; `Upgrade` needs `os:admin`. A call the role may not make is `PERMISSION_DENIED`, before the handler runs. Confirmed live for the three writes on each minor (5, 6) |
 
 **The upgrade call.** `machine.MachineService/Upgrade` is the only upgrade call of v1.12. v1.13 added the
 `LifecycleService` (`api/machine/lifecycle.proto`, the same in v1.13.13 and v1.14.7) and marked
