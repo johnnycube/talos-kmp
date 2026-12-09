@@ -34,4 +34,6 @@ tasks.named<Test>("jvmTest") {
     val api = layout.projectDirectory.dir("api")
     inputs.dir(api).withPathSensitivity(PathSensitivity.RELATIVE)
     systemProperty("taloskmp.writes.apiDir", api.asFile.absolutePath)
+    // After a dump update in the same build: `./gradlew updateKotlinAbi build` tests the dumps just written.
+    mustRunAfter("updateKotlinAbi")
 }
