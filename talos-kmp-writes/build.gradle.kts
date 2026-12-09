@@ -30,7 +30,17 @@ kotlin {
 
 // WritesArtifactTest reads the committed ABI dumps, which checkKotlinAbi ties to the compiled code. talos-kmp filters
 // nothing out of its dumps (no internal-API marker is excluded), so the test sees every public declaration.
+// It also gets the dependencies declared for the main code of every source set: none but the standard library.
+val mainDependencies: Provider<String> = provider {
+    configurations.filter { Regex(".*Main(Api|Implementation|CompileOnly|RuntimeOnly)").matches(it.name) }
+        .flatMap { configuration -> configuration.dependencies.map { "${configuration.name}=${it.group}:${it.name}" } }
+        .sorted()
+        .joinToString(",")
+}
+
 tasks.named<Test>("jvmTest") {
+    inputs.property("mainDependencies", mainDependencies)
+    jvmArgumentProviders.add(CommandLineArgumentProvider { listOf("-Dtaloskmp.writes.mainDependencies=${mainDependencies.get()}") })
     val api = layout.projectDirectory.dir("api")
     inputs.dir(api).withPathSensitivity(PathSensitivity.RELATIVE)
     systemProperty("taloskmp.writes.apiDir", api.asFile.absolutePath)

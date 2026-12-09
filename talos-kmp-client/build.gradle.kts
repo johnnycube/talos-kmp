@@ -47,3 +47,12 @@ kotlin {
         }
     }
 }
+
+// ClientWritesApiTest reads the committed ABI dumps, which checkKotlinAbi ties to the compiled code: only the writer
+// entries name a type of talos-kmp-writes.
+tasks.named<Test>("jvmTest") {
+    val api = layout.projectDirectory.dir("api")
+    inputs.dir(api).withPathSensitivity(PathSensitivity.RELATIVE)
+    systemProperty("taloskmp.client.apiDir", api.asFile.absolutePath)
+    mustRunAfter("updateKotlinAbi")
+}

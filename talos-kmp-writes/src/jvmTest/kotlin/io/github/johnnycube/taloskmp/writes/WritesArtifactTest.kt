@@ -129,6 +129,59 @@ class WritesArtifactTest {
         )
     }
 
+    @Test
+    fun theWriterIsExactlyItsThreeWrites() {
+        val committed = javaClass.getResource("/talos-writer-lines.txt")?.readText() ?: fail("talos-writer-lines.txt is missing")
+        val expected = committed.lines().filter { it.isNotBlank() && !it.startsWith("#") }
+        assertEquals(expected, writerLines(jvm, klib), "the lines of TalosWriter in the dumps")
+    }
+
+    @Test
+    fun theValueTypesHaveTheirMembersOnly() {
+        assertEquals(setOf("DEFAULT", "POWERCYCLE", "getEntries", "valueOf", "values"), jvmMembers("$CLIENT/RebootMode"))
+        assertEquals(
+            setOf("<init>", "component1", "component2", "copy", "copy\$default", "equals", "getAck", "getActorId", "hashCode", "toString"),
+            jvmMembers("$CLIENT/WriteAccepted"),
+        )
+        assertEquals(setOf("REBOOT", "SHUTDOWN", "UPGRADE", "getEntries", "valueOf", "values"), jvmMembers("$WRITES/WriteAction"))
+        assertEquals(emptySet(), jvmMembers("$WRITES/TalosWriteApi"))
+        assertEquals(
+            setOf("DEFAULT", "POWERCYCLE", "entries", "entries.<get-entries>", "valueOf", "values"),
+            klibMembers("RebootMode", CLIENT),
+        )
+        assertEquals(
+            setOf(
+                "<init>",
+                "ack",
+                "ack.<get-ack>",
+                "actorId",
+                "actorId.<get-actorId>",
+                "component1",
+                "component2",
+                "copy",
+                "equals",
+                "hashCode",
+                "toString",
+            ),
+            klibMembers("WriteAccepted", CLIENT),
+        )
+        assertEquals(
+            setOf("REBOOT", "SHUTDOWN", "UPGRADE", "entries", "entries.<get-entries>", "valueOf", "values"),
+            klibMembers("WriteAction"),
+        )
+        assertEquals(setOf("<init>"), klibMembers("TalosWriteApi"))
+    }
+
+    @Test
+    fun theArtifactDependsOnTheStandardLibraryOnly() {
+        val declared = System.getProperty("taloskmp.writes.mainDependencies") ?: fail("taloskmp.writes.mainDependencies is not set")
+        val foreign = declared.split(',').filter { it.isNotBlank() }.filterNot {
+            it.substringAfter('=') ==
+                "org.jetbrains.kotlin:kotlin-stdlib"
+        }
+        assertTrue(foreign.isEmpty(), "talos-kmp-writes declares main dependencies: $foreign")
+    }
+
     /** Each rule above sees what it is meant to see: signatures planted into the real dumps. */
     @Test
     fun theRulesSeeWhatTheyGuardAgainst() {
@@ -147,6 +200,21 @@ class WritesArtifactTest {
         assertEquals(wrapped, writerMakers(jvm, klib + wrapped))
         val nullable = "\tpublic final fun maybe ()L$WRITES/TalosWriter;"
         assertEquals(listOf(nullable), writerMakers(jvm + nullable, klib))
+
+        // A credential overload inside the writer (the kube-kmp re-review's t6), on the JVM and in the klib.
+        val header = "public abstract interface class $WRITES/TalosWriter {"
+        val overload = "\tpublic abstract fun reboot " +
+            "(Ljava/lang/String;Ljava/lang/String;ILkotlin/coroutines/Continuation;)Ljava/lang/Object;"
+        val planted = writerLines(plant(jvm, header, overload), klib)
+        assertTrue(overload.trim() in planted && planted != writerLines(jvm, klib), "the overload is seen")
+        val klibOverload = "    abstract suspend fun reboot(kotlin/String, kotlin/String, kotlin/Int): ${CLIENT.dots()}/WriteAccepted"
+        val klibPlanted = writerLines(jvm, plant(klib, "abstract interface ${WRITES.dots()}/TalosWriter {", klibOverload))
+        assertTrue(klibOverload.trim() in klibPlanted, "the overload is seen in the klib")
+
+        // A way to a session on a value type (the review's D3).
+        val open = "\tpublic final fun open (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/Object;"
+        val withOpen = plant(jvm, "public final class $WRITES/WriteAction : java/lang/Enum {", open)
+        assertTrue("open" in jvmMembers("$WRITES/WriteAction", withOpen), "the member is seen")
     }
 
     /** Lines that return or hold a writer: on the JVM by their return type, in the klib by any mention, generics too. */
@@ -174,16 +242,32 @@ class WritesArtifactTest {
         else -> false
     }
 
-    private fun jvmBlock(name: String): List<String> =
-        jvm.dropWhile { CLASS_LINE.find(it)?.groupValues?.get(1) != name }.drop(1).takeWhile { it != "}" }.filter { it.isNotBlank() }
+    private fun jvmBlock(name: String, dump: List<String> = jvm): List<String> =
+        dump.dropWhile { CLASS_LINE.find(it)?.groupValues?.get(1) != name }.drop(1).takeWhile { it != "}" }.filter { it.isNotBlank() }
 
-    private fun jvmMembers(name: String): Set<String> =
-        jvmBlock(name).map { MEMBER.find(it)?.groupValues?.get(1) ?: fail("not a member: $it") }.toSet()
+    private fun jvmMembers(name: String, dump: List<String> = jvm): Set<String> =
+        jvmBlock(name, dump).map { MEMBER.find(it)?.groupValues?.get(1) ?: fail("not a member: $it") }.toSet()
 
-    /** The members of a class of the writes package in the klib, by their signature below the class. */
-    private fun klibMembers(name: String): Set<String> {
-        val prefix = "${WRITES.dots()}/$name."
+    /** The members of a class in the klib, by their signature below the class; [pkg] in slashes. */
+    private fun klibMembers(name: String, pkg: String = WRITES): Set<String> {
+        val prefix = "${pkg.dots()}/$name."
         return klibNames.filter { it.startsWith(prefix) }.map { it.removePrefix(prefix) }.toSet()
+    }
+
+    /** The JVM blocks of TalosWriter and its DefaultImpls and the klib block of TalosWriter, as in the resource. */
+    private fun writerLines(jvm: List<String>, klib: List<String>): List<String> {
+        fun block(lines: List<String>, header: String) =
+            lines.dropWhile { it != header }.let { rest -> rest.take(rest.indexOf("}") + 1) }.map { it.trim() }
+        return block(jvm, "public abstract interface class $WRITES/TalosWriter {") +
+            block(jvm, "public final class $WRITES/TalosWriter\$DefaultImpls {") +
+            block(klib, "abstract interface ${WRITES.dots()}/TalosWriter {")
+    }
+
+    /** [line] put into [dump] right after [header], as a member of that class. */
+    private fun plant(dump: List<String>, header: String, line: String): List<String> {
+        val at = dump.indexOf(header)
+        assertTrue(at >= 0, "no $header")
+        return dump.take(at + 1) + line + dump.drop(at + 1)
     }
 
     private fun String.dots() = replace('/', '.')
