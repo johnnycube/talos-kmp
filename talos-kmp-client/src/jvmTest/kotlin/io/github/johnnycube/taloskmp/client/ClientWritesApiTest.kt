@@ -126,16 +126,53 @@ class ClientWritesApiTest {
         )
         assertTrue(caughtInClient("    private fun request() = ShutdownRequest(force = true)"))
         assertTrue(caughtInClient("    private val path = \"/machine.MachineService/Up\" + \"grade\""))
+        // The review's FV: a Wire alias, a path built at run time and a raw newCall, in a file of their own, and a read
+        // overload that uses them. Each part on its own is caught.
+        val fv = """
+            package io.github.johnnycube.taloskmp.client
+            import com.squareup.wire.GrpcMethod
+            import com.squareup.wire.ProtoAdapter
+            internal typealias Method<S, R> = GrpcMethod<S, R>
+            private val REFRESH: Method<Unit, Unit> =
+                Method("/machine.MachineService/" + "toobeR".reversed(), ProtoAdapter.EMPTY, ProtoAdapter.EMPTY)
+            internal suspend fun TalosTransport.refresh(metadata: Map<String, String>) {
+                val call = streams.newCall(REFRESH)
+                call.requestMetadata = metadata
+                call.execute(Unit)
+            }
+        """.trimIndent()
+        assertTrue(caught("Refresh.kt", fv))
+        for (part in listOf(
+            "internal typealias Method<S, R> = com.squareup.wire.GrpcMethod<S, R>",
+            "import com.squareup.wire.GrpcClient\ninternal typealias Channel = GrpcClient",
+            "import com.squareup.wire.GrpcMethod as Method",
+            "internal fun TalosTransport.raw(method: Any) = streams.newStreamingCall(method as Nothing)",
+            "internal fun TalosTransport.raw() = calls.newCall(TODO())",
+        )) {
+            assertTrue(caught("Refresh.kt", "package io.github.johnnycube.taloskmp.client\n$part"), part)
+        }
+        // FV's logIds(node, fresh) overload names nothing these rules know: ReadEntriesTest finds it as a READ entry
+        // without a call, and its Reboot is refused at run time (PathGuardTest).
+        assertTrue(caughtInClient("    private fun gate() = WRITE_GATE"), "the write gate outside write")
+        assertTrue(caughtInClient("    private fun again(m: GrpcMethod<Unit, Unit>) = transports.first().streams.newCall(m)"))
     }
 
     /**
      * Where the client's main code breaks a source rule:
      * - a suppression other than the allowed ones (each a plain string literal), or any other mention of `Suppress`
      *   (an alias, an import, a qualified name), or `OPT_IN_` anywhere, also split or through a template;
-     * - the write methods (`REBOOT`, `SHUTDOWN`, `UPGRADE`), their request and response types, their method paths or a
-     *   `GrpcMethod` built anywhere but in GrpcTalosClient's inner class `Writer`, the imports of those types and the
-     *   three method declarations, whose method paths are the only ones of the main code, also split;
+     * - the write methods (`REBOOT`, `SHUTDOWN`, `UPGRADE`), their request and response types, their method paths and
+     *   the write gate anywhere but in GrpcTalosClient's inner class `Writer`, its `write`, the imports of those types,
+     *   the three method declarations and the gate's own declarations; the method paths of the three are the only
+     *   ones of the main code, also split;
+     * - `GrpcMethod` in any form (a type, a type argument, an alias), `newCall`, `newStreamingCall` or `newWebSocket`
+     *   anywhere but at their sites today ([TRANSPORT_SITES]): the import, write's parameter and its one `newCall`,
+     *   and the three declarations. The reads go through the generated clients of talos-kmp-api;
+     * - a `typealias` of a Wire type, or a Wire type imported under another name;
      * - `runBlocking`: the main code never blocks, so no function that is not `suspend` runs a call.
+     *
+     * Text rules see what is written, not what runs: a path built at run time passes them. The transports of
+     * `TalosClients` refuse such a request (PathGuardTest).
      */
     private fun sourceViolations(sources: Map<String, String>): List<String> {
         val found = mutableListOf<String>()
@@ -159,30 +196,53 @@ class ClientWritesApiTest {
             }
             val paths = WRITE_PATH.findAll(joined).count()
             if (paths != if (name == "GrpcTalosClient.kt") 3 else 0) found += "$name: $paths write method paths"
-            val writer = if (name == "GrpcTalosClient.kt") writerLines(code) else IntRange.EMPTY
+            val client = name == "GrpcTalosClient.kt"
+            val writer = if (client) block(code, "private inner class Writer(") else IntRange.EMPTY
+            val write = if (client) block(code, "private suspend fun <S : Any, R : Any> write(") else IntRange.EMPTY
+            val wire = Regex("""^import com\.squareup\.wire\.(\w+)""", RegexOption.MULTILINE).findAll(joined).map {
+                it.groupValues[1]
+            }.toSet()
+            for (alias in TYPEALIAS.findAll(joined)) {
+                val target = alias.groupValues[1]
+                if (target.startsWith("com.squareup.wire.") || target.substringBefore('.') in wire) found += "$name: ${alias.value.trim()}"
+            }
+            Regex("""^import com\.squareup\.wire\.\S+ as \w+""", RegexOption.MULTILINE).findAll(joined).forEach {
+                found +=
+                    "$name: ${it.value}"
+            }
             code.forEachIndexed { index, line ->
                 val bare = line.substringBefore("//")
-                if (WRITE_TOKENS.containsMatchIn(bare) && index !in writer &&
-                    !WRITE_DECLARATIONS.matches(bare)
+                val site = "$name: ${bare.trim()}"
+                if (WRITE_TOKENS.containsMatchIn(bare) && index !in writer && index !in write &&
+                    !(client && WRITE_DECLARATIONS.matches(bare))
                 ) {
                     found += "$name:${index + 1}: ${bare.trim()}"
                 }
+                if (TRANSPORT_TOKENS.containsMatchIn(bare)) {
+                    val inWrite = site in WRITE_SITES && index in write
+                    if (!(site in TRANSPORT_SITES && (site !in WRITE_SITES || inWrite))) found += "$name:${index + 1}: ${bare.trim()}"
+                }
                 if ("runBlocking" in bare) found += "$name:${index + 1}: ${bare.trim()}"
             }
+            val sites = code.count { TRANSPORT_TOKENS.containsMatchIn(it.substringBefore("//")) }
+            if (client && sites != TRANSPORT_SITES.size) found += "$name: $sites sites of the transport, not ${TRANSPORT_SITES.size}"
         }
         return found
     }
 
-    /** The lines of GrpcTalosClient's inner class Writer, from its header to its closing brace. */
-    private fun writerLines(code: List<String>): IntRange {
-        val start = code.indexOfFirst { "private inner class Writer(" in it }
-        assertTrue(start >= 0, "GrpcTalosClient has no inner class Writer")
+    /** The lines of the declaration of GrpcTalosClient that starts with [header], up to its closing brace. */
+    private fun block(code: List<String>, header: String): IntRange {
+        val start = code.indexOfFirst { header in it }
+        assertTrue(start >= 0, "GrpcTalosClient has no $header")
         var depth = 0
+        var opened = false
         for (index in start until code.size) {
-            depth += code[index].count { it == '{' } - code[index].count { it == '}' }
-            if (depth == 0 && index > start) return start..index
+            val opens = code[index].count { it == '{' }
+            depth += opens - code[index].count { it == '}' }
+            opened = opened || opens > 0
+            if (opened && depth == 0) return start..index
         }
-        fail("the inner class Writer does not end")
+        fail("$header does not end")
     }
 
     @Test
@@ -406,16 +466,39 @@ class ClientWritesApiTest {
         val TEMPLATE_LITERAL = Regex("""\$\{"([^"]*)"}""")
         val WRITE_TOKENS =
             Regex(
-                """\b(REBOOT|SHUTDOWN|UPGRADE)\b|\b(Reboot|Shutdown|Upgrade)(Request|Response)\b|MachineService/(Reboot|Shutdown|Upgrade)\b|\bGrpcMethod\(""",
+                """\b(REBOOT|SHUTDOWN|UPGRADE)\b|\b(Reboot|Shutdown|Upgrade)(Request|Response)\b|""" +
+                    """MachineService/(Reboot|Shutdown|Upgrade)\b|\bWRITE_(GATE|PATHS)\b""",
             )
         val WRITE_PATH = Regex("""MachineService/(Reboot|Shutdown|Upgrade)\b""")
 
-        /** What may name the write methods outside the Writer: their imports and the three method declarations. */
+        /**
+         * What may name the write methods or the write gate outside the Writer and write: their imports, the three
+         * method declarations, the declarations of the gate and its one check in `admits`.
+         */
         val WRITE_DECLARATIONS = Regex(
             """import dev\.talos\.api\.machine\.(Reboot|Shutdown|Upgrade)(Request|Response)|""" +
                 """private val (REBOOT|SHUTDOWN|UPGRADE) = GrpcMethod\("/machine\.MachineService/(Reboot|Shutdown|Upgrade)", """ +
-                """(Reboot|Shutdown|Upgrade)Request\.ADAPTER, (Reboot|Shutdown|Upgrade)Response\.ADAPTER\)""",
+                """(Reboot|Shutdown|Upgrade)Request\.ADAPTER, (Reboot|Shutdown|Upgrade)Response\.ADAPTER\)|""" +
+                """private val WRITE_PATHS = setOf\(REBOOT\.path, SHUTDOWN\.path, UPGRADE\.path\)|""" +
+                """private val WRITE_GATE: String = .*|""" +
+                """ +return gate == WRITE_GATE && path in WRITE_PATHS""",
         )
+
+        /** What opens a call on a transport, or describes a method to call. */
+        val TRANSPORT_TOKENS = Regex("""\b(GrpcMethod|newCall|newStreamingCall|newWebSocket)\b""")
+
+        /** The only lines of the main code with a [TRANSPORT_TOKENS] token; those of [WRITE_SITES] only inside write. */
+        val WRITE_SITES = setOf(
+            "GrpcTalosClient.kt: method: GrpcMethod<S, R>,",
+            "GrpcTalosClient.kt: val grpcCall = transport.streams.newCall(method)",
+        )
+        val TRANSPORT_SITES = WRITE_SITES + setOf(
+            "GrpcTalosClient.kt: import com.squareup.wire.GrpcMethod",
+            "GrpcTalosClient.kt: private val REBOOT = GrpcMethod(\"/machine.MachineService/Reboot\", RebootRequest.ADAPTER, RebootResponse.ADAPTER)",
+            "GrpcTalosClient.kt: private val SHUTDOWN = GrpcMethod(\"/machine.MachineService/Shutdown\", ShutdownRequest.ADAPTER, ShutdownResponse.ADAPTER)",
+            "GrpcTalosClient.kt: private val UPGRADE = GrpcMethod(\"/machine.MachineService/Upgrade\", UpgradeRequest.ADAPTER, UpgradeResponse.ADAPTER)",
+        )
+        val TYPEALIAS = Regex("""typealias\s+\w+(?:\s*<[^>=]*>)?\s*=\s*([\w.]+)""")
 
         /** Compiler options the client's build file must not set for its main code. */
         val BUILD_FORBIDDEN = Regex("""OPT_IN|-opt-in|freeCompilerArgs|-Xsuppress|-Xwarning-level|-Xdont-warn""")
