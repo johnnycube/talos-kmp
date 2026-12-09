@@ -142,7 +142,9 @@ check is asked.
 
 - **One session.** The writer is the client itself: its transports, endpoints and mutual-TLS identity. It takes no
   endpoint, credential or setting, needs no further authentication, and has no `close`; once the client is closed,
-  every write fails with `Unavailable` before the check is asked, also between two endpoint attempts.
+  every write fails with `Unavailable` before the check is asked, also between two endpoint attempts. Closing the
+  client while a write is under way may end that write with `UnknownOutcome` although its request had not left yet:
+  the client cannot always tell, and does not guess.
 - **The check.** `SendCheck.allows` gets the `OutgoingWrite` of each endpoint attempt (action, node, endpoint, reboot
   mode, force, image, stage, attempt) right before the attempt is handed to the transport, and again for every
   further endpoint. False, or a check that throws an `Exception`, ends the write with `TalosException.NotSent`
@@ -151,7 +153,9 @@ check is asked.
   the write unchanged, and nothing is sent either. The writes run on a dispatcher without a limit per endpoint, so a
   write never waits behind other calls after its check said yes. What is left, when the attempt needs a new
   connection: the DNS lookup of a host name (bounded only by the write's timeout), a connect per resolved address and
-  the TLS handshake. `writer()` without a check allows every attempt.
+  the TLS handshake. `writer()` without a check allows every attempt. A check may be asked more than once per
+  attempt and from any thread (talos-kmp asks once, kube-kmp twice, and a fake may differ), so it must be
+  idempotent, free of side effects and thread-safe; a write is sent only if every asking said yes.
 
 | Call | Role Talos 1.12 to 1.14 require | What Talos does |
 | --- | --- | --- |
@@ -278,8 +282,11 @@ release; `api/` in each module records it. Tested against Talos 1.12 to 1.14, se
   `ResourceMetadata.created` and `updated`. Before, `lastHealthChange` was that date. The fields were nullable
   already; the API is unchanged.
 
-Migration. From 0.2.0, which had no writes, only the new `when` branches and the six read methods above matter. From
-`main` between 0.2.0 and 0.3.0, where the writes were members of `TalosClient`:
+Migration. From 0.2.0, which had no writes, four changes reach a reader: the new `when` branches, the six read
+methods a class implementing `TalosClient` adds, a node name outside printable ASCII or with a comma refused with
+`IllegalArgumentException` before the call, and a JVM transport that follows no redirect and sends no request a
+second time (a call OkHttp would have repeated fails instead). From `main` between 0.2.0 and 0.3.0, where the writes
+were members of `TalosClient`:
 
 | Before (`main` after 0.2.0) | 0.3.0 |
 | --- | --- |

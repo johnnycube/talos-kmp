@@ -21,7 +21,9 @@ import kotlin.time.Duration.Companion.minutes
  *   reads is the session that writes;
  * - it has no lifecycle of its own, no `close` and no companion: it owns nothing. Once the client is closed, every
  *   write of its writers fails with `TalosException.Unavailable` before the check is asked, also a write whose
- *   client is closed between two of its endpoint attempts.
+ *   client is closed between two of its endpoint attempts. A client closed while a write is under way may end that
+ *   write with `TalosException.UnknownOutcome` although its request had not left yet: the client cannot always tell
+ *   then, and does not guess.
  *
  * That is why this artifact depends on nothing but the Kotlin standard library and offers no way to build a writer:
  * neither an endpoint nor a credential type can appear here. The TLS trust and the client identity are the client's
@@ -62,7 +64,8 @@ import kotlin.time.Duration.Companion.minutes
  *     for a staged upgrade (Talos may have recorded the staged image before it failed), an answer that cannot be
  *     read. The write may or may not have happened. Show it as such, never as a success or a failure, and do not
  *     repeat it before looking at the node. A coroutine cancelled while its write is under way leaves the same
- *     uncertainty; the cancellation is rethrown as it is.
+ *     uncertainty; the cancellation is rethrown as it is. So does a client closed while its write is under way, even
+ *     before the request left.
  * - **Following it.** Poll the client's `machineStatus`, every few seconds: the stage goes from `RUNNING` to
  *   `REBOOTING`, `SHUTTING_DOWN` or `UPGRADING`, then the node cannot be reached (`TalosException.Unavailable`,
  *   `TalosException.DeadlineExceeded`), then it is `BOOTING` and finally `RUNNING` and ready again. A shut-down node

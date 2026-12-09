@@ -86,5 +86,10 @@ The reports go to `docs/reviews/`.
   slow, also when it is not followed, because a stalled HTTP/2 stream stalls its connection. A read without gaps of
   a log that is not followed needs either a large buffer (today) or a mode with backpressure and a connection of
   its own.
+- **A write cut short by `close`.** A client closed while a write is under way ends it with `UnknownOutcome`, also
+  when OkHttp refused the call before its request headers left (its executor is shut down); a close during the
+  connect or the TLS handshake is `Unavailable` already. The precise answer: tell a cancellation by `close` before
+  the headers were written from one after, and report the first as `Unavailable` with nothing sent, as a close
+  before the attempt is. That needs an OkHttp event listener on the write's call.
 - **The test matrix:** built; open are the committed results and the generated table (`docs/COMPATIBILITY.md`,
   "Plan", part 2) and whether the gate before a tag becomes a release workflow.
