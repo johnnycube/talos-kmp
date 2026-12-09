@@ -1,9 +1,13 @@
 package io.github.johnnycube.taloskmp.client
 
+import kotlinx.coroutines.runBlocking
 import java.net.ServerSocket
 import java.net.Socket
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.concurrent.thread
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.time.Duration.Companion.seconds
 
 /** The contract of the writer for the client's own writer over FakeApid. */
@@ -51,6 +55,27 @@ class GrpcWriterContractTest : TalosWriterContract() {
                 held.forEach(Socket::close)
                 silent?.close()
             }
+        }
+    }
+
+    /** Beyond the contract, which lets a writer ask more than once: talos-kmp's client asks once per attempt. */
+    @Test
+    fun `the client asks once per attempt`() = runBlocking<Unit> {
+        subject(endpoints = 2, unreachable = 1).use { s ->
+            val asked = CopyOnWriteArrayList<Int>()
+            s.client.writer {
+                asked += it.attempt
+                true
+            }.reboot("n1")
+            assertEquals(listOf(1, 2), asked)
+            val refused = CopyOnWriteArrayList<Int>()
+            assertFailsWith<TalosException.NotSent> {
+                s.client.writer {
+                    refused += it.attempt
+                    false
+                }.reboot("n1")
+            }
+            assertEquals(listOf(1), refused)
         }
     }
 

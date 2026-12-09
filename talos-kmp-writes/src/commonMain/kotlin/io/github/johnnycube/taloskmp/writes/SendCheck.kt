@@ -20,9 +20,15 @@ package io.github.johnnycube.taloskmp.writes
  * There is no grace: a check that turns false between two endpoint attempts stops the write, also when it was true for
  * the first one.
  *
- * It runs on the write's coroutine, synchronously, so it must be quick and must not block. It is not `suspend` on
- * purpose: a check answers yes or no about the request in front of it. It cannot start a login, ask the user or fetch
- * a credential, so a write leaves with the session the client already has, or not at all.
+ * The contract of a check, the same in kube-kmp and talos-kmp: it may be asked more than once per attempt, and from
+ * any thread, so it must be idempotent (the same answer for the same state, whatever it was asked before), free of
+ * side effects (it does not count, log as an action or consume anything when asked), and thread-safe. A write is
+ * sent only if every asking of its attempt said yes. (talos-kmp's own client asks once per attempt, on the write's
+ * coroutine; a check must not rely on that.)
+ *
+ * It runs synchronously, so it must be quick and must not block. It is not `suspend` on purpose: a check answers yes
+ * or no about the request in front of it. It cannot start a login, ask the user or fetch a credential, so a write
+ * leaves with the session the client already has, or not at all.
  *
  * What is left after the check, before the request is on the wire, when the attempt needs a new connection:
  * - the DNS lookup of an endpoint given as a host name, bounded only by the write's own timeout (the call timeout,
@@ -47,7 +53,7 @@ public fun interface SendCheck {
 
     /** The check for callers without a policy of their own. */
     public companion object {
-        /** Allows every write: what the write calls of talos-kmp 0.2.0 did. */
+        /** Allows every write. */
         public val Always: SendCheck = SendCheck { true }
     }
 }
