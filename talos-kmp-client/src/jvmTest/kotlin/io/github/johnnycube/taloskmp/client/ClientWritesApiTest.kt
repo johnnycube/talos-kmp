@@ -51,17 +51,138 @@ class ClientWritesApiTest {
         assertEquals(emptyList(), violations(jvm, klib))
     }
 
+    /** The client's main sources, by file name, and its build file. */
+    private val sources: Map<String, String> = File(
+        System.getProperty("taloskmp.client.srcDir") ?: fail("taloskmp.client.srcDir is not set"),
+    )
+        .walk()
+        .filter { it.isFile && it.extension == "kt" && !it.invariantSeparatorsPath.contains("Test/kotlin/") }
+        .associate { it.name to it.readText() }
+    private val buildFile: String =
+        File(System.getProperty("taloskmp.client.srcDir")!!).resolveSibling("build.gradle.kts").readText()
+
     @Test
     fun theMainCodeOptsInOnlyWhereTheWriterIsBuilt() {
-        val sources = File(System.getProperty("taloskmp.client.srcDir") ?: fail("taloskmp.client.srcDir is not set"))
-        val mentions = sources.walk()
-            .filter { it.isFile && it.extension == "kt" && !it.parentFile.path.contains("Test${File.separator}") }
-            .filterNot { it.invariantSeparatorsPath.contains("Test/kotlin/") }
-            .flatMap { file ->
-                file.readLines().filter { "TalosWriteApi" in it && !it.trimStart().startsWith("*") }.map { "${file.name}: ${it.trim()}" }
-            }
-            .toList()
+        val mentions = sources.flatMap { (name, text) ->
+            text.lines().filter { "TalosWriteApi" in it && !it.trimStart().startsWith("*") }.map { "$name: ${it.trim()}" }
+        }
         assertEquals(OPT_INS, mentions.sorted(), "the mentions of TalosWriteApi in the client's main code")
+        val inBuild = buildFile.lines().map { it.trim() }.filter { "TalosWriteApi" in it && !it.startsWith("//") }
+        assertEquals(listOf("""languageSettings.optIn("io.github.johnnycube.taloskmp.writes.TalosWriteApi")"""), inBuild)
+        assertEquals(emptyList(), BUILD_FORBIDDEN.findAll(buildFile).map { it.value }.toList(), "compiler options in the build file")
+    }
+
+    @Test
+    fun theMainCodeWritesOnlyInTheWriter() {
+        assertEquals(emptyList(), sourceViolations(sources))
+    }
+
+    @Test
+    fun theSourceRulesSeeWhatTheyGuardAgainst() {
+        fun caught(name: String, text: String) = sourceViolations(sources + (name to text)).isNotEmpty()
+
+        fun caughtInClient(code: String): Boolean {
+            val client = sources.getValue("GrpcTalosClient.kt")
+            val at = client.indexOf("    override fun close() {")
+            return sourceViolations(
+                sources + ("GrpcTalosClient.kt" to client.substring(0, at) + code + "\n" + client.substring(at)),
+            ).isNotEmpty()
+        }
+        // The review's SUP: a blocking function that writes through a client of its own, its opt-in error suppressed.
+        val sup = """
+            package io.github.johnnycube.taloskmp.client
+            import kotlinx.coroutines.runBlocking
+            @Suppress("OPT_IN_USAGE_ERROR")
+            public fun rebootBlocking(endpoints: List<TalosEndpoint>, ca: String, node: String): String =
+                runBlocking { TalosClients.create(endpoints, ca, null).use { it.writer().reboot(node).actorId } }
+        """.trimIndent()
+        assertTrue(caught("Maintenance.kt", sup))
+        assertTrue(caught("Maintenance.kt", sup.replace("@Suppress(\"OPT_IN_USAGE_ERROR\")", "")), "runBlocking alone")
+        // The suppression in other spellings: split, through a constant, through an alias, fully qualified, for a file.
+        for (suppression in listOf(
+            "@Suppress(\"OPT_IN_\" + \"USAGE_ERROR\")",
+            "@Suppress(NAME)\nprivate const val NAME = \"OPT_IN_USAGE_ERROR\"",
+            "@Quiet(\"OPT_IN_USAGE\")\ntypealias Quiet = Suppress",
+            "@kotlin.Suppress(\"OPT_IN_USAGE_ERROR\")",
+            "@Suppress(names = [\"DEPRECATION\", \"OPT_IN_USAGE_ERROR\"])",
+            "@Suppress(\"INVISIBLE_REFERENCE\")",
+        )) {
+            assertTrue(
+                caught("Quiet.kt", "package io.github.johnnycube.taloskmp.client\n$suppression\npublic fun quiet(): Int = 1"),
+                suppression,
+            )
+        }
+        assertTrue(caught("Quiet.kt", "@file:Suppress(\"OPT_IN_USAGE_ERROR\")\npackage io.github.johnnycube.taloskmp.client"))
+        // The review's OV: a read overload of GrpcTalosClient that sends Reboot over the raw transport.
+        assertTrue(
+            caughtInClient(
+                "    public suspend fun version(node: String?, fresh: Boolean): String {\n        transports.first().streams.newCall(REBOOT)\n        return \"\"\n    }",
+            ),
+        )
+        assertTrue(
+            caughtInClient(
+                "    private val raw = GrpcMethod(\"/machine.MachineService/Reboot\", RebootRequest.ADAPTER, RebootResponse.ADAPTER)",
+            ),
+        )
+        assertTrue(caughtInClient("    private fun request() = ShutdownRequest(force = true)"))
+        assertTrue(caughtInClient("    private val path = \"/machine.MachineService/Up\" + \"grade\""))
+    }
+
+    /**
+     * Where the client's main code breaks a source rule:
+     * - a suppression other than the allowed ones (each a plain string literal), or any other mention of `Suppress`
+     *   (an alias, an import, a qualified name), or `OPT_IN_` anywhere, also split or through a template;
+     * - the write methods (`REBOOT`, `SHUTDOWN`, `UPGRADE`), their request and response types, their method paths or a
+     *   `GrpcMethod` built anywhere but in GrpcTalosClient's inner class `Writer`, the imports of those types and the
+     *   three method declarations, whose method paths are the only ones of the main code, also split;
+     * - `runBlocking`: the main code never blocks, so no function that is not `suspend` runs a call.
+     */
+    private fun sourceViolations(sources: Map<String, String>): List<String> {
+        val found = mutableListOf<String>()
+        for ((name, text) in sources) {
+            val code = text.lines().map { line ->
+                line.takeUnless { it.trimStart().startsWith("*") || it.trimStart().startsWith("/*") }
+                    ?: ""
+            }
+            val joined = code.joinToString("\n").replace(CONCATENATION, "").replace(TEMPLATE_LITERAL, "$1")
+            if ("OPT_IN_" in joined) found += "$name: OPT_IN_"
+            for (match in Regex("""\bSuppress\b""").findAll(joined)) {
+                val at = match.range.first
+                val start = when {
+                    joined.startsWith("@file:", at - 6) -> at - 6
+                    at >= 1 && joined[at - 1] == '@' -> at - 1
+                    else -> -1
+                }
+                val annotation = if (start < 0) null else SUPPRESS.find(joined, start)?.takeIf { it.range.first == start }
+                val allowed = annotation != null && annotation.groupValues[1].split(',').map { it.trim() }.all { it in SUPPRESSIONS }
+                if (!allowed) found += "$name: ${joined.substring(maxOf(0, at - 20), minOf(joined.length, match.range.last + 40)).trim()}"
+            }
+            val paths = WRITE_PATH.findAll(joined).count()
+            if (paths != if (name == "GrpcTalosClient.kt") 3 else 0) found += "$name: $paths write method paths"
+            val writer = if (name == "GrpcTalosClient.kt") writerLines(code) else IntRange.EMPTY
+            code.forEachIndexed { index, line ->
+                val bare = line.substringBefore("//")
+                if (WRITE_TOKENS.containsMatchIn(bare) && index !in writer &&
+                    !WRITE_DECLARATIONS.matches(bare)
+                ) {
+                    found += "$name:${index + 1}: ${bare.trim()}"
+                }
+                if ("runBlocking" in bare) found += "$name:${index + 1}: ${bare.trim()}"
+            }
+        }
+        return found
+    }
+
+    /** The lines of GrpcTalosClient's inner class Writer, from its header to its closing brace. */
+    private fun writerLines(code: List<String>): IntRange {
+        val start = code.indexOfFirst { "private inner class Writer(" in it }
+        assertTrue(start >= 0, "GrpcTalosClient has no inner class Writer")
+        var depth = 0
+        for (index in start until code.size) {
+            depth += code[index].count { it == '{' } - code[index].count { it == '}' }
+            if (depth == 0 && index > start) return start..index
+        }
+        fail("the inner class Writer does not end")
     }
 
     @Test
@@ -277,6 +398,27 @@ class ClientWritesApiTest {
             "Writer.kt: @TalosWriteApi",
             "Writer.kt: import io.github.johnnycube.taloskmp.writes.TalosWriteApi",
         ).sorted()
+
+        /** The suppressions the client's main code may have, each as a string literal. */
+        val SUPPRESSIONS = setOf("\"DEPRECATION\"")
+        val SUPPRESS = Regex("""@(?:file:)?Suppress\(([^)]*)\)""")
+        val CONCATENATION = Regex(""""\s*\+\s*"""")
+        val TEMPLATE_LITERAL = Regex("""\$\{"([^"]*)"}""")
+        val WRITE_TOKENS =
+            Regex(
+                """\b(REBOOT|SHUTDOWN|UPGRADE)\b|\b(Reboot|Shutdown|Upgrade)(Request|Response)\b|MachineService/(Reboot|Shutdown|Upgrade)\b|\bGrpcMethod\(""",
+            )
+        val WRITE_PATH = Regex("""MachineService/(Reboot|Shutdown|Upgrade)\b""")
+
+        /** What may name the write methods outside the Writer: their imports and the three method declarations. */
+        val WRITE_DECLARATIONS = Regex(
+            """import dev\.talos\.api\.machine\.(Reboot|Shutdown|Upgrade)(Request|Response)|""" +
+                """private val (REBOOT|SHUTDOWN|UPGRADE) = GrpcMethod\("/machine\.MachineService/(Reboot|Shutdown|Upgrade)", """ +
+                """(Reboot|Shutdown|Upgrade)Request\.ADAPTER, (Reboot|Shutdown|Upgrade)Response\.ADAPTER\)""",
+        )
+
+        /** Compiler options the client's build file must not set for its main code. */
+        val BUILD_FORBIDDEN = Regex("""OPT_IN|-opt-in|freeCompilerArgs|-Xsuppress|-Xwarning-level|-Xdont-warn""")
 
         /** A writes type in a JVM signature: the writes package, or the two value types it keeps in the client package. */
         val WRITES_JVM = Regex("$WRITES/|$CLIENT/(RebootMode|WriteAccepted)\\b")
