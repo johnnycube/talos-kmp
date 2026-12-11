@@ -84,6 +84,23 @@ class HostnameCheckTest {
     }
 
     @Test
+    fun `an address of a certificate is read as a literal, never looked up`() {
+        // As the JDK and Bouncy Castle write them.
+        assertEquals("127.0.0.1", TalosTls.ipSanText("127.0.0.1"))
+        assertEquals("::1", TalosTls.ipSanText("0:0:0:0:0:0:0:1"))
+        assertEquals("fd00::1", TalosTls.ipSanText("FD00:0:0:0:0:0:0:1"))
+        assertEquals("fd00::1", TalosTls.ipSanText("fd00::1"))
+        assertEquals("::", TalosTls.ipSanText("::"))
+        // Anything else is shown as it is, never resolved: an address with its mask, which the JDK's certificates
+        // give for an 8-byte entry, and a name, which a lookup would turn into an address.
+        val notLiterals = listOf(
+            "10.0.0.0/255.0.0.0", "localhost", "apid.example", "256.1.1.1", "1.2.3",
+            "1::2::3", ":1", "1:2:3:4:5:6:7:8:9", "12345::1", "::ffff:10.0.0.1",
+        )
+        for (text in notLiterals) assertEquals(text, TalosTls.ipSanText(text), text)
+    }
+
+    @Test
     fun `a mismatch is reported alone or beside an unreachable address`() {
         val refusal = HostNotNamedException("h", listOf("apid.example"))
         assertSame(refusal, TalosTls.hostNotNamed(refusal))

@@ -217,12 +217,44 @@ internal class TalosTls(caPem: String, identity: TalosIdentity?) {
                 val value = name.getOrNull(1) as? String ?: return@mapNotNull null
                 when (name.getOrNull(0)) {
                     DNS_NAME -> value
-                    // The JDK writes an address in full ("0:0:0:0:0:0:0:1"); a literal is parsed without a lookup.
-                    IP_ADDRESS -> runCatching { ipText(java.net.InetAddress.getByName(value).address.toByteString()) }.getOrNull()
+                    IP_ADDRESS -> ipSanText(value)
                     else -> null
                 }
             }.filter { it.length <= MAX_NAME_LENGTH }.take(MAX_CERTIFICATE_NAMES).toList()
         }
+
+        /**
+         * An IP address of a certificate as RFC 5952 text, read as a literal only: dotted IPv4, or IPv6 as eight groups
+         * with at most one `::`, which is how the JDK ("0:0:0:0:0:0:0:1") and Bouncy Castle write them. Anything else,
+         * such as the "address/mask" the JDK gives for an 8-byte entry or an IPv6 address with an IPv4 tail, is
+         * returned as it is. Never through `InetAddress.getByName`, which would look up a text that is no literal:
+         * the name check must not reach DNS.
+         */
+        fun ipSanText(value: String): String = ipLiteral(value)?.let { ipText(it.toByteString()) } ?: value
+
+        private fun ipLiteral(text: String): ByteArray? {
+            if (IPV4.matches(text)) {
+                val parts = text.split('.').map(String::toInt)
+                return if (parts.all { it <= 255 }) ByteArray(4) { parts[it].toByte() } else null
+            }
+            if (':' !in text || text.any { it !in "0123456789abcdefABCDEF:" }) return null
+            val halves = text.split("::")
+            if (halves.size > 2) return null
+            fun groups(part: String): List<Int>? {
+                if (part.isEmpty()) return emptyList()
+                return part.split(':').map { group -> if (group.length in 1..4) group.toInt(16) else return null }
+            }
+            val head = groups(halves[0]) ?: return null
+            val tail = if (halves.size == 2) groups(halves[1]) ?: return null else emptyList()
+            val all = when {
+                halves.size == 1 && head.size == 8 -> head
+                halves.size == 2 && head.size + tail.size <= 7 -> head + List(8 - head.size - tail.size) { 0 } + tail
+                else -> return null
+            }
+            return ByteArray(16) { (all[it / 2] shr (if (it % 2 == 0) 8 else 0)).toByte() }
+        }
+
+        private val IPV4 = Regex("""\d{1,3}(\.\d{1,3}){3}""")
 
         private const val DNS_NAME = 2
         private const val IP_ADDRESS = 7
