@@ -35,7 +35,8 @@ public class Talosconfig(
         public const val MAX_SIZE: Int = 1 shl 20
 
         /**
-         * Parses a talosconfig. The certificates and the key are decoded from base64 to PEM text.
+         * Parses a talosconfig. The certificates and the key are decoded from base64 to PEM text. Of a context's
+         * `auth`, only which methods it names is read ([TalosContext.signIn]); its `cluster` is kept as it is.
          *
          * @throws TalosconfigException on malformed YAML, a wrong type or bad base64. Messages never quote the input.
          */
@@ -77,8 +78,32 @@ public class Talosconfig(
                 caPem = pem(map["ca"], "$name.ca"),
                 certificatePem = pem(map["crt"], "$name.crt"),
                 privateKeyPem = pem(map["key"], "$name.key"),
+                signIn = signIn(map["auth"], "$name.auth"),
+                cluster = stringOrNull(map["cluster"], "$name.cluster")?.takeIf { it.isNotEmpty() },
             )
         }
+
+        /**
+         * How a context signs in, from the keys of its `auth` mapping alone. Nothing below them is read: the identity
+         * of SideroV1 is an e-mail address and basic has a password, and neither is kept or quoted anywhere.
+         */
+        private fun signIn(value: Any?, field: String): TalosSignIn {
+            val auth = when (value) {
+                null -> return TalosSignIn.NONE
+                is Map<*, *> -> value
+                else -> throw TalosconfigException("$field is not a mapping")
+            }
+            val methods = auth.keys.map { it as? String ?: throw TalosconfigException("$field has a key that is not a string") }
+            return when {
+                methods.isEmpty() -> TalosSignIn.NONE
+                SIDERO_V1 in methods -> TalosSignIn.SIDERO_V1
+                BASIC in methods -> TalosSignIn.BASIC
+                else -> TalosSignIn.OTHER
+            }
+        }
+
+        private const val SIDERO_V1 = "siderov1"
+        private const val BASIC = "basic"
 
         private fun stringOrNull(value: Any?, field: String): String? = when (value) {
             null -> null
@@ -111,11 +136,15 @@ public class Talosconfig(
 /**
  * One context of a [Talosconfig].
  *
- * [privateKeyPem] is secret; [toString] leaves it out.
+ * [privateKeyPem] is secret; [toString] leaves it out. Of the context's `auth`, only the kind is kept ([signIn]): no
+ * identity, user name or password is read.
  */
 public class TalosContext(
     public val name: String,
-    /** Addresses `talosctl` connects to, as `host` or `host:port` (port 50000 when absent). */
+    /**
+     * Addresses `talosctl` connects to, as written: `host`, `host:port` (port 50000 when absent) or a URL,
+     * `https://host[:port]`.
+     */
     public val endpoints: List<String>,
     /** Default target nodes; empty means the endpoint itself answers. */
     public val nodes: List<String>,
@@ -125,10 +154,52 @@ public class TalosContext(
     public val certificatePem: String?,
     /** The client key, PEM. */
     public val privateKeyPem: String?,
+    /**
+     * How the context signs in besides a client certificate, from its `auth` key: [TalosSignIn.NONE] for a context
+     * without one, which is every context `talosctl gen config` or `talosctl config new` writes.
+     */
+    public val signIn: TalosSignIn = TalosSignIn.NONE,
+    /**
+     * The cluster the context names (`cluster`), for a proxy that serves several clusters behind one endpoint, which
+     * is what Omni does; null when it names none or an empty one. Not secret.
+     */
+    public val cluster: String? = null,
 ) {
+    /** The constructor of 0.3, kept for code compiled against it. */
+    @Deprecated("Kept for binary compatibility", level = DeprecationLevel.HIDDEN)
+    public constructor(
+        name: String,
+        endpoints: List<String>,
+        nodes: List<String>,
+        caPem: String?,
+        certificatePem: String?,
+        privateKeyPem: String?,
+    ) : this(name, endpoints, nodes, caPem, certificatePem, privateKeyPem, TalosSignIn.NONE, null)
+
     override fun toString(): String =
         "TalosContext(name=$name, endpoints=$endpoints, nodes=$nodes, ca=${caPem != null}, crt=${certificatePem != null}, " +
-            "key=${if (privateKeyPem != null) "<redacted>" else "none"})"
+            "key=${if (privateKeyPem != null) "<redacted>" else "none"}, signIn=$signIn, cluster=$cluster)"
+}
+
+/**
+ * How a talosconfig context signs in besides, or instead of, a client certificate: the keys of its `auth` mapping.
+ * Only the kind; the identity and any password are never read. A new kind goes last.
+ */
+public enum class TalosSignIn {
+    /** No `auth`, or an empty one: the client certificate alone, the way of a talosconfig `talosctl` makes. */
+    NONE,
+
+    /**
+     * `auth.siderov1`: requests signed with a key registered through a browser login, the way of Omni. Talos's own
+     * apid does not take it. Also when `auth` has other keys besides.
+     */
+    SIDERO_V1,
+
+    /** `auth.basic`: a user name and password, without `siderov1`. */
+    BASIC,
+
+    /** `auth` with keys that are neither `siderov1` nor `basic`, which `talosctl` 1.12 to 1.14 do not know. */
+    OTHER,
 }
 
 /** A talosconfig that cannot be used. The message never contains input text. */

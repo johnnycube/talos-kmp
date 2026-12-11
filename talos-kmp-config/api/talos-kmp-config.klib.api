@@ -6,13 +6,29 @@
 // - Show declarations: true
 
 // Library unique name: <io.github.johnnycube:talos-kmp-config>
+final enum class io.github.johnnycube.taloskmp.config/TalosSignIn : kotlin/Enum<io.github.johnnycube.taloskmp.config/TalosSignIn> { // io.github.johnnycube.taloskmp.config/TalosSignIn|null[0]
+    enum entry BASIC // io.github.johnnycube.taloskmp.config/TalosSignIn.BASIC|null[0]
+    enum entry NONE // io.github.johnnycube.taloskmp.config/TalosSignIn.NONE|null[0]
+    enum entry OTHER // io.github.johnnycube.taloskmp.config/TalosSignIn.OTHER|null[0]
+    enum entry SIDERO_V1 // io.github.johnnycube.taloskmp.config/TalosSignIn.SIDERO_V1|null[0]
+
+    final val entries // io.github.johnnycube.taloskmp.config/TalosSignIn.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<io.github.johnnycube.taloskmp.config/TalosSignIn> // io.github.johnnycube.taloskmp.config/TalosSignIn.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): io.github.johnnycube.taloskmp.config/TalosSignIn // io.github.johnnycube.taloskmp.config/TalosSignIn.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<io.github.johnnycube.taloskmp.config/TalosSignIn> // io.github.johnnycube.taloskmp.config/TalosSignIn.values|values#static(){}[0]
+}
+
 final class io.github.johnnycube.taloskmp.config/TalosContext { // io.github.johnnycube.taloskmp.config/TalosContext|null[0]
     constructor <init>(kotlin/String, kotlin.collections/List<kotlin/String>, kotlin.collections/List<kotlin/String>, kotlin/String?, kotlin/String?, kotlin/String?) // io.github.johnnycube.taloskmp.config/TalosContext.<init>|<init>(kotlin.String;kotlin.collections.List<kotlin.String>;kotlin.collections.List<kotlin.String>;kotlin.String?;kotlin.String?;kotlin.String?){}[0]
+    constructor <init>(kotlin/String, kotlin.collections/List<kotlin/String>, kotlin.collections/List<kotlin/String>, kotlin/String?, kotlin/String?, kotlin/String?, io.github.johnnycube.taloskmp.config/TalosSignIn = ..., kotlin/String? = ...) // io.github.johnnycube.taloskmp.config/TalosContext.<init>|<init>(kotlin.String;kotlin.collections.List<kotlin.String>;kotlin.collections.List<kotlin.String>;kotlin.String?;kotlin.String?;kotlin.String?;io.github.johnnycube.taloskmp.config.TalosSignIn;kotlin.String?){}[0]
 
     final val caPem // io.github.johnnycube.taloskmp.config/TalosContext.caPem|{}caPem[0]
         final fun <get-caPem>(): kotlin/String? // io.github.johnnycube.taloskmp.config/TalosContext.caPem.<get-caPem>|<get-caPem>(){}[0]
     final val certificatePem // io.github.johnnycube.taloskmp.config/TalosContext.certificatePem|{}certificatePem[0]
         final fun <get-certificatePem>(): kotlin/String? // io.github.johnnycube.taloskmp.config/TalosContext.certificatePem.<get-certificatePem>|<get-certificatePem>(){}[0]
+    final val cluster // io.github.johnnycube.taloskmp.config/TalosContext.cluster|{}cluster[0]
+        final fun <get-cluster>(): kotlin/String? // io.github.johnnycube.taloskmp.config/TalosContext.cluster.<get-cluster>|<get-cluster>(){}[0]
     final val endpoints // io.github.johnnycube.taloskmp.config/TalosContext.endpoints|{}endpoints[0]
         final fun <get-endpoints>(): kotlin.collections/List<kotlin/String> // io.github.johnnycube.taloskmp.config/TalosContext.endpoints.<get-endpoints>|<get-endpoints>(){}[0]
     final val name // io.github.johnnycube.taloskmp.config/TalosContext.name|{}name[0]
@@ -21,6 +37,8 @@ final class io.github.johnnycube.taloskmp.config/TalosContext { // io.github.joh
         final fun <get-nodes>(): kotlin.collections/List<kotlin/String> // io.github.johnnycube.taloskmp.config/TalosContext.nodes.<get-nodes>|<get-nodes>(){}[0]
     final val privateKeyPem // io.github.johnnycube.taloskmp.config/TalosContext.privateKeyPem|{}privateKeyPem[0]
         final fun <get-privateKeyPem>(): kotlin/String? // io.github.johnnycube.taloskmp.config/TalosContext.privateKeyPem.<get-privateKeyPem>|<get-privateKeyPem>(){}[0]
+    final val signIn // io.github.johnnycube.taloskmp.config/TalosContext.signIn|{}signIn[0]
+        final fun <get-signIn>(): io.github.johnnycube.taloskmp.config/TalosSignIn // io.github.johnnycube.taloskmp.config/TalosContext.signIn.<get-signIn>|<get-signIn>(){}[0]
 
     final fun toString(): kotlin/String // io.github.johnnycube.taloskmp.config/TalosContext.toString|toString(){}[0]
 }
