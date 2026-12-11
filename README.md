@@ -260,9 +260,10 @@ sent, and the call moves on to the next endpoint.
 Only a client certificate signs in. A talosconfig context with `auth` (`TalosContext.signIn` other than `NONE`: the
 SideroV1 keys of Omni, `basic` or a method `talosctl` does not know) has no CA, certificate or key this client could
 use; check `signIn` to say why instead of "no certificate". `TalosEndpoint.parse` reads `host`, `host:port`, an IPv6
-literal with or without brackets, and each of them as `https://` URL (`writtenAsUrl`). A URL without a port is
-dialled at 50000, where `talosctl` dials 443: show the address dialled (`TalosEndpoint.toString`). See
-[docs/COMPATIBILITY.md](docs/COMPATIBILITY.md), "What `talosctl` does that the library does not".
+literal with or without brackets, and each of them as `https://` URL (`writtenAsUrl`). As in `talosctl`, a port that
+is not given is 443 in a URL and 50000 otherwise; show the address dialled (`TalosEndpoint.toString`). A URL endpoint
+speaks the same mutual TLS with the context's CA. See [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md), "What
+`talosctl` does".
 
 A client follows the system's proxy settings, as `talosctl` follows `HTTPS_PROXY`: Java's default `ProxySelector`
 when the client is built, on Android the network's proxy (a Wi-Fi proxy, or the local proxy Android runs for a PAC

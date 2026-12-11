@@ -5,6 +5,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -16,7 +17,7 @@ class TalosEndpointTest {
         assertEquals(TalosEndpoint("fd00::1", 50000), TalosEndpoint.parse("[fd00::1]"))
         assertEquals(TalosEndpoint("fd00::1", 443), TalosEndpoint.parse("[fd00::1]:443"))
         assertEquals(TalosEndpoint("fd00::1", 50000), TalosEndpoint.parse("fd00::1"))
-        assertEquals(TalosEndpoint("h", 50000), TalosEndpoint.parse("https://h/"))
+        assertEquals(TalosEndpoint("h", 443), TalosEndpoint.parse("https://h/"))
         assertEquals("https://[fd00::1]:50000/", TalosEndpoint("fd00::1").baseUrl)
     }
 
@@ -24,11 +25,6 @@ class TalosEndpointTest {
     fun keepsWhetherTheTextWasAUrl() {
         val url = TalosEndpoint.parse("https://talos.example")
         assertTrue(url.writtenAsUrl)
-        // Dialled as before: the default port of apid, not the 443 of https.
-        assertEquals("talos.example:50000", url.toString())
-        assertEquals("https://talos.example:50000/", url.baseUrl)
-        assertEquals(TalosEndpoint("talos.example"), url)
-        assertEquals(TalosEndpoint("talos.example").hashCode(), url.hashCode())
         assertTrue(TalosEndpoint.parse("https://[fd00::1]:443/").writtenAsUrl)
         assertEquals(TalosEndpoint("fd00::1", 443), TalosEndpoint.parse("https://[fd00::1]:443/"))
         assertTrue(TalosEndpoint.parse("  https://h:50001  ").writtenAsUrl)
@@ -39,8 +35,34 @@ class TalosEndpointTest {
     }
 
     @Test
+    fun aUrlWithoutAPortIsDialledAt443AsTalosctlDoesIt() {
+        val url = TalosEndpoint.parse("https://talos.example")
+        assertEquals(443, url.port)
+        // toString is the address dialled.
+        assertEquals("talos.example:443", url.toString())
+        assertEquals("https://talos.example:443/", url.baseUrl)
+        // Equal to every endpoint that dials the same address, whichever way it was written.
+        assertEquals(TalosEndpoint("talos.example", 443), url)
+        assertEquals(TalosEndpoint("talos.example", 443).hashCode(), url.hashCode())
+        assertEquals(TalosEndpoint.parse("talos.example:443"), url)
+        assertNotEquals(TalosEndpoint.parse("talos.example"), url)
+        assertEquals(TalosEndpoint("fd00::1", 443), TalosEndpoint.parse("https://[fd00::1]"))
+        assertEquals("[fd00::1]:443", TalosEndpoint.parse("https://[fd00::1]/").toString())
+        assertEquals(TalosEndpoint("fd00::1", 443), TalosEndpoint.parse("https://fd00::1"))
+        assertEquals(TalosEndpoint("10.0.0.1", 443), TalosEndpoint.parse(" https://10.0.0.1/ "))
+        // A port in the URL is the port dialled.
+        assertEquals(TalosEndpoint("talos.example", 50000), TalosEndpoint.parse("https://talos.example:50000"))
+        assertEquals(TalosEndpoint("talos.example", 8443), TalosEndpoint.parse("https://talos.example:8443/"))
+        // Without the scheme nothing changes: 50000 unless given.
+        assertEquals(50000, TalosEndpoint.parse("talos.example").port)
+        assertEquals(50000, TalosEndpoint.parse("[fd00::1]").port)
+        assertEquals(50000, TalosEndpoint.parse("fd00::1").port)
+        assertEquals(50001, TalosEndpoint.parse("talos.example:50001").port)
+    }
+
+    @Test
     fun refusesWhatIsNoEndpoint() {
-        for (bad in listOf("", "h:x", "h:0", "h:70000", "[fd00::1", "a b", "h/x", "user@h")) {
+        for (bad in listOf("", "h:x", "h:0", "h:70000", "[fd00::1", "a b", "h/x", "user@h", "https://", "https://h:x", "https://h/x")) {
             assertFailsWith<IllegalArgumentException>(bad) { TalosEndpoint.parse(bad) }
         }
     }

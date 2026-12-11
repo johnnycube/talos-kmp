@@ -1,7 +1,8 @@
 package io.github.johnnycube.taloskmp.client
 
 /**
- * An address of the Talos API: a host name or IP literal and a port (50000 unless given).
+ * An address of the Talos API: a host name or IP literal and a port (50000 unless given; 443 for a URL that names
+ * none, see [parse]).
  *
  * Two endpoints are equal when they dial the same address: [writtenAsUrl] is how the talosconfig wrote it, not part of
  * the address.
@@ -10,10 +11,10 @@ public class TalosEndpoint private constructor(
     public val host: String,
     public val port: Int,
     /**
-     * Whether [parse] read it from a URL, `https://host[:port]`. Such an endpoint is dialled like any other, at
-     * [port], which is 50000 when the URL names none, not the 443 of https: show the address dialled ([toString]) so
-     * that the change is not silent. `talosctl` 1.12 to 1.14 dial such a URL at 443 (it is the form of Omni's
-     * endpoints), see "What `talosctl` does that the library does not" in `docs/COMPATIBILITY.md`.
+     * Whether [parse] read it from a URL, `https://host[:port]`. Such an endpoint is dialled at [port], which is 443
+     * when the URL names none, as `talosctl` 1.12 to 1.14 dial it (see "What `talosctl` does" in
+     * `docs/COMPATIBILITY.md`); a plain `host` is dialled at 50000. Show the address dialled ([toString]), so that
+     * neither port is a surprise. The connection is the same either way: mutual TLS with the context's CA alone.
      */
     public val writtenAsUrl: Boolean,
 ) {
@@ -39,28 +40,33 @@ public class TalosEndpoint private constructor(
 
         /**
          * Parses `host`, `host:port`, `[v6]` or `[v6]:port`, the forms a talosconfig's endpoints use, each also as a
-         * URL, `https://host[:port]` ([writtenAsUrl]), whose port is 50000 when it names none.
+         * URL, `https://host[:port]` ([writtenAsUrl]). As in `talosctl`, a port that is not given is 443 in a URL and
+         * [DEFAULT_PORT], 50000, otherwise.
          */
         public fun parse(text: String): TalosEndpoint {
             val trimmed = text.trim()
             val url = trimmed.startsWith(HTTPS)
             val value = trimmed.removePrefix(HTTPS).trimEnd('/')
+            val defaultPort = if (url) URL_DEFAULT_PORT else DEFAULT_PORT
             require(value.isNotEmpty()) { "empty Talos endpoint" }
             if (value.startsWith("[")) {
                 val close = value.indexOf(']')
                 require(close > 1) { "invalid Talos endpoint \"$text\"" }
                 val rest = value.substring(close + 1)
-                val port = if (rest.isEmpty()) DEFAULT_PORT else rest.removePrefix(":").toIntOrNull() ?: invalid(text)
+                val port = if (rest.isEmpty()) defaultPort else rest.removePrefix(":").toIntOrNull() ?: invalid(text)
                 return TalosEndpoint(value.substring(1, close), port, url)
             }
             return when (value.count { it == ':' }) {
-                0 -> TalosEndpoint(value, DEFAULT_PORT, url)
+                0 -> TalosEndpoint(value, defaultPort, url)
                 1 -> TalosEndpoint(value.substringBefore(':'), value.substringAfter(':').toIntOrNull() ?: invalid(text), url)
-                else -> TalosEndpoint(value, DEFAULT_PORT, url) // a bare IPv6 literal
+                else -> TalosEndpoint(value, defaultPort, url) // a bare IPv6 literal
             }
         }
 
         private const val HTTPS = "https://"
+
+        /** The port of a URL endpoint that names none: https's, as `talosctl` dials it. */
+        private const val URL_DEFAULT_PORT = 443
 
         private fun invalid(text: String): Nothing = throw IllegalArgumentException("invalid Talos endpoint \"$text\"")
     }

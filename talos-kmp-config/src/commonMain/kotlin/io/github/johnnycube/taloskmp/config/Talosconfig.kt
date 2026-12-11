@@ -143,7 +143,7 @@ public class TalosContext(
     public val name: String,
     /**
      * Addresses `talosctl` connects to, as written: `host`, `host:port` (port 50000 when absent) or a URL,
-     * `https://host[:port]`.
+     * `https://host[:port]` (port 443 when absent).
      */
     public val endpoints: List<String>,
     /** Default target nodes; empty means the endpoint itself answers. */
