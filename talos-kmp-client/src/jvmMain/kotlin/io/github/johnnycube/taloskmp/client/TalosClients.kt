@@ -37,7 +37,8 @@ public object TalosClients {
      * and port, OkHttp's `Host`, `Proxy-Connection` and `User-Agent` lines and nothing else, and resolves the host
      * itself; the TLS connection runs through the tunnel and ends at apid, so the proxy sees neither a request nor
      * the client certificate (TLS 1.3 encrypts it). A proxy that asks for credentials, or refuses the tunnel, makes the endpoint
-     * [TalosException.Unavailable], with nothing sent; the client has no proxy credentials and asks for none.
+     * [TalosException.Unavailable], with nothing sent; the client has no proxy credentials and asks for none. A SOCKS
+     * proxy the selector names is followed too: OkHttp connects through it, and the TLS connection again ends at apid.
      *
      * The client pings every connection that lives that long every six minutes (HTTP/2 keepalive) and fails the calls
      * on one that does not answer: a connection that died without a word ends its followed streams within about 12
@@ -115,8 +116,10 @@ public object TalosClients {
                     chain.proceed(chain.request().newBuilder().tag(RequestReached::class.java, reached).build())
                 } catch (e: IOException) {
                     if (TalosTls.isVersionRefused(e)) throw TlsVersionRefusedException(e)
-                    // Checked after the handshake, before the request: nothing was sent.
-                    if (TalosTls.isHostNotNamed(e)) throw ServerNameRefusedException(e)
+                    // Checked after the handshake, before the request: nothing was sent. Only then is it this failure.
+                    if (!reached.value) {
+                        TalosTls.hostNotNamed(e)?.let { throw ServerNameRefusedException(it.certificateNames, e) }
+                    }
                     if (!reached.value) throw RequestNotSentException(e)
                     throw e
                 }

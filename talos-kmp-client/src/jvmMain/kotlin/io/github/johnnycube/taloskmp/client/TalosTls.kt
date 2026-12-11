@@ -3,6 +3,7 @@ package io.github.johnnycube.taloskmp.client
 import io.github.johnnycube.taloskmp.writes.ConnectionTrust
 import io.github.johnnycube.taloskmp.writes.TrustKind
 import okhttp3.internal.tls.OkHostnameVerifier
+import okio.ByteString.Companion.toByteString
 import org.bouncycastle.asn1.pkcs.PrivateKeyInfo
 import org.bouncycastle.cert.X509CertificateHolder
 import org.bouncycastle.jcajce.util.DefaultJcaJceHelper
@@ -21,12 +22,15 @@ import java.security.KeyStore
 import java.security.MessageDigest
 import java.security.PrivateKey
 import java.security.SecureRandom
+import java.security.cert.CertPathValidatorException
+import java.security.cert.CertificateException
 import java.security.cert.CertificateFactory
 import java.security.cert.X509Certificate
 import java.security.spec.PKCS8EncodedKeySpec
 import javax.net.ssl.HostnameVerifier
 import javax.net.ssl.KeyManager
 import javax.net.ssl.SSLContext
+import javax.net.ssl.SSLException
 import javax.net.ssl.SSLPeerUnverifiedException
 import javax.net.ssl.SSLSession
 import javax.net.ssl.SSLSocket
@@ -181,24 +185,71 @@ internal class TalosTls(caPem: String, identity: TalosIdentity?) {
          * OkHttp's own hostname check, unchanged, except that a server whose certificate does not name the host
          * throws [HostNotNamedException] where OkHttp's answers false: the client can then tell this failure from
          * the others by its type instead of OkHttp's message. OkHttp treats the exception as its own refusal, an
-         * `SSLPeerUnverifiedException`: the connection is closed and not retried. (A verifier other than OkHttp's own
-         * also keeps OkHttp from sharing one HTTP/2 connection between two endpoints at the same address, which the
-         * client never wanted.)
+         * `SSLPeerUnverifiedException`: the connection is closed and not retried. OkHttp checks the name only after
+         * the handshake, in which the trust manager has checked the chain. (A verifier other than OkHttp's own also
+         * keeps OkHttp from sharing one HTTP/2 connection between two endpoints at the same address, which the client
+         * never wanted.)
          */
         val HOSTNAME_VERIFIER: HostnameVerifier = HostnameVerifier { host, session: SSLSession ->
-            if (!OkHostnameVerifier.verify(host, session)) throw HostNotNamedException(host)
+            if (!OkHostnameVerifier.verify(host, session)) throw HostNotNamedException(host, certificateNames(session))
             true
         }
 
-        /** Whether [failure] is, or comes from, [HostNotNamedException]: the certificate does not name the host. */
-        fun isHostNotNamed(failure: Throwable): Boolean {
+        /** At most this many names of a certificate go into a [HostNotNamedException]. */
+        private const val MAX_CERTIFICATE_NAMES = 16
+
+        /**
+         * The DNS names and IP addresses of the peer certificate's subject alternative names, in its order, at most
+         * [MAX_CERTIFICATE_NAMES]; IP addresses as RFC 5952 text. Empty when there are none or they cannot be read.
+         */
+        private fun certificateNames(session: SSLSession): List<String> {
+            val certificate = try {
+                session.peerCertificates.firstOrNull() as? X509Certificate
+            } catch (_: SSLPeerUnverifiedException) {
+                null
+            } ?: return emptyList()
+            val names = try {
+                certificate.subjectAlternativeNames
+            } catch (_: java.security.cert.CertificateParsingException) {
+                null
+            } ?: return emptyList()
+            return names.asSequence().mapNotNull { name ->
+                val value = name.getOrNull(1) as? String ?: return@mapNotNull null
+                when (name.getOrNull(0)) {
+                    DNS_NAME -> value
+                    // The JDK writes an address in full ("0:0:0:0:0:0:0:1"); a literal is parsed without a lookup.
+                    IP_ADDRESS -> runCatching { ipText(java.net.InetAddress.getByName(value).address.toByteString()) }.getOrNull()
+                    else -> null
+                }
+            }.filter { it.length <= MAX_NAME_LENGTH }.take(MAX_CERTIFICATE_NAMES).toList()
+        }
+
+        private const val DNS_NAME = 2
+        private const val IP_ADDRESS = 7
+        private const val MAX_NAME_LENGTH = 253
+
+        /**
+         * The [HostNotNamedException] in [failure], when that is the failure to report: one whose certificate does
+         * not name the host, and no other TLS failure besides. A host with several addresses fails at each, and
+         * OkHttp throws the first failure with the others suppressed, so the tree is searched. When another address
+         * failed in TLS, a certificate of another CA above all, that failure must not hide behind the mismatch: null
+         * then, and the call reports a plain `Unavailable`. Null too when there is no mismatch.
+         */
+        fun hostNotNamed(failure: Throwable): HostNotNamedException? {
             val seen = mutableSetOf<Throwable>()
-            fun visit(e: Throwable?): Boolean {
-                if (e == null || !seen.add(e)) return false
-                // A host with several addresses: the failure of one may be suppressed under that of another.
-                return e is HostNotNamedException || visit(e.cause) || e.suppressed.any(::visit)
+            var found: HostNotNamedException? = null
+            var otherTls = false
+            fun visit(e: Throwable?) {
+                if (e == null || !seen.add(e)) return
+                when (e) {
+                    is HostNotNamedException -> if (found == null) found = e
+                    is SSLException, is CertificateException, is CertPathValidatorException -> otherTls = true
+                }
+                visit(e.cause)
+                e.suppressed.forEach(::visit)
             }
-            return visit(failure)
+            visit(failure)
+            return found.takeUnless { otherTls }
         }
 
         /** Whether the platform providers offer what a TLS 1.3 handshake with Talos needs besides the cipher. */
@@ -213,5 +264,9 @@ internal class TalosTls(caPem: String, identity: TalosIdentity?) {
     }
 }
 
-/** The certificate of the server does not name [host], the host the client dialled. */
-internal class HostNotNamedException(val host: String) : SSLPeerUnverifiedException("the certificate does not name $host")
+/**
+ * The certificate of the server does not name [host], the host the client dialled; [certificateNames] are the names
+ * it has (see `TalosTls.HOSTNAME_VERIFIER`).
+ */
+internal class HostNotNamedException(val host: String, val certificateNames: List<String>) :
+    SSLPeerUnverifiedException("the certificate does not name $host")

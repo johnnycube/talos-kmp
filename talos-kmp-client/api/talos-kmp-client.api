@@ -523,8 +523,9 @@ public final class io/github/johnnycube/taloskmp/client/TalosException$Protocol 
 }
 
 public final class io/github/johnnycube/taloskmp/client/TalosException$ServerNameMismatch : io/github/johnnycube/taloskmp/client/TalosException$Unavailable {
-	public fun <init> (Lio/github/johnnycube/taloskmp/client/TalosEndpoint;Ljava/lang/String;Ljava/lang/Throwable;)V
-	public synthetic fun <init> (Lio/github/johnnycube/taloskmp/client/TalosEndpoint;Ljava/lang/String;Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lio/github/johnnycube/taloskmp/client/TalosEndpoint;Ljava/util/List;Ljava/lang/String;Ljava/lang/Throwable;)V
+	public synthetic fun <init> (Lio/github/johnnycube/taloskmp/client/TalosEndpoint;Ljava/util/List;Ljava/lang/String;Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getCertificateNames ()Ljava/util/List;
 	public final fun getEndpoint ()Lio/github/johnnycube/taloskmp/client/TalosEndpoint;
 }
 

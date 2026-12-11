@@ -985,17 +985,26 @@ private fun IOException.isNotSent(): Boolean =
 private fun IOException.isTlsVersionRefused(): Boolean =
     generateSequence<Throwable>(this) { it.cause }.take(MAX_CAUSES).any { it is TlsVersionRefusedException }
 
-/** Whether the transport says that the server's certificate does not name the host dialled. */
-private fun IOException.isServerNameRefused(): Boolean =
-    generateSequence<Throwable>(this) { it.cause }.take(MAX_CAUSES).any { it is ServerNameRefusedException }
+/**
+ * Whether the transport says that the server's certificate does not name the host dialled. It says so only for a call
+ * whose request did not leave: a write may move on.
+ */
+private fun IOException.isServerNameRefused(): Boolean = serverNameRefusal() != null
+
+private fun IOException.serverNameRefusal(): ServerNameRefusedException? =
+    generateSequence<Throwable>(this) { it.cause }.take(MAX_CAUSES).filterIsInstance<ServerNameRefusedException>().firstOrNull()
 
 private const val MAX_CAUSES = 16
 
 private fun tlsVersionUnsupported(endpoint: TalosEndpoint, cause: IOException) =
     TalosException.TlsVersionUnsupported("$endpoint does not speak TLS 1.3, the only version this client accepts", cause)
 
-private fun serverNameMismatch(endpoint: TalosEndpoint, cause: IOException) =
-    TalosException.ServerNameMismatch(endpoint, "the certificate of $endpoint does not name ${endpoint.host}", cause)
+private fun serverNameMismatch(endpoint: TalosEndpoint, cause: IOException): TalosException.ServerNameMismatch {
+    val names = cause.serverNameRefusal()?.certificateNames.orEmpty()
+    val has = if (names.isEmpty()) "no host" else names.joinToString(", ")
+    val message = "the certificate of $endpoint does not name ${endpoint.host}; it names $has"
+    return TalosException.ServerNameMismatch(endpoint, names, message, cause)
+}
 
 /**
  * The failure to report when no endpoint answered, with those of the other endpoints as suppressed exceptions: an

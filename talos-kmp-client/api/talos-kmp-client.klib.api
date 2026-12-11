@@ -686,8 +686,10 @@ sealed class io.github.johnnycube.taloskmp.client/TalosException : kotlin/Except
     }
 
     final class ServerNameMismatch : io.github.johnnycube.taloskmp.client/TalosException.Unavailable { // io.github.johnnycube.taloskmp.client/TalosException.ServerNameMismatch|null[0]
-        constructor <init>(io.github.johnnycube.taloskmp.client/TalosEndpoint, kotlin/String, kotlin/Throwable? = ...) // io.github.johnnycube.taloskmp.client/TalosException.ServerNameMismatch.<init>|<init>(io.github.johnnycube.taloskmp.client.TalosEndpoint;kotlin.String;kotlin.Throwable?){}[0]
+        constructor <init>(io.github.johnnycube.taloskmp.client/TalosEndpoint, kotlin.collections/List<kotlin/String>, kotlin/String, kotlin/Throwable? = ...) // io.github.johnnycube.taloskmp.client/TalosException.ServerNameMismatch.<init>|<init>(io.github.johnnycube.taloskmp.client.TalosEndpoint;kotlin.collections.List<kotlin.String>;kotlin.String;kotlin.Throwable?){}[0]
 
+        final val certificateNames // io.github.johnnycube.taloskmp.client/TalosException.ServerNameMismatch.certificateNames|{}certificateNames[0]
+            final fun <get-certificateNames>(): kotlin.collections/List<kotlin/String> // io.github.johnnycube.taloskmp.client/TalosException.ServerNameMismatch.certificateNames.<get-certificateNames>|<get-certificateNames>(){}[0]
         final val endpoint // io.github.johnnycube.taloskmp.client/TalosException.ServerNameMismatch.endpoint|{}endpoint[0]
             final fun <get-endpoint>(): io.github.johnnycube.taloskmp.client/TalosEndpoint // io.github.johnnycube.taloskmp.client/TalosException.ServerNameMismatch.endpoint.<get-endpoint>|<get-endpoint>(){}[0]
     }

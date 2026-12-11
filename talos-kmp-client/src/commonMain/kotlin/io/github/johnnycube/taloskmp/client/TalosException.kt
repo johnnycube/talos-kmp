@@ -50,6 +50,12 @@ public sealed class TalosException(message: String, cause: Throwable? = null) : 
     public class ServerNameMismatch(
         /** The endpoint dialled; its [TalosEndpoint.host] is the name the certificate lacks. */
         public val endpoint: TalosEndpoint,
+        /**
+         * The names the certificate has, its DNS names and IP addresses in its order, at most 16, IP addresses as
+         * RFC 5952 text; empty when it has none. Not secret, but text of the server's certificate: show it as
+         * untrusted text.
+         */
+        public val certificateNames: List<String>,
         message: String,
         cause: Throwable? = null,
     ) : Unavailable(message, cause)
@@ -177,7 +183,7 @@ internal class TlsVersionRefusedException(cause: Throwable) : okio.IOException("
  * A transport's word for a server whose certificate, trusted otherwise, does not name the host dialled; the client
  * turns it into [TalosException.ServerNameMismatch]. Nothing was sent. The JVM transport throws it.
  */
-internal class ServerNameRefusedException(cause: Throwable) :
+internal class ServerNameRefusedException(val certificateNames: List<String>, cause: Throwable) :
     okio.IOException("the certificate does not name the host dialled", cause)
 
 /**

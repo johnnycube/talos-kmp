@@ -47,9 +47,32 @@ class ServerNameTest {
         val error = assertFailsWith<TalosException.ServerNameMismatch> { client(apid.endpoint).use { it.version() } }
         assertEquals(apid.endpoint, error.endpoint)
         assertEquals("127.0.0.1", error.endpoint.host)
-        assertEquals("the certificate of ${apid.endpoint} does not name 127.0.0.1", error.message)
+        assertEquals(listOf("apid.example"), error.certificateNames)
+        assertEquals("the certificate of ${apid.endpoint} does not name 127.0.0.1; it names apid.example", error.message)
         assertIs<TalosException.Unavailable>(error)
         assertTrue(apid.requests.isEmpty())
+    }
+
+    @Test
+    fun `a DNS name the certificate does not have is a mismatch`() = runBlocking<Unit> {
+        // localhost may resolve to ::1 before 127.0.0.1, where nothing listens: the mismatch of 127.0.0.1 is then
+        // suppressed under that failure, and still the one reported.
+        val apid = unnamed()
+        apid.answer("/machine.MachineService/Version", version)
+        val endpoint = TalosEndpoint("localhost", apid.endpoint.port)
+        val error = assertFailsWith<TalosException.ServerNameMismatch> { client(endpoint).use { it.version() } }
+        assertEquals(endpoint, error.endpoint)
+        assertEquals(listOf("apid.example"), error.certificateNames)
+        assertEquals("the certificate of $endpoint does not name localhost; it names apid.example", error.message)
+        assertTrue(apid.requests.isEmpty())
+    }
+
+    @Test
+    fun `a certificate without names says so`() = runBlocking<Unit> {
+        val apid = FakeApid(pki, serverIp = null).also { servers += it }
+        val error = assertFailsWith<TalosException.ServerNameMismatch> { client(apid.endpoint).use { it.version() } }
+        assertEquals(emptyList(), error.certificateNames)
+        assertEquals("the certificate of ${apid.endpoint} does not name 127.0.0.1; it names no host", error.message)
     }
 
     @Test
