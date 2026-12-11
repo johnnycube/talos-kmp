@@ -1,6 +1,6 @@
 # Compatibility
 
-Which talos-kmp version can talk to which Talos version. As of 9 December 2026.
+Which talos-kmp version can talk to which Talos version. As of 11 December 2026.
 
 A cell has one of three states:
 
@@ -202,7 +202,7 @@ What the library asks of a Talos machine. Since when Talos has each call or reso
 
 | What | Used by | Notes |
 | --- | --- | --- |
-| apid on port 50000: gRPC over HTTP/2, mutual TLS 1.3, server certificates signed with Ed25519, the `node` metadata | Every call | The transport runs on Bouncy Castle's JSSE. Since 0.2.0 the client offers TLS 1.3 alone, with `TLS_AES_128_GCM_SHA256`, `TLS_AES_256_GCM_SHA384` and `TLS_CHACHA20_POLY1305_SHA256` (the TLS 1.3 suites of Go's TLS); 0.1.0 and 0.1.1 also offered TLS 1.2. A server without TLS 1.3 fails with `TalosException.TlsVersionUnsupported`. apid of Talos v1.14.7 speaks TLS 1.3 and refuses TLS 1.2 with a `protocol_version` alert (`openssl s_client` against a throwaway docker cluster, 7 December 2026); 1.12 and 1.13 were not checked (?). A Talos version that changed the port, the TLS version or the routing by `node` would break every call |
+| apid on port 50000: gRPC over HTTP/2, mutual TLS 1.3, server certificates signed with Ed25519, the `node` metadata | Every call | The transport runs on Bouncy Castle's JSSE. Since 0.2.0 the client offers TLS 1.3 alone, with `TLS_AES_128_GCM_SHA256`, `TLS_AES_256_GCM_SHA384` and `TLS_CHACHA20_POLY1305_SHA256` (the TLS 1.3 suites of Go's TLS); 0.1.0 and 0.1.1 also offered TLS 1.2. A server without TLS 1.3 fails with `TalosException.TlsVersionUnsupported`; since 0.4.0 a certificate that does not name the endpoint's host fails with `TalosException.ServerNameMismatch`. An endpoint written as a URL without a port is dialled at 50000 too, where `talosctl` dials 443 (below). apid of Talos v1.14.7 speaks TLS 1.3 and refuses TLS 1.2 with a `protocol_version` alert (`openssl s_client` against a throwaway docker cluster, 7 December 2026); 1.12 and 1.13 were not checked (?). A Talos version that changed the port, the TLS version or the routing by `node` would break every call |
 | `machine.MachineService/Version` | `version` | |
 | `machine.MachineService/Hostname` | `hostname` | Answers the kernel's hostname. Talos sets it to the `hostname` of `HostnameStatus`, without the domain (`internal/app/machined/pkg/controllers/network/hostname_spec.go` of v1.14.7), so with a domain it is not the name `clusterMembers` lists. In container mode Talos leaves the kernel's hostname alone: a node in docker answers its container's name (6) |
 | `machine.MachineService/ServiceList` | `services` | |
@@ -244,6 +244,21 @@ the same deprecation; the library does not use them.
 Protobuf lets a server add fields and enum values without breaking an older client, so a newer Talos minor is
 "expected" as long as it keeps these calls and resource types. An unknown machine stage or machine type from a newer
 server is a case the test matrix has to show.
+
+### What `talosctl` does that the library does not
+
+Confirmed on 11 December 2026 for talos-kmp 0.4.0 (poctos 0.5, P2-8 and P2-11), without network access. The sources
+at hand were `internal/app/machined/pkg/system/services/machined.go` and
+`internal/app/machined/internal/server/v1alpha1/v1alpha1_server.go` of v1.12.12, v1.13.13 and v1.14.7, copied from
+those tags on 8 December 2026 for the roles of the writes. The binaries were the `talosctl` of 1.12 and 1.13 from the
+table below (their SHA-256 checked) and a Homebrew build of `talosctl` v1.14.7, run with throwaway talosconfigs in a
+throwaway `HOME`, against nothing but local servers. (?) marks what the sources at hand could not settle.
+
+| What | Found | Where |
+| --- | --- | --- |
+| `machine.MachineService/Kubeconfig` | Needs `os:admin`, in each version. Answers only on a control plane node and calls `kubeconfig.GenerateAdmin` on every call; v1.14.7 also answers `FAILED_PRECONDITION` when the Kubernetes CA or the cluster endpoint is not configured. That `GenerateAdmin` signs a new admin client certificate on each call, and for how long (`cluster.adminKubeconfig.certLifetime`), is not confirmed: its source was not at hand (?). The library does not make this call | `machined.go`: `"/machine.MachineService/Kubeconfig": role.MakeSet(role.Admin)` on line 69 (v1.12.12), 87 (v1.13.13), 86 (v1.14.7). `v1alpha1_server.go`: `func (s *Server) Kubeconfig` on line 1241, 1260, 1262 |
+| The `auth` of a talosconfig context | Two methods, in each version: `basic` with `username` and `password`, and `siderov1` with `identity`. `talosctl config context` saved a context with `siderov1` (and an extra key), `basic` and an unknown method `other` again with `basic` and `siderov1` and their fields, and dropped the rest; `cluster` stayed. talos-kmp reads the keys only (`TalosContext.signIn`) and `cluster` | Each binary has the struct tags `yaml:"auth,omitempty"`, `yaml:"siderov1,omitempty"`, `yaml:"basic,omitempty"`, `yaml:"identity"`, `yaml:"username"`, `yaml:"password"` and `yaml:"cluster,omitempty"`. The Go file and its lines were not at hand (?) |
+| An endpoint written as a URL | `talosctl` dials `https://host` at **443**, `https://host:port` at that port, a plain `host` at 50000: with nothing listening, `talosctl -e <endpoint> version` failed with `dial tcp 127.0.0.1:443`, `127.0.0.1:50999` and `127.0.0.1:50000`, in each version. With a context that has a CA, a certificate and a key, a URL endpoint still speaks mutual TLS with the context's CA alone (v1.14.7, against `openssl s_server` at `https://127.0.0.1:50999`): the client presented its certificate and accepted a server certificate of that CA; it refused one of another CA ("certificate signed by unknown authority") and one that does not name 127.0.0.1 ("doesn't contain any IP SANs"). talos-kmp dials a URL without a port at 50000, as it always has; `TalosEndpoint.writtenAsUrl` lets a consumer show it. What `talosctl` trusts for a URL endpoint of a context without a CA (an Omni context) was not tried: it would start a browser login (?) | Behaviour of the binaries. The Go source was not at hand (?) |
 
 ## Plan
 
