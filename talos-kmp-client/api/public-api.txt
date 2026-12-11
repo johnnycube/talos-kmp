@@ -128,6 +128,7 @@ INERT  class TalosException$NotFound
 INERT  class TalosException$NotSent
 INERT  class TalosException$PermissionDenied
 INERT  class TalosException$Protocol
+INERT  class TalosException$ServerNameMismatch
 INERT  class TalosException$TlsVersionUnsupported
 INERT  class TalosException$Unauthenticated
 INERT  class TalosException$Unavailable

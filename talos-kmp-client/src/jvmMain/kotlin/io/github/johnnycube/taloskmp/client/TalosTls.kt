@@ -2,6 +2,7 @@ package io.github.johnnycube.taloskmp.client
 
 import io.github.johnnycube.taloskmp.writes.ConnectionTrust
 import io.github.johnnycube.taloskmp.writes.TrustKind
+import okhttp3.internal.tls.OkHostnameVerifier
 import org.bouncycastle.asn1.pkcs.PrivateKeyInfo
 import org.bouncycastle.cert.X509CertificateHolder
 import org.bouncycastle.jcajce.util.DefaultJcaJceHelper
@@ -23,8 +24,11 @@ import java.security.SecureRandom
 import java.security.cert.CertificateFactory
 import java.security.cert.X509Certificate
 import java.security.spec.PKCS8EncodedKeySpec
+import javax.net.ssl.HostnameVerifier
 import javax.net.ssl.KeyManager
 import javax.net.ssl.SSLContext
+import javax.net.ssl.SSLPeerUnverifiedException
+import javax.net.ssl.SSLSession
 import javax.net.ssl.SSLSocket
 import javax.net.ssl.SSLSocketFactory
 import javax.net.ssl.TrustManagerFactory
@@ -173,6 +177,30 @@ internal class TalosTls(caPem: String, identity: TalosIdentity?) {
             return visit(failure)
         }
 
+        /**
+         * OkHttp's own hostname check, unchanged, except that a server whose certificate does not name the host
+         * throws [HostNotNamedException] where OkHttp's answers false: the client can then tell this failure from
+         * the others by its type instead of OkHttp's message. OkHttp treats the exception as its own refusal, an
+         * `SSLPeerUnverifiedException`: the connection is closed and not retried. (A verifier other than OkHttp's own
+         * also keeps OkHttp from sharing one HTTP/2 connection between two endpoints at the same address, which the
+         * client never wanted.)
+         */
+        val HOSTNAME_VERIFIER: HostnameVerifier = HostnameVerifier { host, session: SSLSession ->
+            if (!OkHostnameVerifier.verify(host, session)) throw HostNotNamedException(host)
+            true
+        }
+
+        /** Whether [failure] is, or comes from, [HostNotNamedException]: the certificate does not name the host. */
+        fun isHostNotNamed(failure: Throwable): Boolean {
+            val seen = mutableSetOf<Throwable>()
+            fun visit(e: Throwable?): Boolean {
+                if (e == null || !seen.add(e)) return false
+                // A host with several addresses: the failure of one may be suppressed under that of another.
+                return e is HostNotNamedException || visit(e.cause) || e.suppressed.any(::visit)
+            }
+            return visit(failure)
+        }
+
         /** Whether the platform providers offer what a TLS 1.3 handshake with Talos needs besides the cipher. */
         fun platformHasEdwardsCurves(): Boolean = try {
             java.security.Signature.getInstance("Ed25519")
@@ -184,3 +212,6 @@ internal class TalosTls(caPem: String, identity: TalosIdentity?) {
         }
     }
 }
+
+/** The certificate of the server does not name [host], the host the client dialled. */
+internal class HostNotNamedException(val host: String) : SSLPeerUnverifiedException("the certificate does not name $host")

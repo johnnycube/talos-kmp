@@ -15,9 +15,10 @@ public sealed class TalosException(message: String, cause: Throwable? = null) : 
     /**
      * No endpoint could be reached, or TLS failed (for example an untrusted server certificate).
      *
-     * One case has its own type, [TlsVersionUnsupported]; test for it before this one. When every endpoint failed,
-     * this is the failure of one of them (a [TlsVersionUnsupported] if there is one, otherwise the last), and those
-     * of the others are its suppressed exceptions.
+     * Two cases have their own type, [TlsVersionUnsupported] and [ServerNameMismatch]; test for them before this one.
+     * When every endpoint failed, this is the failure of one of them (the first [TlsVersionUnsupported] if there is
+     * one, else the first [ServerNameMismatch], otherwise the last), and those of the others are its suppressed
+     * exceptions.
      */
     @SubclassOptInRequired(TalosExceptionSubclass::class)
     public open class Unavailable(message: String, cause: Throwable? = null) : TalosException(message, cause)
@@ -34,6 +35,24 @@ public sealed class TalosException(message: String, cause: Throwable? = null) : 
      */
     @OptIn(TalosExceptionSubclass::class)
     public class TlsVersionUnsupported(message: String, cause: Throwable? = null) : Unavailable(message, cause)
+
+    /**
+     * The certificate of [endpoint] does not name its host, [TalosEndpoint.host]: the hostname check failed after the
+     * certificate itself was found to chain to the CA. Talos puts the node's addresses and `machine.certSANs` into
+     * apid's certificate, so this is an endpoint at another name or address, a load balancer, a port forward or a
+     * DNS name, that `certSANs` lacks. Adding it there fixes it; a retry does not. Nothing was sent.
+     *
+     * It is an [Unavailable], so a consumer that does not know this type treats it as one. Like any [Unavailable], it
+     * moves the call on to the next endpoint, a write too; when every endpoint fails it is the failure reported
+     * unless one of them was a [TlsVersionUnsupported], with those of the other endpoints as suppressed exceptions.
+     */
+    @OptIn(TalosExceptionSubclass::class)
+    public class ServerNameMismatch(
+        /** The endpoint dialled; its [TalosEndpoint.host] is the name the certificate lacks. */
+        public val endpoint: TalosEndpoint,
+        message: String,
+        cause: Throwable? = null,
+    ) : Unavailable(message, cause)
 
     /** The server did not accept the client certificate. */
     public class Unauthenticated(message: String) : TalosException(message)
@@ -153,6 +172,13 @@ internal class PathRefusedException(val path: String) : okio.IOException("the tr
  * client turns it into [TalosException.TlsVersionUnsupported]. The JVM transport throws it.
  */
 internal class TlsVersionRefusedException(cause: Throwable) : okio.IOException("the server does not speak TLS 1.3", cause)
+
+/**
+ * A transport's word for a server whose certificate, trusted otherwise, does not name the host dialled; the client
+ * turns it into [TalosException.ServerNameMismatch]. Nothing was sent. The JVM transport throws it.
+ */
+internal class ServerNameRefusedException(cause: Throwable) :
+    okio.IOException("the certificate does not name the host dialled", cause)
 
 /**
  * A transport's word that a call failed before its request went out: no connection, or its TLS handshake failed.

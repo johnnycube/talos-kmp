@@ -80,6 +80,8 @@ public object TalosClients {
         val sockets = ClientSockets(tls.socketFactory, handshakeTimeout = connectTimeout, closeGrace = closeGrace)
         val http = OkHttpClient.Builder()
             .sslSocketFactory(sockets, tls.trustManager)
+            // OkHttp's hostname check, which throws a failure of its own for a name the certificate lacks.
+            .hostnameVerifier(TalosTls.HOSTNAME_VERIFIER)
             // TLS 1.3 only, as the sockets already are: OkHttp's default spec would also allow TLS 1.2.
             .connectionSpecs(listOf(TLS_13))
             // The path allow-list, first of all interceptors so a refused request goes nowhere: a read method of the
@@ -98,7 +100,8 @@ public object TalosClients {
                 }
                 chain.proceed(if (gate == null) request else request.newBuilder().removeHeader(WRITE_GATE_HEADER).build())
             }
-            // A handshake refused for its version becomes a failure of its own, see TalosException.TlsVersionUnsupported.
+            // A handshake refused for its version becomes a failure of its own, see TalosException.TlsVersionUnsupported,
+            // and so does a certificate that does not name the host, see TalosException.ServerNameMismatch.
             // A call that failed before its request could go out says so: only then may a write move on to the next
             // endpoint. OkHttp runs the network interceptors once the connection and its TLS handshake are up, right
             // before it writes the request; a call that never got there sent nothing.
@@ -112,6 +115,8 @@ public object TalosClients {
                     chain.proceed(chain.request().newBuilder().tag(RequestReached::class.java, reached).build())
                 } catch (e: IOException) {
                     if (TalosTls.isVersionRefused(e)) throw TlsVersionRefusedException(e)
+                    // Checked after the handshake, before the request: nothing was sent.
+                    if (TalosTls.isHostNotNamed(e)) throw ServerNameRefusedException(e)
                     if (!reached.value) throw RequestNotSentException(e)
                     throw e
                 }

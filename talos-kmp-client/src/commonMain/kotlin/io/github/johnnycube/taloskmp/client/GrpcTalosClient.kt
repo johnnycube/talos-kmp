@@ -643,6 +643,7 @@ public class GrpcTalosClient(
                     closed.isCompleted -> TalosException.Unavailable("the client was closed")
                     delivered -> TalosException.Unavailable("the stream from $endpoint broke: $why", e)
                     e.isTlsVersionRefused() -> tlsVersionUnsupported(endpoint, e)
+                    e.isServerNameRefused() -> serverNameMismatch(endpoint, e)
                     // The node sends nothing, not even response headers, before the first message: an endpoint
                     // that is out of reach and a quiet stream that broke look the same from here.
                     else -> TalosException.Unavailable("cannot reach $endpoint, or its stream broke before the first message: $why", e)
@@ -736,12 +737,11 @@ public class GrpcTalosClient(
             } catch (e: IOException) {
                 e.refusedPath()?.let { throw notAllowed(it, e) }
                 // The endpoint itself is out of reach: the next one may not be.
-                unreachable +=
-                    if (e.isTlsVersionRefused()) {
-                        tlsVersionUnsupported(endpoint, e)
-                    } else {
-                        TalosException.Unavailable("cannot reach $endpoint: ${e.message ?: e::class.simpleName}", e)
-                    }
+                unreachable += when {
+                    e.isTlsVersionRefused() -> tlsVersionUnsupported(endpoint, e)
+                    e.isServerNameRefused() -> serverNameMismatch(endpoint, e)
+                    else -> TalosException.Unavailable("cannot reach $endpoint: ${e.message ?: e::class.simpleName}", e)
+                }
             } catch (e: Exception) {
                 throw TalosException.Protocol("unexpected answer from $endpoint: ${e::class.simpleName}", e)
             }
@@ -751,7 +751,8 @@ public class GrpcTalosClient(
 
     /**
      * A write: sent at most once. It moves on to the next endpoint only when the transport says that the request did
-     * not leave ([RequestNotSentException], or a TLS version refused in the handshake). A status is a refusal only
+     * not leave ([RequestNotSentException], a TLS version refused in the handshake, or a certificate that does not
+     * name the host). A status is a refusal only
      * when it is one of [REFUSAL_STATUSES], or `UNKNOWN` with [unknownIsRefusal]; every other status, every other
      * way the call can fail and an answer that cannot be read are [TalosException.UnknownOutcome].
      *
@@ -818,6 +819,7 @@ public class GrpcTalosClient(
                 val why = e.message ?: e::class.simpleName
                 when {
                     e.isTlsVersionRefused() -> unreachable += tlsVersionUnsupported(endpoint, e)
+                    e.isServerNameRefused() -> unreachable += serverNameMismatch(endpoint, e)
                     e.isNotSent() -> unreachable += TalosException.Unavailable("cannot reach $endpoint: $why", e)
                     else -> throw TalosException.UnknownOutcome(
                         null,
@@ -983,18 +985,28 @@ private fun IOException.isNotSent(): Boolean =
 private fun IOException.isTlsVersionRefused(): Boolean =
     generateSequence<Throwable>(this) { it.cause }.take(MAX_CAUSES).any { it is TlsVersionRefusedException }
 
+/** Whether the transport says that the server's certificate does not name the host dialled. */
+private fun IOException.isServerNameRefused(): Boolean =
+    generateSequence<Throwable>(this) { it.cause }.take(MAX_CAUSES).any { it is ServerNameRefusedException }
+
 private const val MAX_CAUSES = 16
 
 private fun tlsVersionUnsupported(endpoint: TalosEndpoint, cause: IOException) =
     TalosException.TlsVersionUnsupported("$endpoint does not speak TLS 1.3, the only version this client accepts", cause)
 
+private fun serverNameMismatch(endpoint: TalosEndpoint, cause: IOException) =
+    TalosException.ServerNameMismatch(endpoint, "the certificate of $endpoint does not name ${endpoint.host}", cause)
+
 /**
  * The failure to report when no endpoint answered, with those of the other endpoints as suppressed exceptions: an
- * endpoint that does not speak TLS 1.3 is a setup to fix and says more than one out of reach, which may come back, so
- * the first such one; otherwise the last failure.
+ * endpoint that does not speak TLS 1.3, or whose certificate does not name it, is a setup to fix and says more than
+ * one out of reach, which may come back. So the first that does not speak TLS 1.3 (something that is not apid, most
+ * likely), else the first whose certificate does not name it; otherwise the last failure.
  */
 internal fun List<TalosException.Unavailable>.report(): TalosException.Unavailable {
-    val reported = firstOrNull { it is TalosException.TlsVersionUnsupported } ?: lastOrNull()
+    val reported = firstOrNull { it is TalosException.TlsVersionUnsupported }
+        ?: firstOrNull { it is TalosException.ServerNameMismatch }
+        ?: lastOrNull()
         ?: return TalosException.Unavailable("no Talos endpoint answered")
     for (other in this) if (other !== reported) reported.addSuppressed(other)
     return reported
