@@ -36,7 +36,7 @@ public class Talosconfig(
 
         /**
          * Parses a talosconfig. The certificates and the key are decoded from base64 to PEM text. Of a context's
-         * `auth`, only which methods it names is read ([TalosContext.signIn]); its `cluster` is kept as it is.
+         * `auth`, only which methods it names is kept ([TalosContext.signIn]); its `cluster` is kept as it is.
          *
          * @throws TalosconfigException on malformed YAML, a wrong type or bad base64. Messages never quote the input.
          */
@@ -84,8 +84,9 @@ public class Talosconfig(
         }
 
         /**
-         * How a context signs in, from the keys of its `auth` mapping alone. Nothing below them is read: the identity
-         * of SideroV1 is an e-mail address and basic has a password, and neither is kept or quoted anywhere.
+         * How a context signs in, from the keys of its `auth` mapping alone. The YAML parser loads what is below them,
+         * but nothing of it is looked at, kept or shown: the identity of SideroV1 is an e-mail address and basic has a
+         * password.
          */
         private fun signIn(value: Any?, field: String): TalosSignIn {
             val auth = when (value) {
@@ -137,7 +138,7 @@ public class Talosconfig(
  * One context of a [Talosconfig].
  *
  * [privateKeyPem] is secret; [toString] leaves it out. Of the context's `auth`, only the kind is kept ([signIn]): no
- * identity, user name or password is read.
+ * identity, user name or password is ever kept or shown.
  */
 public class TalosContext(
     public val name: String,
@@ -183,7 +184,7 @@ public class TalosContext(
 
 /**
  * How a talosconfig context signs in besides, or instead of, a client certificate: the keys of its `auth` mapping.
- * Only the kind; the identity and any password are never read. A new kind goes last.
+ * Only the kind; the identity and any user name or password are never kept or shown. A new kind goes last.
  */
 public enum class TalosSignIn {
     /** No `auth`, or an empty one: the client certificate alone, the way of a talosconfig `talosctl` makes. */

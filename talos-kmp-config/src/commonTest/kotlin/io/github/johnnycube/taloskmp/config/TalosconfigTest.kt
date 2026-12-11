@@ -151,20 +151,29 @@ class TalosconfigTest {
             "contexts:\n  x:\n    auth:\n      siderov1:\n        identity: $secret\n    cluster: [a]\n",
             // Broken YAML right after the identity.
             "contexts:\n  x:\n    auth:\n      siderov1:\n        identity: $secret: [\n",
-            // A key that is not a string.
-            "contexts:\n  x:\n    auth:\n      [$secret]: 1\n",
+            // A key that is not a string, which the parser takes: a number (a sequence as a key it refuses as YAML).
+            "contexts:\n  x:\n    auth:\n      987654321: $secret\n",
+            // A cluster that is a mapping with the secret in it.
+            "contexts:\n  x:\n    cluster: {name: $secret}\n",
         )
         for (yaml in cases) {
             val error = assertFailsWith<TalosconfigException>(yaml) { Talosconfig.parse(yaml) }
             assertFalse(secret in error.message.orEmpty(), error.message)
+            assertFalse("987654321" in error.message.orEmpty(), error.message)
             assertFalse("someone" in error.toString(), error.toString())
         }
         assertEquals("x.auth is not a mapping", assertFailsWith<TalosconfigException> { Talosconfig.parse(cases[0]) }.message)
         assertEquals("x.cluster is not a string", assertFailsWith<TalosconfigException> { Talosconfig.parse(cases[2]) }.message)
+        assertEquals("the talosconfig is not valid YAML", assertFailsWith<TalosconfigException> { Talosconfig.parse(cases[3]) }.message)
+        assertEquals(
+            "x.auth has a key that is not a string",
+            assertFailsWith<TalosconfigException> { Talosconfig.parse(cases[4]) }.message,
+        )
+        assertEquals("x.cluster is not a string", assertFailsWith<TalosconfigException> { Talosconfig.parse(cases[5]) }.message)
     }
 
     @Test
-    fun theOldConstructorStillBuildsAContextWithoutSignIn() {
+    fun aContextBuiltWithoutSignInHasNone() {
         val context = TalosContext("c", listOf("h"), emptyList(), certPem, certPem, keyPem)
         assertEquals(TalosSignIn.NONE, context.signIn)
         assertEquals(null, context.cluster)
