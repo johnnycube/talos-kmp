@@ -4,18 +4,8 @@ import dev.talos.api.machine.Version
 import dev.talos.api.machine.VersionInfo
 import dev.talos.api.machine.VersionResponse
 import kotlinx.coroutines.runBlocking
-import java.io.IOException
-import java.io.InputStream
-import java.io.OutputStream
 import java.net.InetSocketAddress
-import java.net.Proxy
 import java.net.ProxySelector
-import java.net.ServerSocket
-import java.net.Socket
-import java.net.SocketAddress
-import java.net.URI
-import java.util.concurrent.CopyOnWriteArrayList
-import kotlin.concurrent.thread
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -42,19 +32,7 @@ class SystemProxyTest {
         TalosClients.create(listOf(endpoint), TestPki.pem(pki.ca), identity(), callTimeout = 5.seconds)
 
     /** The system's proxy settings: [proxy] for [host], the settings before the test for every other host. */
-    private fun systemProxy(host: String, proxy: ConnectProxy) {
-        ProxySelector.setDefault(
-            object : ProxySelector() {
-                override fun select(uri: URI): List<Proxy> = if (uri.host == host) {
-                    listOf(Proxy(Proxy.Type.HTTP, InetSocketAddress("127.0.0.1", proxy.port)))
-                } else {
-                    previous?.select(uri) ?: listOf(Proxy.NO_PROXY)
-                }
-
-                override fun connectFailed(uri: URI?, sa: SocketAddress?, ioe: IOException?) = Unit
-            },
-        )
-    }
+    private fun systemProxy(host: String, proxy: ConnectProxy) = ProxySelector.setDefault(proxy.selectorFor(host, previous))
 
     @AfterTest
     fun restore() {
@@ -92,82 +70,5 @@ class SystemProxyTest {
         assertFailsWith<TalosException.Unavailable> { client(TalosEndpoint(host, apid.endpoint.port)).use { it.version() } }
         assertEquals(1, proxy.requests.size)
         assertTrue(apid.requests.isEmpty())
-    }
-
-    /**
-     * An HTTP proxy that takes one CONNECT per connection and tunnels it to [target] whatever it names, or refuses it
-     * with 403 when [target] is null. [requests] holds the lines of each CONNECT request.
-     */
-    private class ConnectProxy(private val target: InetSocketAddress?) : AutoCloseable {
-        private val server = ServerSocket(0, 50, java.net.InetAddress.getLoopbackAddress())
-        private val sockets = CopyOnWriteArrayList<Socket>()
-        val requests = CopyOnWriteArrayList<List<String>>()
-        val port: Int get() = server.localPort
-
-        init {
-            thread(isDaemon = true, name = "connect-proxy") {
-                while (!server.isClosed) {
-                    val client = try {
-                        server.accept()
-                    } catch (_: IOException) {
-                        break
-                    }
-                    sockets += client
-                    thread(isDaemon = true) { serve(client) }
-                }
-            }
-        }
-
-        private fun serve(client: Socket) {
-            try {
-                val input = client.getInputStream()
-                val lines = generateSequence { readLine(input) }.takeWhile { it.isNotEmpty() }.toList()
-                requests += lines
-                val output = client.getOutputStream()
-                if (target == null) {
-                    output.write("HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\n\r\n".toByteArray())
-                    output.flush()
-                    client.close()
-                    return
-                }
-                val upstream = Socket(target.address, target.port).also { sockets += it }
-                output.write("HTTP/1.1 200 Connection established\r\n\r\n".toByteArray())
-                output.flush()
-                thread(isDaemon = true) { pipe(upstream.getInputStream(), output) }
-                pipe(input, upstream.getOutputStream())
-            } catch (_: IOException) {
-                // The test ends the connections.
-            }
-        }
-
-        /** One line of the request, without its CRLF, read byte by byte: nothing of the TLS after it is consumed. */
-        private fun readLine(input: InputStream): String? {
-            val line = StringBuilder()
-            while (true) {
-                val b = input.read()
-                if (b < 0) return null
-                if (b == '\n'.code) return line.toString().removeSuffix("\r")
-                line.append(b.toChar())
-            }
-        }
-
-        private fun pipe(from: InputStream, to: OutputStream) {
-            try {
-                from.copyTo(to)
-            } catch (_: IOException) {
-                // Either side closed.
-            } finally {
-                try {
-                    to.close()
-                } catch (_: IOException) {
-                    // Closed already.
-                }
-            }
-        }
-
-        override fun close() {
-            server.close()
-            sockets.forEach { it.close() }
-        }
     }
 }
