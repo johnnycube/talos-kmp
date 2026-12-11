@@ -114,7 +114,7 @@ The KDoc of `TalosClient` has the details.
 
 ```kotlin
 // build.gradle.kts of the one module that writes
-implementation("io.github.johnnycube:talos-kmp-writes:0.3.1")
+implementation("io.github.johnnycube:talos-kmp-writes:0.4.0")
 kotlin { compilerOptions { optIn.add("io.github.johnnycube.taloskmp.writes.TalosWriteApi") } }
 ```
 
@@ -294,9 +294,24 @@ close and is then closed outright. On Android this is not checked here; the chec
 
 ## Status
 
-Version 0.3.1 (tagged `v0.3.1`), not published to a Maven repository: consume it as an included build. The API may change in any 0.x
-release; `api/` in each module records it. Tested against Talos 1.12 to 1.14, see
+Version 0.4.0 (tag `v0.4.0`), not published to a Maven repository: consume it as an included build. The API may
+change in any 0.x release; `api/` in each module records it. Tested against Talos 1.12 to 1.14, see
 [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md).
+
+0.4.0, for poctos 0.5 (Omni and proxy endpoints), notes in [docs/releases/v0.4.0.md](docs/releases/v0.4.0.md):
+
+- `TalosContext.signIn` (`TalosSignIn`: `NONE`, `SIDERO_V1`, `BASIC`, `OTHER`) and `TalosContext.cluster`, read from
+  a context's `auth` keys and `cluster`; no identity, user name or password is kept or shown.
+- An endpoint written as `https://host` is dialled at 443, as `talosctl` dials it (owner, Q145); before, at 50000.
+  `https://host:port` and every endpoint without the scheme are dialled as before. `TalosEndpoint.writtenAsUrl` says
+  that an endpoint was written as a URL.
+- `TalosException.ServerNameMismatch` (`endpoint`, `certificateNames`), a kind of `Unavailable`, for a certificate
+  that does not name the endpoint. Its message is the library's and names the certificate's names; before, it was
+  OkHttp's text in a plain `Unavailable`.
+- The system proxy (HTTP or SOCKS), followed before as OkHttp's default, is said in the KDoc of
+  `TalosClients.create` and tested.
+- `docs/COMPATIBILITY.md` records what `talosctl` does: the role of `MachineService/Kubeconfig` (`os:admin`), the
+  `auth` fields, and how a URL endpoint is dialled.
 
 0.3.1:
 
