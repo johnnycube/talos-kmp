@@ -254,7 +254,8 @@ present one:
 The server must chain to the Talos CA of the context and to nothing else; hostname verification stays on. Talos
 puts the node's addresses and `machine.certSANs` into apid's certificate. An endpoint at another name or address (a
 load balancer, a port forward, a DNS name) that the certificate does not name fails with
-`TalosException.ServerNameMismatch` (`endpoint`), a kind of `Unavailable`: add the name to `certSANs`. Nothing is
+`TalosException.ServerNameMismatch` (`endpoint`, and `certificateNames`, the names the certificate has), a kind of
+`Unavailable`: add the name to `certSANs`. Nothing is
 sent, and the call moves on to the next endpoint.
 
 Only a client certificate signs in. A talosconfig context with `auth` (`TalosContext.signIn` other than `NONE`: the
@@ -269,8 +270,8 @@ A client follows the system's proxy settings, as `talosctl` follows `HTTPS_PROXY
 when the client is built, on Android the network's proxy (a Wi-Fi proxy, or the local proxy Android runs for a PAC
 file). An HTTP proxy gets a CONNECT request with the endpoint's host and port and OkHttp's `Host`, `Proxy-Connection`
 and `User-Agent` lines, resolves the host itself and carries the TLS connection, which ends at apid: it sees neither
-a request nor the client certificate. A proxy that asks for credentials or refuses the tunnel makes the endpoint
-`Unavailable`, with nothing sent.
+a request nor the client certificate. A SOCKS proxy the selector names is followed too. A proxy that asks for
+credentials or refuses the tunnel makes the endpoint `Unavailable`, with nothing sent.
 
 Talos servers sign with Ed25519, which Android's platform TLS (Conscrypt) does not offer: the handshake fails
 there. The JVM transport therefore runs TLS 1.3 through Bouncy Castle's JSSE on every JVM, desktop and Android.
