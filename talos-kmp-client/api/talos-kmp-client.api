@@ -480,6 +480,7 @@ public final class io/github/johnnycube/taloskmp/client/TalosEndpoint {
 	public final fun getBaseUrl ()Ljava/lang/String;
 	public final fun getHost ()Ljava/lang/String;
 	public final fun getPort ()I
+	public final fun getWrittenAsUrl ()Z
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }

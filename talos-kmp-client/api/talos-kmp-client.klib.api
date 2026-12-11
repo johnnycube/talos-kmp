@@ -566,6 +566,8 @@ final class io.github.johnnycube.taloskmp.client/TalosEndpoint { // io.github.jo
         final fun <get-host>(): kotlin/String // io.github.johnnycube.taloskmp.client/TalosEndpoint.host.<get-host>|<get-host>(){}[0]
     final val port // io.github.johnnycube.taloskmp.client/TalosEndpoint.port|{}port[0]
         final fun <get-port>(): kotlin/Int // io.github.johnnycube.taloskmp.client/TalosEndpoint.port.<get-port>|<get-port>(){}[0]
+    final val writtenAsUrl // io.github.johnnycube.taloskmp.client/TalosEndpoint.writtenAsUrl|{}writtenAsUrl[0]
+        final fun <get-writtenAsUrl>(): kotlin/Boolean // io.github.johnnycube.taloskmp.client/TalosEndpoint.writtenAsUrl.<get-writtenAsUrl>|<get-writtenAsUrl>(){}[0]
 
     final fun equals(kotlin/Any?): kotlin/Boolean // io.github.johnnycube.taloskmp.client/TalosEndpoint.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // io.github.johnnycube.taloskmp.client/TalosEndpoint.hashCode|hashCode(){}[0]

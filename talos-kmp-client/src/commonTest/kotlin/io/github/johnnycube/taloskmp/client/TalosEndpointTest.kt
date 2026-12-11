@@ -4,7 +4,9 @@ import okio.ByteString.Companion.toByteString
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class TalosEndpointTest {
     @Test
@@ -16,6 +18,24 @@ class TalosEndpointTest {
         assertEquals(TalosEndpoint("fd00::1", 50000), TalosEndpoint.parse("fd00::1"))
         assertEquals(TalosEndpoint("h", 50000), TalosEndpoint.parse("https://h/"))
         assertEquals("https://[fd00::1]:50000/", TalosEndpoint("fd00::1").baseUrl)
+    }
+
+    @Test
+    fun keepsWhetherTheTextWasAUrl() {
+        val url = TalosEndpoint.parse("https://talos.example")
+        assertTrue(url.writtenAsUrl)
+        // Dialled as before: the default port of apid, not the 443 of https.
+        assertEquals("talos.example:50000", url.toString())
+        assertEquals("https://talos.example:50000/", url.baseUrl)
+        assertEquals(TalosEndpoint("talos.example"), url)
+        assertEquals(TalosEndpoint("talos.example").hashCode(), url.hashCode())
+        assertTrue(TalosEndpoint.parse("https://[fd00::1]:443/").writtenAsUrl)
+        assertEquals(TalosEndpoint("fd00::1", 443), TalosEndpoint.parse("https://[fd00::1]:443/"))
+        assertTrue(TalosEndpoint.parse("  https://h:50001  ").writtenAsUrl)
+        for (plain in listOf("talos.example", "talos.example:50001", "[fd00::1]", "fd00::1", "h/")) {
+            assertFalse(TalosEndpoint.parse(plain).writtenAsUrl, plain)
+        }
+        assertFalse(TalosEndpoint("talos.example").writtenAsUrl)
     }
 
     @Test
