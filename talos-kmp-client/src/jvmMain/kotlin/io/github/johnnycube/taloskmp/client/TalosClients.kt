@@ -31,6 +31,14 @@ public object TalosClients {
      * for a handshake still running at the close, and for a connection that has not closed itself two seconds after
      * the close and is closed outright. On Android it is not checked here (poctos, P2-1, checks it on a device).
      *
+     * The client follows the system's proxy settings, as `talosctl` follows `HTTPS_PROXY`: Java's default
+     * `ProxySelector` as it is when the client is built, which on Android is the proxy of the network (a Wi-Fi proxy,
+     * or the local proxy Android runs for a PAC file). An HTTP proxy gets a CONNECT request with the endpoint's host
+     * and port, OkHttp's `Host`, `Proxy-Connection` and `User-Agent` lines and nothing else, and resolves the host
+     * itself; the TLS connection runs through the tunnel and ends at apid, so the proxy sees neither a request nor
+     * the client certificate (TLS 1.3 encrypts it). A proxy that asks for credentials, or refuses the tunnel, makes the endpoint
+     * [TalosException.Unavailable], with nothing sent; the client has no proxy credentials and asks for none.
+     *
      * The client pings every connection that lives that long every six minutes (HTTP/2 keepalive) and fails the calls
      * on one that does not answer: a connection that died without a word ends its followed streams within about 12
      * minutes, and its socket is closed with it.
@@ -117,6 +125,7 @@ public object TalosClients {
                 }
                 chain.proceed(chain.request())
             }
+            // No proxySelector: OkHttp's default, the system's proxy settings (see the KDoc of create), is deliberate.
             // gRPC needs HTTP/2; OkHttp requires HTTP/1.1 in the list, ALPN picks h2 with Talos.
             .protocols(listOf(Protocol.HTTP_2, Protocol.HTTP_1_1))
             .connectTimeout(connectTimeout.toJavaDuration())

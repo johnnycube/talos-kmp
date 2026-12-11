@@ -49,9 +49,16 @@ import javax.net.ssl.X509ExtendedKeyManager
 /**
  * A gRPC server over HTTP/2 and TLS with an Ed25519 key that requires a client certificate from the test CA, like
  * apid. Answers per full method name ("/machine.MachineService/Version"). [protocols] restricts the TLS versions it
- * speaks, for example to `TLSv1.2` alone; by default it speaks what Bouncy Castle's "TLSv1.3" context enables.
+ * speaks, for example to `TLSv1.2` alone; by default it speaks what Bouncy Castle's "TLSv1.3" context enables. Its
+ * certificate names [serverIp] and the DNS names [serverDns], as apid's names the node's addresses and `certSANs`.
  */
-internal class FakeApid(pki: TestPki, clientCa: TestPki = pki, protocols: List<String>? = null) : AutoCloseable {
+internal class FakeApid(
+    pki: TestPki,
+    clientCa: TestPki = pki,
+    protocols: List<String>? = null,
+    serverIp: String? = "127.0.0.1",
+    serverDns: List<String> = emptyList(),
+) : AutoCloseable {
     private val handlers = mutableMapOf<String, (RecordedRequest) -> MockResponse>()
     val requests = CopyOnWriteArrayList<RecordedRequest>()
     private val accepted = CopyOnWriteArrayList<Socket>()
@@ -62,7 +69,7 @@ internal class FakeApid(pki: TestPki, clientCa: TestPki = pki, protocols: List<S
         // All Bouncy Castle on the server side, key and crypto: it stands in for Go's TLS in apid. The client under test
         // runs with the platform crypto, as in production.
         val jsse = BouncyCastleJsseProvider(org.bouncycastle.jce.provider.BouncyCastleProvider())
-        val (keys, certificate) = pki.server()
+        val (keys, certificate) = pki.server(serverIp, serverDns)
         // The key object goes to the handshake as is: a key store would re-encode it and hand back the JDK's key.
         val keyManagers = arrayOf(ServerKeyManager(keys.private, arrayOf(certificate, pki.ca)))
         val trustStore = KeyStore.getInstance("PKCS12").apply {

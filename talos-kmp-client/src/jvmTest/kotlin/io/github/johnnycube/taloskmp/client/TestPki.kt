@@ -27,11 +27,13 @@ internal class TestPki(organization: String = "talos") {
     val caKeys: KeyPair = ed25519()
     val ca: X509Certificate = issue(X500Name("O=$organization"), caKeys, X500Name("O=$organization"), caKeys, ca = true)
 
-    fun server(ip: String = "127.0.0.1"): Pair<KeyPair, X509Certificate> {
+    /** A server certificate naming [ip] and the DNS names [dns]: apid's names its node's addresses and `certSANs`. */
+    fun server(ip: String? = "127.0.0.1", dns: List<String> = emptyList()): Pair<KeyPair, X509Certificate> {
         // Bouncy Castle's key: its JSSE server picks a credential by the key's algorithm name, and the JDK names
         // Ed25519 keys "EdDSA". Only the test server needs this; clients use whatever the platform gives them.
         val keys = KeyPairGenerator.getInstance("Ed25519", org.bouncycastle.jce.provider.BouncyCastleProvider()).generateKeyPair()
-        return keys to issue(X500Name("CN=controlplane-01"), keys, X500Name("O=talos"), caKeys, serverIp = ip)
+        val names = listOfNotNull(ip?.let { GeneralName(GeneralName.iPAddress, it) }) + dns.map { GeneralName(GeneralName.dNSName, it) }
+        return keys to issue(X500Name("CN=controlplane-01"), keys, X500Name("O=talos"), caKeys, serverNames = names)
     }
 
     fun client(role: String = "os:reader", keys: KeyPair = ed25519()): Pair<KeyPair, X509Certificate> =
@@ -43,7 +45,7 @@ internal class TestPki(organization: String = "talos") {
         issuer: X500Name,
         issuerKeys: KeyPair,
         ca: Boolean = false,
-        serverIp: String? = null,
+        serverNames: List<GeneralName>? = null,
         client: Boolean = false,
     ): X509Certificate {
         val now = Instant.now()
@@ -56,8 +58,10 @@ internal class TestPki(organization: String = "talos") {
             subjectKeys.public,
         )
         builder.addExtension(Extension.basicConstraints, true, BasicConstraints(ca))
-        if (serverIp != null) {
-            builder.addExtension(Extension.subjectAlternativeName, false, GeneralNames(GeneralName(GeneralName.iPAddress, serverIp)))
+        if (serverNames != null) {
+            if (serverNames.isNotEmpty()) {
+                builder.addExtension(Extension.subjectAlternativeName, false, GeneralNames(serverNames.toTypedArray()))
+            }
             builder.addExtension(Extension.extendedKeyUsage, false, ExtendedKeyUsage(KeyPurposeId.id_kp_serverAuth))
         }
         if (client) builder.addExtension(Extension.extendedKeyUsage, false, ExtendedKeyUsage(KeyPurposeId.id_kp_clientAuth))
