@@ -5,7 +5,7 @@
 
 # talos-kmp, unreleased
 
-A fix in the JVM transport. The public API is unchanged.
+A fix in the JVM transport and a limit in the build. The public API is unchanged.
 
 ## Changes
 
@@ -17,6 +17,11 @@ A fix in the JVM transport. The public API is unchanged.
   a plain `TalosException.Unavailable` for a read. A handshake failure always comes before the request, and apid
   sends no such alert later, so this was not seen against Talos; only a peer that holds a certificate of the CA could
   send one after the handshake, since TLS 1.3 encrypts every alert after it.
+
+## Build
+
+- `ktlintCheck` and `ktlintFormat` run ktlint in a forked JVM with a heap of at most 1 GB. Without a limit that JVM
+  could take a quarter of the machine's memory.
 
 ## Tests
 
