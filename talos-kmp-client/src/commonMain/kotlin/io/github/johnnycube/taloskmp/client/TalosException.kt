@@ -27,7 +27,8 @@ public sealed class TalosException(message: String, cause: Throwable? = null) : 
      * The endpoint does not speak TLS 1.3, the only TLS version the client offers and accepts: it refused the
      * handshake with a `protocol_version` alert, or answered with an older version. Talos's apid speaks TLS 1.3, so
      * this is a server that is not apid, or something in between (a proxy or load balancer) that speaks only TLS 1.2
-     * or older. A retry does not help.
+     * or older. A retry does not help. Nothing was sent: a version alert after the request was written is a failure
+     * like any other after sending, for a write an [UnknownOutcome].
      *
      * It is an [Unavailable], so a consumer that does not know this type treats it as one. Like any [Unavailable],
      * it moves the call on to the next endpoint; when every endpoint fails and one of them was this, this is the
@@ -175,7 +176,8 @@ internal class PathRefusedException(val path: String) : okio.IOException("the tr
 
 /**
  * A transport's word for a TLS handshake the server refused for its version (TLS 1.3 is the only one offered); the
- * client turns it into [TalosException.TlsVersionUnsupported]. The JVM transport throws it.
+ * client turns it into [TalosException.TlsVersionUnsupported]. Nothing was sent: the JVM transport throws it only for
+ * a call that failed before its request was written.
  */
 internal class TlsVersionRefusedException(cause: Throwable) : okio.IOException("the server does not speak TLS 1.3", cause)
 

@@ -981,7 +981,10 @@ private fun <M> only(messages: List<M>, node: String, metadata: (M) -> Metadata?
 private fun IOException.isNotSent(): Boolean =
     generateSequence<Throwable>(this) { it.cause }.take(MAX_CAUSES).any { it is RequestNotSentException }
 
-/** Whether the transport says that the server refused the handshake for its TLS version. */
+/**
+ * Whether the transport says that the server refused the handshake for its TLS version. It says so only for a call
+ * whose request did not leave: a write may move on.
+ */
 private fun IOException.isTlsVersionRefused(): Boolean =
     generateSequence<Throwable>(this) { it.cause }.take(MAX_CAUSES).any { it is TlsVersionRefusedException }
 

@@ -4,6 +4,7 @@ import com.squareup.wire.GrpcClient
 import io.github.johnnycube.taloskmp.config.TalosContext
 import okhttp3.ConnectionSpec
 import okhttp3.Dispatcher
+import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.TlsVersion
@@ -63,7 +64,8 @@ public object TalosClients {
 
     /**
      * [create] with another interval for the keepalive pings, null for none, another time before a socket that did
-     * not close is closed outright, and a look at the connections: what the tests need.
+     * not close is closed outright, a network interceptor after the one that marks a request as reached, and a look at
+     * the connections: what the tests need.
      */
     internal fun create(
         endpoints: List<TalosEndpoint>,
@@ -74,6 +76,7 @@ public object TalosClients {
         maxLogStreams: Int,
         keepalive: Duration?,
         closeGrace: Duration = ClientSockets.CLOSE_GRACE,
+        afterReached: Interceptor? = null,
         inspect: (OkHttpClient, ClientSockets) -> Unit = { _, _ -> },
     ): TalosClient {
         require(endpoints.isNotEmpty()) { "at least one Talos endpoint is required" }
@@ -102,7 +105,8 @@ public object TalosClients {
                 chain.proceed(if (gate == null) request else request.newBuilder().removeHeader(WRITE_GATE_HEADER).build())
             }
             // A handshake refused for its version becomes a failure of its own, see TalosException.TlsVersionUnsupported,
-            // and so does a certificate that does not name the host, see TalosException.ServerNameMismatch.
+            // and so does a certificate that does not name the host, see TalosException.ServerNameMismatch: both only
+            // for a call that did not reach its request.
             // A call that failed before its request could go out says so: only then may a write move on to the next
             // endpoint. OkHttp runs the network interceptors once the connection and its TLS handshake are up, right
             // before it writes the request; a call that never got there sent nothing.
@@ -115,12 +119,16 @@ public object TalosClients {
                 try {
                     chain.proceed(chain.request().newBuilder().tag(RequestReached::class.java, reached).build())
                 } catch (e: IOException) {
-                    if (TalosTls.isVersionRefused(e)) throw TlsVersionRefusedException(e)
-                    // Checked after the handshake, before the request: nothing was sent. Only then is it this failure.
+                    // Each of the three says that nothing was sent, so each holds only before the request was reached.
+                    // A version alert after it (one the peer sends at any time, or a cause wrapped in another failure)
+                    // is what any failure after sending is: for a write an unknown outcome, never a move to the next
+                    // endpoint.
                     if (!reached.value) {
+                        if (TalosTls.isVersionRefused(e)) throw TlsVersionRefusedException(e)
+                        // Checked after the handshake, before the request: nothing was sent.
                         TalosTls.hostNotNamed(e)?.let { throw ServerNameRefusedException(it.certificateNames, e) }
+                        throw RequestNotSentException(e)
                     }
-                    if (!reached.value) throw RequestNotSentException(e)
                     throw e
                 }
             }
@@ -133,6 +141,7 @@ public object TalosClients {
                 }
                 chain.proceed(chain.request())
             }
+            .apply { afterReached?.let { addNetworkInterceptor(it) } }
             // No proxySelector: OkHttp's default, the system's proxy settings (see the KDoc of create), is deliberate.
             // gRPC needs HTTP/2; OkHttp requires HTTP/1.1 in the list, ALPN picks h2 with Talos.
             .protocols(listOf(Protocol.HTTP_2, Protocol.HTTP_1_1))

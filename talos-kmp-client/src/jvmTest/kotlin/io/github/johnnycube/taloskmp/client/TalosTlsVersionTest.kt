@@ -5,7 +5,10 @@ import dev.talos.api.machine.VersionInfo
 import dev.talos.api.machine.VersionResponse
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
+import okhttp3.Interceptor
 import okhttp3.TlsVersion
+import org.bouncycastle.tls.AlertDescription
+import org.bouncycastle.tls.TlsFatalAlertReceived
 import java.io.DataInputStream
 import java.net.ServerSocket
 import java.nio.ByteBuffer
@@ -22,6 +25,8 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 
@@ -35,6 +40,31 @@ class TalosTlsVersionTest {
 
     private fun client(vararg endpoints: TalosEndpoint) =
         TalosClients.create(endpoints.toList(), TestPki.pem(pki.ca), identity, callTimeout = 5.seconds)
+
+    private val admin = pki.client("os:admin").let { (keys, certificate) ->
+        TalosIdentity.Pem(TestPki.pem(certificate), TestPki.goEd25519KeyPem(keys))
+    }
+
+    /**
+     * A client whose calls to the first of [endpoints] fail with a `protocol_version` alert after their request went out
+     * and was answered: what a handshake failure never is, but a peer could send at any time. The tests need it for what
+     * it must not become. Calls to the other endpoints go through.
+     */
+    private fun versionAlertAfterSending(vararg endpoints: TalosEndpoint) = TalosClients.create(
+        endpoints.toList(),
+        TestPki.pem(pki.ca),
+        admin,
+        5.seconds,
+        5.seconds,
+        GrpcTalosClient.DEFAULT_MAX_LOG_STREAMS,
+        keepalive = null,
+        afterReached = Interceptor { chain ->
+            val response = chain.proceed(chain.request())
+            if (chain.request().url.port != endpoints.first().port) return@Interceptor response
+            response.close()
+            throw TlsFatalAlertReceived(AlertDescription.protocol_version)
+        },
+    )
 
     private fun apid(protocols: List<String>? = null) = FakeApid(pki, protocols = protocols).also { servers += it }
 
@@ -133,6 +163,43 @@ class TalosTlsVersionTest {
                 assertTrue(other.message!!.startsWith("cannot reach ${foreign.endpoint}"), other.message)
             }
         }
+    }
+
+    @Test
+    fun `a write moves on from a TLS 1_2 endpoint, which got nothing, to one that speaks TLS 1_3`() = runBlocking<Unit> {
+        val old = apid(protocols = listOf("TLSv1.2"))
+        old.writes(FakeWrites())
+        val current = apid()
+        val writes = FakeWrites().also(current::writes)
+        val accepted = TalosClients.create(listOf(old.endpoint, current.endpoint), TestPki.pem(pki.ca), admin, callTimeout = 5.seconds)
+            .use { it.writer().reboot("n1") }
+        assertEquals(writes.received.single().actorId, accepted.actorId)
+        assertTrue(old.requests.isEmpty())
+        assertEquals(1, current.requests.size)
+    }
+
+    @Test
+    fun `a version alert after the request went out is not TlsVersionUnsupported`() = runBlocking<Unit> {
+        val apid = apid()
+        apid.answer("/machine.MachineService/Version", version)
+        val error = assertFailsWith<TalosException.Unavailable> { versionAlertAfterSending(apid.endpoint).use { it.version() } }
+        assertFalse(error is TalosException.TlsVersionUnsupported, "$error")
+        assertEquals(1, apid.requests.size)
+    }
+
+    @Test
+    fun `a write with a version alert after its request went out is an unknown outcome and goes nowhere else`() = runBlocking<Unit> {
+        val apid = apid()
+        val reached = FakeWrites().also(apid::writes)
+        val next = apid()
+        val elsewhere = FakeWrites().also(next::writes)
+        val unknown = assertFailsWith<TalosException.UnknownOutcome> {
+            versionAlertAfterSending(apid.endpoint, next.endpoint).use { it.writer().reboot("n1") }
+        }
+        assertNull(unknown.status)
+        assertFalse(unknown.cause is TalosException.TlsVersionUnsupported, "${unknown.cause}")
+        assertEquals(1, reached.received.size)
+        assertTrue(next.requests.isEmpty() && elsewhere.received.isEmpty(), "no other endpoint was asked")
     }
 
     /** A TLS 1.2 server of the JDK's own provider (SunJSSE), with an ECDSA key. */
