@@ -18,6 +18,8 @@ make when moving from 0.4.
 | `TalosClients.fromContext(context, callTimeout)` | `TalosClients.fromContext(context) { callTimeout = 10.seconds }`, with all three settings | The same block; before, only the call timeout could be set |
 | a timeout of zero, below a millisecond or beyond a day | `IllegalArgumentException` that names the setting | Zero meant "none" to the transport in one place and "at once" in another |
 | `copy()` and destructuring of `TalosVersion`, `UnmetCondition`, `MachineStatus`, `ServiceStatus`, `MemoryUsage`, `LoadAverage`, `EtcdMember`, `EtcdMemberStatus`, `ClusterMember`, `Disk`, `NetworkLink`, `NetworkAddress`, `Mount`, `ResourceMetadata`, `LogLine`, `WriteAccepted` | gone: read the properties, or call the constructor. `equals`, `hashCode` and `toString` are as before | They were data classes, whose `copy` and `componentN` make every new property a break. Talos adds fields often |
+| a list of resources of up to 32 MiB of specs | labels and annotations count towards the 32 MiB | They are read now, and may be as large |
+| `cosi.resource.Metadata(...)` of the protocol artifact, by position or in compiled code | two parameters more before `unknownFields`, `labels` and `annotations`; name the arguments and compile again | Generated types follow the protocol and are outside the promise |
 | `LogLimits.DEFAULT_MAX_LINE_BYTES`, `LogLimits.DEFAULT_MAX_BUFFERED_BYTES`, `Talosconfig.MAX_SIZE` in an annotation or another `const` | `val`, no longer `const` | A `const` is copied into the code that uses it, which would keep the old value after a change |
 | the constructor of `TalosContext` of 0.3, hidden and only for compiled code | gone; compile against 0.5.0 | Nothing published needs it |
 | `TalosException.Unavailable` for a call of a closed client, or one that `close` cut short | `TalosException.ClientClosed`, a subtype: a `catch` of `Unavailable` still gets it. A write under way stays `UnknownOutcome`, now with `ClientClosed` as its cause | "You closed it" and "the network is down" looked alike |
@@ -37,11 +39,11 @@ make when moving from 0.4.
 
 ## Changed
 
-- Answers are decoded, sorted and converted on `Dispatchers.Default`, no longer on the caller's dispatcher. Decoding a
-  list now counts towards the call timeout.
-- No thread keeps an endpoint's host in its name: a thread that runs a call is `talos-kmp call`, one that connects
-  `talos-kmp connect`, one that reads or writes a connection `talos-kmp connection`. OkHttp names them after the host and
-  has no switch for it, so the host is still there for a moment, seldom for up to a second.
+- Answers are decoded, sorted and converted on `Dispatchers.Default`, no longer on the caller's dispatcher. An
+  answer that arrived in time is decoded, however long that takes.
+- The threads that run a call, connect, or read and write a connection do not keep the host in their name
+  (`talos-kmp call`, `talos-kmp connect`, `talos-kmp connection`). One idle OkHttp thread may show the host of one
+  endpoint for minutes, until OkHttp's next task: OkHttp names its threads itself and has no switch for it.
 
 ## Corrected
 

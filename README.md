@@ -20,12 +20,15 @@ A client has three settings, each with a default:
 ```kotlin
 val client = TalosClients.create(endpoints, caPem, identity) {
     callTimeout = 10.seconds       // of each endpoint attempt, not of the whole call; 15 seconds unless set
-    connectTimeout = 3.seconds     // to connect, and again for the TLS handshake; 5 seconds unless set
+    connectTimeout = 2.seconds     // to connect, and again for the TLS handshake; 5 seconds unless set
     maxLogStreams = 8              // further log streams wait for a place; 64 unless set
 }
 ```
 
-`TalosClients.fromContext(context) { ... }` takes the same block. Both block for a moment, see "Threads and
+`TalosClients.fromContext(context) { ... }` takes the same block. Keep `connectTimeout` well under half of
+`callTimeout`: connecting and the TLS handshake may each take that long, and when they use up the call's time, as with a
+first endpoint that takes the connection and stays silent, the call fails and the next endpoint is never asked. Looking up
+a host name is bounded by `callTimeout` only. Both functions block for a moment, see "Threads and
 cancellation".
 
 Targets: JVM (also used by Android), iOS (`iosArm64`, `iosSimulatorArm64`, compiled only).
@@ -83,7 +86,8 @@ With `os:admin`, and with no other role, `resource` and `resources` return the s
 `yamlSpec` and `protoSpec`: private keys of the cluster's certificate authorities, tokens. Do not log, cache or show
 such a spec unawares.
 
-A list holds at most 10,000 resources and 32 MiB of specs (protobuf bytes plus YAML characters); beyond either it
+A list holds at most 10,000 resources and 32 MiB (the specs' protobuf bytes and YAML characters, and the characters of
+labels and annotations); beyond either it
 fails with `Protocol`. A single resource has no bound: Wire sets no maximum size for a gRPC message.
 
 ## Log streams
@@ -134,7 +138,10 @@ kotlin { compilerOptions { optIn.add("io.github.johnnycube.taloskmp.writes.Talos
 ```kotlin
 try {
     // Asked right before each endpoint attempt leaves; false sends nothing.
-    val accepted = talos.writer { write -> write.node == confirmed.node && stillAllowed() }.reboot(node)
+    // It allows only what it names: without the action, a check made for a reboot would allow a shutdown.
+    val accepted = talos.writer { write ->
+        write.action == WriteAction.REBOOT && write.node == confirmed.node && stillAllowed()
+    }.reboot(node)
     // started on the node (accepted.actorId): poll machineStatus(node)
 } catch (e: TalosException.NotSent) {
     // the check said no (or threw): certainly nothing was sent
@@ -193,7 +200,7 @@ check is asked.
   ```kotlin
   val writer = talos.writer { write ->
       write.trust.kind == TrustKind.CUSTOM_CA && write.trust.caCertificatesSha256 == confirmed.caSha256 &&
-          write.node == confirmed.node
+          write.action == WriteAction.REBOOT && write.node == confirmed.node
   }
   ```
 
@@ -254,8 +261,8 @@ Another role is `PermissionDenied`, before the node does anything. A node in doc
   the UI thread. They open no connection.
 - The flows of `logs` and `dmesg` are cold. A wrong argument is thrown at the call, every other failure in the flow. A
   followed flow that completes means that the node ended the call.
-- The client's threads do not name an endpoint: OkHttp puts the host into the names of its threads, and the client takes
-  it out again as soon as its own code runs there. A name may still hold the host for a moment.
+- The threads that run a call, connect, or read and write a connection do not keep the host in their name. One idle OkHttp
+  thread may show the host of one endpoint for minutes, until OkHttp's next task.
 - Cancelling a coroutine cancels its call. A cancelled write has an unknown outcome, and no exception says so.
 - Java callers are not supported. Every call is a suspend function, and Java does not see the opt-in markers.
 
@@ -264,10 +271,11 @@ Another role is `PermissionDenied`, before the node does anything. A node in doc
 The rules the API follows from 1.0 on. Until then any 0.x release may still change it.
 
 1. No public class is a data class. A new property comes last in the constructor and has a default; the old constructor
-   stays for compiled code. Do not rely on the text of `toString`.
-2. `TalosClient` and `TalosWriter` are implemented by this library only, and may get members in a minor release. Call
-   them; do not implement them.
-3. An enum may get a constant in a minor release, because Talos does. Write an `else`.
+   stays for compiled code, hidden and with the defaults it had. Do not rely on the text of `toString`. The default of a
+   setting (`TalosClientConfig`) may change, with a note.
+2. `TalosClient`, `TalosWriter` and `TalosWriterProvider` are implemented by this library only, and may get members in a
+   minor release. Call them; do not implement them.
+3. An enum may get a constant in a minor release, because Talos does, and `TalosIdentity` another kind. Write an `else`.
 4. The direct kinds of `TalosException` are fixed. A new failure is a subtype of one of them, as `ClientClosed` is one
    of `Unavailable`. A `when` over the kinds needs no `else`.
 5. A function never gets a further parameter, not even one with a default. It gets an overload.

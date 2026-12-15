@@ -42,6 +42,10 @@ package io.github.johnnycube.taloskmp.writes
  *
  * A check that must hold at the instant the request leaves cannot rely on being asked later than this.
  *
+ * A check allows only what it names. It compares [OutgoingWrite.action] first, with the one action that was confirmed,
+ * and refuses every other: a check that looks at the node alone allows a shutdown where a reboot was confirmed, and
+ * would allow any write a later version adds.
+ *
  * The library knows nothing of why a write is allowed: no tickets, windows or confirmations. A caller binds those
  * here, for example by comparing [OutgoingWrite.endpoint], [OutgoingWrite.action] and [OutgoingWrite.node] with what
  * the user confirmed.

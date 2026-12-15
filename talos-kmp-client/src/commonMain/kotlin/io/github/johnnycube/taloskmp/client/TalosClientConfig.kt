@@ -14,12 +14,17 @@ import kotlin.time.Duration.Companion.seconds
  *
  * A setting left out has its default. They are read once, when the block has run: a client does not change afterwards.
  * A default may change in a minor release, with a note; set what your code depends on.
+ *
+ * Keep [connectTimeout] well under half of [callTimeout]. Connecting and the TLS handshake may take it each, once more for
+ * every further address of a host name. When they use up [callTimeout], the call ends there
+ * ([TalosException.DeadlineExceeded]) and the next endpoint is never asked: a first endpoint that takes the connection and
+ * stays silent is enough. Looking up a host name is bounded by [callTimeout] only.
  */
 public class TalosClientConfig internal constructor() {
     /**
      * How long one endpoint may take to answer a call, 15 seconds unless set: the time from connecting to the whole
      * answer. It bounds each endpoint attempt, not the whole call: an endpoint that cannot be reached and is tried
-     * before the one that answers costs its own time, [connectTimeout] at most for each step. When it is up the call
+     * before the one that answers costs its own time, [connectTimeout] at most for connecting and for the handshake. When it is up the call
      * is [TalosException.DeadlineExceeded], a write [TalosException.UnknownOutcome].
      *
      * An upgrade has a timeout of its own. A followed log stream has none; one that is not followed may pause for this
@@ -34,7 +39,7 @@ public class TalosClientConfig internal constructor() {
 
     /**
      * How long connecting to an address of an endpoint, and the TLS handshake with it, may each take before the call
-     * moves on, 5 seconds unless set.
+     * moves on, 5 seconds unless set. Lower it together with [callTimeout], see [TalosClientConfig].
      *
      * @throws IllegalArgumentException for less than a millisecond or more than a day.
      */
