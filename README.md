@@ -15,6 +15,18 @@ TalosClients.fromContext(context).use { talos ->
 }
 ```
 
+A client has three settings, each with a default:
+
+```kotlin
+val client = TalosClients.create(endpoints, caPem, identity) {
+    callTimeout = 10.seconds       // of each endpoint attempt, not of the whole call; 15 seconds unless set
+    connectTimeout = 3.seconds     // to connect, and again for the TLS handshake; 5 seconds unless set
+    maxLogStreams = 8              // further log streams wait for a place; 64 unless set
+}
+```
+
+`TalosClients.fromContext(context) { ... }` takes the same block.
+
 Targets: JVM (also used by Android), iOS (`iosArm64`, `iosSimulatorArm64`, compiled only).
 
 ## What it does
@@ -102,7 +114,7 @@ which closes the call; without it the flow completes at the end of what the node
   often than every five), so a dead connection fails its streams within about 12 minutes. To know sooner, watch your
   own calls: when a regular call (`version`, `machineStatus`) fails, or succeeds again after a gap, cancel the
   stream and collect again.
-- A client runs up to 64 log streams at a time (`maxLogStreams` of `TalosClients.create`); a further one waits for a
+- A client runs up to 64 log streams at a time (`maxLogStreams`); a further one waits for a
   place. Streams share the connection of the other calls and never hold them up.
 
 The KDoc of `TalosClient` has the details.

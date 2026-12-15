@@ -522,6 +522,18 @@ final class io.github.johnnycube.taloskmp.client/ServiceStatus { // io.github.jo
     final fun toString(): kotlin/String // io.github.johnnycube.taloskmp.client/ServiceStatus.toString|toString(){}[0]
 }
 
+final class io.github.johnnycube.taloskmp.client/TalosClientConfig { // io.github.johnnycube.taloskmp.client/TalosClientConfig|null[0]
+    final var callTimeout // io.github.johnnycube.taloskmp.client/TalosClientConfig.callTimeout|{}callTimeout[0]
+        final fun <get-callTimeout>(): kotlin.time/Duration // io.github.johnnycube.taloskmp.client/TalosClientConfig.callTimeout.<get-callTimeout>|<get-callTimeout>(){}[0]
+        final fun <set-callTimeout>(kotlin.time/Duration) // io.github.johnnycube.taloskmp.client/TalosClientConfig.callTimeout.<set-callTimeout>|<set-callTimeout>(kotlin.time.Duration){}[0]
+    final var connectTimeout // io.github.johnnycube.taloskmp.client/TalosClientConfig.connectTimeout|{}connectTimeout[0]
+        final fun <get-connectTimeout>(): kotlin.time/Duration // io.github.johnnycube.taloskmp.client/TalosClientConfig.connectTimeout.<get-connectTimeout>|<get-connectTimeout>(){}[0]
+        final fun <set-connectTimeout>(kotlin.time/Duration) // io.github.johnnycube.taloskmp.client/TalosClientConfig.connectTimeout.<set-connectTimeout>|<set-connectTimeout>(kotlin.time.Duration){}[0]
+    final var maxLogStreams // io.github.johnnycube.taloskmp.client/TalosClientConfig.maxLogStreams|{}maxLogStreams[0]
+        final fun <get-maxLogStreams>(): kotlin/Int // io.github.johnnycube.taloskmp.client/TalosClientConfig.maxLogStreams.<get-maxLogStreams>|<get-maxLogStreams>(){}[0]
+        final fun <set-maxLogStreams>(kotlin/Int) // io.github.johnnycube.taloskmp.client/TalosClientConfig.maxLogStreams.<set-maxLogStreams>|<set-maxLogStreams>(kotlin.Int){}[0]
+}
+
 final class io.github.johnnycube.taloskmp.client/TalosEndpoint { // io.github.johnnycube.taloskmp.client/TalosEndpoint|null[0]
     constructor <init>(kotlin/String, kotlin/Int = ...) // io.github.johnnycube.taloskmp.client/TalosEndpoint.<init>|<init>(kotlin.String;kotlin.Int){}[0]
 

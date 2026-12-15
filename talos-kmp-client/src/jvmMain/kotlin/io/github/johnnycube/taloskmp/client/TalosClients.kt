@@ -44,22 +44,21 @@ public object TalosClients {
      * on one that does not answer: a connection that died without a word ends its followed streams within about 12
      * minutes, and its socket is closed with it.
      *
-     * @param callTimeout the deadline of every call but a followed log stream, which has none.
-     * @param connectTimeout how long connecting to an endpoint and its TLS handshake may each take before the call
-     *   moves on to the next endpoint.
-     * @param maxLogStreams how many log streams the client runs at a time; a further one waits for a place. Each holds one
-     *   thread while it runs. They share the connections of the other calls but not OkHttp's limit of five
-     *   concurrent calls per endpoint, so streams never hold up the other calls.
-     * @throws IllegalArgumentException when the CA or the identity cannot be read.
+     * @param endpoints the addresses of the cluster's apid, tried in this order from the one that answered last.
+     * @param identity the client certificate to present; null presents none, which Talos refuses.
+     * @param configure the settings, see [TalosClientConfig]; without it each has its default.
+     * @throws IllegalArgumentException when there is no endpoint, a setting is out of its range, or the CA or the
+     *   identity cannot be read.
      */
     public fun create(
         endpoints: List<TalosEndpoint>,
         caPem: String,
         identity: TalosIdentity?,
-        callTimeout: Duration = GrpcTalosClient.DEFAULT_CALL_TIMEOUT,
-        connectTimeout: Duration = DEFAULT_CONNECT_TIMEOUT,
-        maxLogStreams: Int = GrpcTalosClient.DEFAULT_MAX_LOG_STREAMS,
-    ): TalosClient = create(endpoints, caPem, identity, callTimeout, connectTimeout, maxLogStreams, KEEPALIVE)
+        configure: TalosClientConfig.() -> Unit = {},
+    ): TalosClient {
+        val config = TalosClientConfig().apply(configure)
+        return create(endpoints, caPem, identity, config.callTimeout, config.connectTimeout, config.maxLogStreams, KEEPALIVE)
+    }
 
     /**
      * [create] with another interval for the keepalive pings, null for none, another time before a socket that did
@@ -199,19 +198,18 @@ public object TalosClients {
     }
 
     /**
-     * A client for a talosconfig context: its endpoints, CA and key and certificate.
+     * A client for a talosconfig context: [create] with its endpoints, CA and key and certificate.
      *
-     * @throws IllegalArgumentException when the context lacks endpoints, the CA or the credentials.
+     * @param configure the settings, as for [create].
+     * @throws IllegalArgumentException when the context lacks endpoints, the CA or the credentials, and as [create].
      */
-    public fun fromContext(context: TalosContext, callTimeout: Duration = GrpcTalosClient.DEFAULT_CALL_TIMEOUT): TalosClient {
+    public fun fromContext(context: TalosContext, configure: TalosClientConfig.() -> Unit = {}): TalosClient {
         require(context.endpoints.isNotEmpty()) { "talosconfig context \"${context.name}\" has no endpoints" }
         val ca = requireNotNull(context.caPem) { "talosconfig context \"${context.name}\" has no CA" }
         val certificate = requireNotNull(context.certificatePem) { "talosconfig context \"${context.name}\" has no client certificate" }
         val key = requireNotNull(context.privateKeyPem) { "talosconfig context \"${context.name}\" has no client key" }
-        return create(context.endpoints.map(TalosEndpoint::parse), ca, TalosIdentity.Pem(certificate, key), callTimeout)
+        return create(context.endpoints.map(TalosEndpoint::parse), ca, TalosIdentity.Pem(certificate, key), configure)
     }
-
-    private val DEFAULT_CONNECT_TIMEOUT: Duration = Duration.parse("5s")
 
     private val TLS_13: ConnectionSpec = ConnectionSpec.Builder(ConnectionSpec.RESTRICTED_TLS)
         .tlsVersions(TlsVersion.TLS_1_3)

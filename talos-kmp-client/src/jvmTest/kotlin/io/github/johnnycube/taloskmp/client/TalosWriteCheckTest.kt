@@ -39,7 +39,7 @@ class TalosWriteCheckTest {
     private fun client(vararg endpoints: TalosEndpoint = arrayOf(apid.endpoint), callTimeout: Duration = 5.seconds): TalosClient {
         val (keys, certificate) = pki.client("os:admin")
         val identity = TalosIdentity.Pem(TestPki.pem(certificate), TestPki.goEd25519KeyPem(keys))
-        return TalosClients.create(endpoints.toList(), TestPki.pem(pki.ca), identity, callTimeout = callTimeout)
+        return TalosClients.create(endpoints.toList(), TestPki.pem(pki.ca), identity) { this.callTimeout = callTimeout }
     }
 
     private fun unreachable() = ServerSocket(0).use { TalosEndpoint("127.0.0.1", it.localPort) }

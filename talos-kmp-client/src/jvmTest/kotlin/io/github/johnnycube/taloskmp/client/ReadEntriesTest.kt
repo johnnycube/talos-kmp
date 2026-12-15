@@ -31,7 +31,7 @@ class ReadEntriesTest {
     private fun client(): TalosClient {
         val (keys, certificate) = pki.client("os:admin")
         val identity = TalosIdentity.Pem(TestPki.pem(certificate), TestPki.goEd25519KeyPem(keys))
-        return TalosClients.create(listOf(apid.endpoint), TestPki.pem(pki.ca), identity, callTimeout = 5.seconds)
+        return TalosClients.create(listOf(apid.endpoint), TestPki.pem(pki.ca), identity) { callTimeout = 5.seconds }
     }
 
     private fun reads(run: suspend (TalosClient) -> Unit) = run

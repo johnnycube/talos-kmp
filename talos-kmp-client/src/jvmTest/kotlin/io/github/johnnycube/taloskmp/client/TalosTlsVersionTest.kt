@@ -39,7 +39,7 @@ class TalosTlsVersionTest {
     private val servers = mutableListOf<AutoCloseable>()
 
     private fun client(vararg endpoints: TalosEndpoint) =
-        TalosClients.create(endpoints.toList(), TestPki.pem(pki.ca), identity, callTimeout = 5.seconds)
+        TalosClients.create(endpoints.toList(), TestPki.pem(pki.ca), identity) { callTimeout = 5.seconds }
 
     private val admin = pki.client("os:admin").let { (keys, certificate) ->
         TalosIdentity.Pem(TestPki.pem(certificate), TestPki.goEd25519KeyPem(keys))
@@ -171,7 +171,7 @@ class TalosTlsVersionTest {
         old.writes(FakeWrites())
         val current = apid()
         val writes = FakeWrites().also(current::writes)
-        val accepted = TalosClients.create(listOf(old.endpoint, current.endpoint), TestPki.pem(pki.ca), admin, callTimeout = 5.seconds)
+        val accepted = TalosClients.create(listOf(old.endpoint, current.endpoint), TestPki.pem(pki.ca), admin) { callTimeout = 5.seconds }
             .use { it.writer().reboot("n1") }
         assertEquals(writes.received.single().actorId, accepted.actorId)
         assertTrue(old.requests.isEmpty())

@@ -29,7 +29,7 @@ class SystemProxyTest {
     }
 
     private fun client(endpoint: TalosEndpoint) =
-        TalosClients.create(listOf(endpoint), TestPki.pem(pki.ca), identity(), callTimeout = 5.seconds)
+        TalosClients.create(listOf(endpoint), TestPki.pem(pki.ca), identity()) { callTimeout = 5.seconds }
 
     /** The system's proxy settings: [proxy] for [host], the settings before the test for every other host. */
     private fun systemProxy(host: String, proxy: ConnectProxy) = ProxySelector.setDefault(proxy.selectorFor(host, previous))

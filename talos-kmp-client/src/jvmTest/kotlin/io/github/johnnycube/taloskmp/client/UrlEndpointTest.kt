@@ -65,7 +65,7 @@ class UrlEndpointTest {
     @Test
     fun `a URL without a port is dialled at 443 with mutual TLS against the context's CA`() = runBlocking<Unit> {
         val (apid, proxy) = apidBehindProxy()
-        val tag = TalosClients.fromContext(context("https://$host"), callTimeout = 5.seconds).use { it.version() }.tag
+        val tag = TalosClients.fromContext(context("https://$host")) { callTimeout = 5.seconds }.use { it.version() }.tag
 
         assertEquals("v1", tag)
         assertEquals("CONNECT $host:443 HTTP/1.1", proxy.requests.single().first())
@@ -77,14 +77,14 @@ class UrlEndpointTest {
     @Test
     fun `a URL with a port is dialled at that port`() = runBlocking<Unit> {
         val (_, proxy) = apidBehindProxy()
-        TalosClients.fromContext(context("https://$host:8443/"), callTimeout = 5.seconds).use { it.version() }
+        TalosClients.fromContext(context("https://$host:8443/")) { callTimeout = 5.seconds }.use { it.version() }
         assertEquals("CONNECT $host:8443 HTTP/1.1", proxy.requests.single().first())
     }
 
     @Test
     fun `a plain host is still dialled at 50000`() = runBlocking<Unit> {
         val (_, proxy) = apidBehindProxy()
-        TalosClients.fromContext(context(host), callTimeout = 5.seconds).use { it.version() }
+        TalosClients.fromContext(context(host)) { callTimeout = 5.seconds }.use { it.version() }
         assertEquals("CONNECT $host:50000 HTTP/1.1", proxy.requests.single().first())
     }
 
@@ -93,7 +93,7 @@ class UrlEndpointTest {
         // A server of another CA at the URL: refused in the handshake, as at any endpoint.
         val (apid, proxy) = apidBehindProxy(server = TestPki())
         val error = assertFailsWith<TalosException.Unavailable> {
-            TalosClients.fromContext(context("https://$host"), callTimeout = 5.seconds).use { it.version() }
+            TalosClients.fromContext(context("https://$host")) { callTimeout = 5.seconds }.use { it.version() }
         }
         assertFalse(error is TalosException.ServerNameMismatch, "$error")
         assertEquals("CONNECT $host:443 HTTP/1.1", proxy.requests.single().first())

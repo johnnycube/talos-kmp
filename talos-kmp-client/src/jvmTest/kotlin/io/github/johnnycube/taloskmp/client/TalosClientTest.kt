@@ -55,7 +55,7 @@ class TalosClientTest {
     private val identity = TalosIdentity.Pem(TestPki.pem(clientCertificate), TestPki.goEd25519KeyPem(clientKeys))
 
     private fun client(vararg endpoints: TalosEndpoint = arrayOf(apid.endpoint), id: TalosIdentity? = identity) =
-        TalosClients.create(endpoints.toList(), TestPki.pem(pki.ca), id, callTimeout = 5.seconds)
+        TalosClients.create(endpoints.toList(), TestPki.pem(pki.ca), id) { callTimeout = 5.seconds }
 
     @AfterTest
     fun stop() = apid.close()
@@ -257,7 +257,7 @@ class TalosClientTest {
     @Test
     fun `a server outside the Talos CA is refused`() = runBlocking<Unit> {
         val other = TestPki()
-        val talos = TalosClients.create(listOf(apid.endpoint), TestPki.pem(other.ca), identity, callTimeout = 5.seconds)
+        val talos = TalosClients.create(listOf(apid.endpoint), TestPki.pem(other.ca), identity) { callTimeout = 5.seconds }
         assertFailsWith<TalosException.Unavailable> { talos.use { it.version() } }
         assertTrue(apid.requests.isEmpty())
     }
@@ -298,11 +298,11 @@ class TalosClientTest {
         FakeApid(newer).use { server ->
             server.answer("/machine.MachineService/Version", VersionResponse(listOf(Version(version = VersionInfo(tag = "v1.15.0")))))
             for ((name, id) in identities) {
-                val talos = TalosClients.create(listOf(server.endpoint), TestPki.pem(newer.ca), id, callTimeout = 5.seconds)
+                val talos = TalosClients.create(listOf(server.endpoint), TestPki.pem(newer.ca), id) { callTimeout = 5.seconds }
                 assertEquals("v1.15.0", talos.use { it.version() }.tag, name)
             }
             // The CA still decides: the same keys do not open a cluster of another CA.
-            val talos = TalosClients.create(listOf(server.endpoint), TestPki.pem(pki.ca), identities["PEM"], callTimeout = 5.seconds)
+            val talos = TalosClients.create(listOf(server.endpoint), TestPki.pem(pki.ca), identities["PEM"]) { callTimeout = 5.seconds }
             assertFailsWith<TalosException.Unavailable> { talos.use { it.version() } }
         }
     }
@@ -324,7 +324,7 @@ class TalosClientTest {
         apid.on("/machine.MachineService/Version") {
             FakeApid.ok(VersionResponse()).newBuilder().headersDelay(3, java.util.concurrent.TimeUnit.SECONDS).build()
         }
-        val talos = TalosClients.create(listOf(apid.endpoint), TestPki.pem(pki.ca), identity, callTimeout = 300.milliseconds)
+        val talos = TalosClients.create(listOf(apid.endpoint), TestPki.pem(pki.ca), identity) { callTimeout = 300.milliseconds }
         assertFailsWith<TalosException.DeadlineExceeded> { talos.use { it.version() } }
     }
 
@@ -336,7 +336,7 @@ class TalosClientTest {
         val streams = apid.stream("/cosi.resource.State/List")
         // The call timeout is far away: what ends these calls is the timeout around them, and that is not a
         // failure of the call.
-        TalosClients.create(listOf(apid.endpoint), TestPki.pem(pki.ca), identity, callTimeout = 20.seconds).use { talos ->
+        TalosClients.create(listOf(apid.endpoint), TestPki.pem(pki.ca), identity) { callTimeout = 20.seconds }.use { talos ->
             assertEquals(null, withTimeoutOrNull(300.milliseconds) { talos.version() })
             assertEquals(null, withTimeoutOrNull(300.milliseconds) { talos.clusterMembers() })
             assertTrue(streams.next().awaitClientGone())
@@ -346,7 +346,7 @@ class TalosClientTest {
     @Test
     fun `a list that does not end in time is DeadlineExceeded and its call is closed`() = runBlocking<Unit> {
         val streams = apid.stream("/cosi.resource.State/List")
-        val talos = TalosClients.create(listOf(apid.endpoint), TestPki.pem(pki.ca), identity, callTimeout = 2.seconds)
+        val talos = TalosClients.create(listOf(apid.endpoint), TestPki.pem(pki.ca), identity) { callTimeout = 2.seconds }
         talos.use {
             val members = async(Dispatchers.Default) { runCatching { talos.clusterMembers() } }
             val stream = streams.next()

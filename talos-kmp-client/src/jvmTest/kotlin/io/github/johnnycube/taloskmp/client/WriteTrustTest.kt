@@ -36,7 +36,7 @@ class WriteTrustTest {
         val (keys, certificate) = pki.client("os:admin")
         val identity = TalosIdentity.Pem(TestPki.pem(certificate), TestPki.goEd25519KeyPem(keys))
         val asked = CopyOnWriteArrayList<OutgoingWrite>()
-        TalosClients.create(listOf(apid.endpoint), caPem, identity, callTimeout = 5.seconds).use { talos ->
+        TalosClients.create(listOf(apid.endpoint), caPem, identity) { callTimeout = 5.seconds }.use { talos ->
             talos.writer {
                 asked += it
                 true

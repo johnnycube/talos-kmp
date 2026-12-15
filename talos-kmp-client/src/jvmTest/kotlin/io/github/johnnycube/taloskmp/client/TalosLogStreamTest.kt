@@ -52,7 +52,11 @@ class TalosLogStreamTest {
         callTimeout: Duration = 5.seconds,
         connectTimeout: Duration = 5.seconds,
         maxLogStreams: Int = GrpcTalosClient.DEFAULT_MAX_LOG_STREAMS,
-    ) = TalosClients.create(endpoints.toList(), TestPki.pem(pki.ca), identity, callTimeout, connectTimeout, maxLogStreams)
+    ) = TalosClients.create(endpoints.toList(), TestPki.pem(pki.ca), identity) {
+        this.callTimeout = callTimeout
+        this.connectTimeout = connectTimeout
+        this.maxLogStreams = maxLogStreams
+    }
 
     private val version = VersionResponse(listOf(Version(version = VersionInfo(tag = "v1"))))
 

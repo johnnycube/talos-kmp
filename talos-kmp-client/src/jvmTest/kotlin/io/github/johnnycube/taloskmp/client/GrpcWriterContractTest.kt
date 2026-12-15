@@ -33,7 +33,10 @@ class GrpcWriterContractTest : TalosWriterContract() {
         val all = dead + servers.map { it.endpoint }
         val (keys, certificate) = pki.client("os:admin")
         val identity = TalosIdentity.Pem(TestPki.pem(certificate), TestPki.goEd25519KeyPem(keys))
-        val client = TalosClients.create(all, TestPki.pem(pki.ca), identity, callTimeout = 5.seconds, connectTimeout = 5.seconds)
+        val client = TalosClients.create(all, TestPki.pem(pki.ca), identity) {
+            callTimeout = 5.seconds
+            connectTimeout = 5.seconds
+        }
         val held = CopyOnWriteArrayList<Socket>()
         if (silent != null) {
             thread(isDaemon = true) {

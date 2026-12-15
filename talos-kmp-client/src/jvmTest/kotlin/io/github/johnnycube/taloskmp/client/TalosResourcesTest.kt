@@ -44,7 +44,7 @@ class TalosResourcesTest {
     }
 
     private fun client(vararg endpoints: TalosEndpoint = arrayOf(apid.endpoint)) =
-        TalosClients.create(endpoints.toList(), TestPki.pem(pki.ca), identity, callTimeout = 5.seconds)
+        TalosClients.create(endpoints.toList(), TestPki.pem(pki.ca), identity) { callTimeout = 5.seconds }
 
     @AfterTest
     fun stop() = apid.close()
@@ -329,7 +329,7 @@ class TalosResourcesTest {
     @Test
     fun `a list of 10,000 resources passes and one more is a protocol failure`() = runBlocking<Unit> {
         apid.on("/cosi.resource.State/List") { listOfDisks(10_000) }
-        val talos = TalosClients.create(listOf(apid.endpoint), TestPki.pem(pki.ca), identity, callTimeout = 30.seconds)
+        val talos = TalosClients.create(listOf(apid.endpoint), TestPki.pem(pki.ca), identity) { callTimeout = 30.seconds }
         talos.use {
             assertEquals(10_000, it.resources("runtime", "Disks.block.talos.dev").size)
             apid.on("/cosi.resource.State/List") { listOfDisks(10_001) }
@@ -432,7 +432,7 @@ class TalosResourcesTest {
         val closed = ServerSocket(0).use { TalosEndpoint("127.0.0.1", it.localPort) }
         assertFailsWith<TalosException.Unavailable> { client(closed).use { it.disks() } }
         val other = TestPki()
-        val foreign = TalosClients.create(listOf(apid.endpoint), TestPki.pem(other.ca), identity, callTimeout = 5.seconds)
+        val foreign = TalosClients.create(listOf(apid.endpoint), TestPki.pem(other.ca), identity) { callTimeout = 5.seconds }
         val error = assertFailsWith<TalosException> { foreign.use { it.resources("runtime", "Disks.block.talos.dev") } }
         assertIs<TalosException.Unavailable>(error)
         assertTrue(apid.requests.isEmpty())

@@ -30,7 +30,7 @@ class ServerNameTest {
     }
 
     private fun client(vararg endpoints: TalosEndpoint, role: String = "os:reader") =
-        TalosClients.create(endpoints.toList(), TestPki.pem(pki.ca), identity(role), callTimeout = 5.seconds)
+        TalosClients.create(endpoints.toList(), TestPki.pem(pki.ca), identity(role)) { callTimeout = 5.seconds }
 
     /** An apid whose certificate names only `apid.example`, dialled at 127.0.0.1. */
     private fun unnamed() = FakeApid(pki, serverIp = null, serverDns = listOf("apid.example")).also { servers += it }

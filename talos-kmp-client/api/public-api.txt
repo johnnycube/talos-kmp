@@ -87,11 +87,12 @@ READ   TalosClient$DefaultImpls.resource$default (Lio/github/johnnycube/taloskmp
 READ   TalosClient$DefaultImpls.resources$default (Lio/github/johnnycube/taloskmp/client/TalosClient;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 READ   TalosClient$DefaultImpls.services$default (Lio/github/johnnycube/taloskmp/client/TalosClient;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 READ   TalosClient$DefaultImpls.version$default (Lio/github/johnnycube/taloskmp/client/TalosClient;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+INERT  class TalosClientConfig
 INERT  TalosClients.INSTANCE Lio/github/johnnycube/taloskmp/client/TalosClients;
-INERT  TalosClients.create-MHpS38I (Ljava/util/List;Ljava/lang/String;Lio/github/johnnycube/taloskmp/client/TalosIdentity;JJI)Lio/github/johnnycube/taloskmp/client/TalosClient;
-INERT  TalosClients.create-MHpS38I$default (Lio/github/johnnycube/taloskmp/client/TalosClients;Ljava/util/List;Ljava/lang/String;Lio/github/johnnycube/taloskmp/client/TalosIdentity;JJIILjava/lang/Object;)Lio/github/johnnycube/taloskmp/client/TalosClient;
-INERT  TalosClients.fromContext-HG0u8IE (Lio/github/johnnycube/taloskmp/config/TalosContext;J)Lio/github/johnnycube/taloskmp/client/TalosClient;
-INERT  TalosClients.fromContext-HG0u8IE$default (Lio/github/johnnycube/taloskmp/client/TalosClients;Lio/github/johnnycube/taloskmp/config/TalosContext;JILjava/lang/Object;)Lio/github/johnnycube/taloskmp/client/TalosClient;
+INERT  TalosClients.create (Ljava/util/List;Ljava/lang/String;Lio/github/johnnycube/taloskmp/client/TalosIdentity;Lkotlin/jvm/functions/Function1;)Lio/github/johnnycube/taloskmp/client/TalosClient;
+INERT  TalosClients.create$default (Lio/github/johnnycube/taloskmp/client/TalosClients;Ljava/util/List;Ljava/lang/String;Lio/github/johnnycube/taloskmp/client/TalosIdentity;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lio/github/johnnycube/taloskmp/client/TalosClient;
+INERT  TalosClients.fromContext (Lio/github/johnnycube/taloskmp/config/TalosContext;Lkotlin/jvm/functions/Function1;)Lio/github/johnnycube/taloskmp/client/TalosClient;
+INERT  TalosClients.fromContext$default (Lio/github/johnnycube/taloskmp/client/TalosClients;Lio/github/johnnycube/taloskmp/config/TalosContext;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lio/github/johnnycube/taloskmp/client/TalosClient;
 INERT  class TalosEndpoint
 INERT  TalosEndpoint$Companion.parse (Ljava/lang/String;)Lio/github/johnnycube/taloskmp/client/TalosEndpoint;
 INERT  class TalosException
