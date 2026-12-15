@@ -21,6 +21,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 /**
@@ -111,7 +112,10 @@ class CallerThreadTest {
         apid.answer("/machine.MachineService/LogsContainers", LogsContainersResponse(listOf(LogsContainer(ids = listOf("a")))))
         val (keys, certificate) = pki.client()
         val identity = TalosIdentity.Pem(TestPki.pem(certificate), TestPki.goEd25519KeyPem(keys))
-        TalosClients.create(listOf(apid.endpoint), TestPki.pem(pki.ca), identity) { callTimeout = 1.seconds }.use { talos ->
+        TalosClients.create(listOf(apid.endpoint), TestPki.pem(pki.ca), identity) {
+            callTimeout = 1.seconds
+            connectTimeout = 900.milliseconds
+        }.use { talos ->
             // The connection is up, so that the time below is the decoding's.
             talos.logIds()
             val release = CountDownLatch(1)

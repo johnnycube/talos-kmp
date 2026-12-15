@@ -20,16 +20,18 @@ A client has three settings, each with a default:
 ```kotlin
 val client = TalosClients.create(endpoints, caPem, identity) {
     callTimeout = 10.seconds       // of each endpoint attempt, not of the whole call; 15 seconds unless set
-    connectTimeout = 2.seconds     // to connect, and again for the TLS handshake; 5 seconds unless set
+    connectTimeout = 2.seconds     // to connect, and again for the TLS handshake; see below for the default
     maxLogStreams = 8              // further log streams wait for a place; 64 unless set
 }
 ```
 
-`TalosClients.fromContext(context) { ... }` takes the same block. Keep `connectTimeout` well under half of
-`callTimeout`: connecting and the TLS handshake may each take that long, and when they use up the call's time, as with a
-first endpoint that takes the connection and stays silent, the call fails and the next endpoint is never asked. Looking up
-a host name is bounded by `callTimeout` only. Both functions block for a moment, see "Threads and
-cancellation".
+`TalosClients.fromContext(context) { ... }` takes the same block. A `connectTimeout` that is not set is a third of
+`callTimeout`, 5 seconds at most (and 5 seconds with the default `callTimeout`). One that is set must be below
+`callTimeout`, whichever of the two lines comes first; otherwise no client is built (`IllegalArgumentException`). Better
+keep it well under half of `callTimeout`: connecting and the TLS handshake may each take that long, and when they use up
+the call's time, as with a first endpoint that takes the connection and stays silent, the call fails and the next endpoint
+is never asked. Looking up a host name is bounded by `callTimeout` only. Both functions block for a moment, see "Threads
+and cancellation".
 
 Targets: JVM (also used by Android), iOS (`iosArm64`, `iosSimulatorArm64`): compiled in the build, not
 published in 1.0.

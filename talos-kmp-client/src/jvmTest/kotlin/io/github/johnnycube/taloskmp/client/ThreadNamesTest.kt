@@ -36,7 +36,7 @@ class ThreadNamesTest {
         val identity = TalosIdentity.Pem(TestPki.pem(certificate), TestPki.goEd25519KeyPem(keys))
         return TalosClients.create(listOf(TalosEndpoint(HOST, port)), TestPki.pem(pki.ca), identity) {
             callTimeout = 20.seconds
-            connectTimeout = 20.seconds
+            connectTimeout = 19.seconds
         }
     }
 

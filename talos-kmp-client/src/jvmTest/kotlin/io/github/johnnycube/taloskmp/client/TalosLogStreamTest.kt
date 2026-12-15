@@ -50,7 +50,7 @@ class TalosLogStreamTest {
     private fun client(
         vararg endpoints: TalosEndpoint = arrayOf(apid.endpoint),
         callTimeout: Duration = 5.seconds,
-        connectTimeout: Duration = 5.seconds,
+        connectTimeout: Duration = callTimeout * 0.9,
         maxLogStreams: Int = GrpcTalosClient.DEFAULT_MAX_LOG_STREAMS,
     ) = TalosClients.create(endpoints.toList(), TestPki.pem(pki.ca), identity) {
         this.callTimeout = callTimeout

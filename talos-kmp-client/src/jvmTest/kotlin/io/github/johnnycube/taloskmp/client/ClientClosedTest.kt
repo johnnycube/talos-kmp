@@ -239,7 +239,10 @@ class ClientClosedTest {
     @Test
     fun `an answer that arrived before the close is the answer`() = runBlocking<Unit> {
         apid.answer(VERSION, VersionResponse(listOf(Version(version = VersionInfo(tag = "v1")))))
-        val talos = client { callTimeout = 500.milliseconds }
+        val talos = client {
+            callTimeout = 500.milliseconds
+            connectTimeout = 450.milliseconds
+        }
         val version = talos.version()
         talos.close()
         assertEquals("v1", version.tag)

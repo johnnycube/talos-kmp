@@ -43,6 +43,65 @@ class TalosClientConfigTest {
         everySettingHasItsDefaultIn(config)
     }
 
+    @Test
+    fun aConnectTimeoutThatIsNotSetFollowsTheCallTimeout() {
+        val config = TalosClientConfig()
+        for ((call, connect) in listOf(
+            1.days to 5.seconds,
+            15.seconds to 5.seconds,
+            14_999.milliseconds to 14_999.milliseconds / 3,
+            9.seconds to 3.seconds,
+            300.milliseconds to 100.milliseconds,
+            // The transport counts whole milliseconds: never less than one.
+            2.milliseconds to 1.milliseconds,
+            1.milliseconds to 1.milliseconds,
+        )) {
+            config.callTimeout = call
+            assertEquals(connect, config.complete().connectTimeout, "$call")
+        }
+    }
+
+    @Test
+    fun aConnectTimeoutThatIsSetStaysAsItIs() {
+        val config = TalosClientConfig()
+        config.connectTimeout = 8.seconds
+        assertEquals(8.seconds, config.complete().connectTimeout)
+        config.callTimeout = 60.seconds
+        assertEquals(8.seconds, config.complete().connectTimeout)
+    }
+
+    @Test
+    fun aConnectTimeoutNotBelowTheCallTimeoutIsRefusedInEitherOrderOfTheLines() {
+        val orders = listOf<TalosClientConfig.(Duration, Duration) -> Unit>(
+            { call, connect ->
+                callTimeout = call
+                connectTimeout = connect
+            },
+            { call, connect ->
+                connectTimeout = connect
+                callTimeout = call
+            },
+        )
+        for (order in orders) {
+            for ((call, connect) in listOf(4.seconds to 4.seconds, 4.seconds to 4001.milliseconds, 20.seconds to 1.days)) {
+                val config = TalosClientConfig().apply { order(call, connect) }
+                val error = assertFailsWith<IllegalArgumentException> { config.complete() }
+                assertEquals("connectTimeout ($connect) must be below callTimeout ($call)", error.message)
+            }
+            for ((call, connect) in listOf(4.seconds to 3999.milliseconds, 30.seconds to 20.seconds)) {
+                val config = TalosClientConfig().apply { order(call, connect) }.complete()
+                assertEquals(listOf(call, connect), listOf(config.callTimeout, config.connectTimeout))
+            }
+        }
+    }
+
+    @Test
+    fun onlyTheConnectTimeoutSetIsHeldToTheDefaultCallTimeout() {
+        assertEquals(14.seconds, TalosClientConfig().apply { connectTimeout = 14.seconds }.complete().connectTimeout)
+        val error = assertFailsWith<IllegalArgumentException> { TalosClientConfig().apply { connectTimeout = 15.seconds }.complete() }
+        assertEquals("connectTimeout (15s) must be below callTimeout (15s)", error.message)
+    }
+
     private fun everySettingHasItsDefaultIn(config: TalosClientConfig) {
         assertEquals(listOf<Any>(15.seconds, 5.seconds, 64), listOf(config.callTimeout, config.connectTimeout, config.maxLogStreams))
     }

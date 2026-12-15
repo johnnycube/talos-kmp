@@ -46,7 +46,11 @@ class TalosWriteTest {
         vararg endpoints: TalosEndpoint = arrayOf(apid.endpoint),
         role: String = "os:admin",
         callTimeout: Duration = 5.seconds,
-    ) = TalosClients.create(endpoints.toList(), TestPki.pem(pki.ca), identity(role)) { this.callTimeout = callTimeout }
+    ) = TalosClients.create(endpoints.toList(), TestPki.pem(pki.ca), identity(role)) {
+        this.callTimeout = callTimeout
+        // Not the third that would follow, which is short for the first handshake where a test has half a second.
+        connectTimeout = callTimeout * 0.9
+    }
 
     @AfterTest
     fun stop() {

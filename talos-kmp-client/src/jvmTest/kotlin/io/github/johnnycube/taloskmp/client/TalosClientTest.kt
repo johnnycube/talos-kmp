@@ -324,7 +324,10 @@ class TalosClientTest {
         apid.on("/machine.MachineService/Version") {
             FakeApid.ok(VersionResponse()).newBuilder().headersDelay(3, java.util.concurrent.TimeUnit.SECONDS).build()
         }
-        val talos = TalosClients.create(listOf(apid.endpoint), TestPki.pem(pki.ca), identity) { callTimeout = 300.milliseconds }
+        val talos = TalosClients.create(listOf(apid.endpoint), TestPki.pem(pki.ca), identity) {
+            callTimeout = 300.milliseconds
+            connectTimeout = 290.milliseconds
+        }
         assertFailsWith<TalosException.DeadlineExceeded> { talos.use { it.version() } }
     }
 

@@ -51,8 +51,8 @@ public object TalosClients {
      * @param identity the client certificate to present; null presents none, which Talos refuses. It is read here and
      *   not kept: a [TalosIdentity.Pem] made from bytes may be overwritten once this has returned.
      * @param configure the settings, see [TalosClientConfig]; without it each has its default.
-     * @throws IllegalArgumentException when there is no endpoint, a setting is out of its range, or the CA or the
-     *   identity cannot be read.
+     * @throws IllegalArgumentException when there is no endpoint, a setting is out of its range, a `connectTimeout`
+     *   that was set is not below `callTimeout`, or the CA or the identity cannot be read.
      */
     public fun create(
         endpoints: List<TalosEndpoint>,
@@ -60,7 +60,7 @@ public object TalosClients {
         identity: TalosIdentity?,
         configure: TalosClientConfig.() -> Unit = {},
     ): TalosClient {
-        val config = TalosClientConfig().apply(configure)
+        val config = TalosClientConfig().apply(configure).complete()
         return create(endpoints, caPem, identity, config.callTimeout, config.connectTimeout, config.maxLogStreams, KEEPALIVE)
     }
 
