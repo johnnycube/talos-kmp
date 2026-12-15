@@ -250,6 +250,23 @@ class TalosResourcesTest {
         assertEquals("runtime" to "MountStatuses.block.talos.dev", sentLists.single().let { it.namespace to it.type })
     }
 
+    /**
+     * Talos 1.15 adds the filesystem types nfs (8) and tmpfs (9) (`pkg/machinery/resources/block/filesystemtype.go` of
+     * v1.15.0-rc.0), which the vendored protocol files of 1.14 do not have: they arrive as unknown numbers.
+     */
+    @Test
+    fun `the filesystems new in Talos 1_15 have their names and one newer still is its number`() = runBlocking<Unit> {
+        fun mount(id: String, filesystem: Long) = FakeCosiState.resource(
+            "runtime",
+            "MountStatuses.block.talos.dev",
+            id,
+            withVarint(BlockMountStatusSpec(target = "/var/mnt/$id"), tag = 4, value = filesystem),
+        )
+        serve(mount("a", 8), mount("b", 9), mount("c", 10))
+
+        assertEquals(listOf("nfs", "tmpfs", "10"), client().use { it.mounts("n1") }.map { it.filesystem })
+    }
+
     @Test
     fun `a resource time at Go's zero time or not after the epoch is no time`() = runBlocking<Unit> {
         val goZero = java.time.Instant.ofEpochSecond(-62_135_596_800)

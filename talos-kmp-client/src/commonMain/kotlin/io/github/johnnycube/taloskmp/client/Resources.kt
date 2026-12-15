@@ -128,8 +128,8 @@ public data class Mount(
     public val target: String,
     /**
      * The filesystem as `talosctl` names it: `xfs`, `ext4`, `vfat`, `iso9660`, `swap`, `none` (a directory bound
-     * within a volume), since Talos 1.13 `virtiofs`, since 1.14 `btrfs`. A type this library does not know is its
-     * number.
+     * within a volume), since Talos 1.13 `virtiofs`, since 1.14 `btrfs`, since 1.15 `nfs` and `tmpfs`. A type this
+     * library does not know is its number.
      */
     public val filesystem: String,
     /** The volume the mount belongs to (`talosctl` column "Volume"). */
