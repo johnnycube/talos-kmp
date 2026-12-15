@@ -6,6 +6,10 @@
 // - Show declarations: true
 
 // Library unique name: <io.github.johnnycube:talos-kmp-client>
+open annotation class io.github.johnnycube.taloskmp.client/TalosClientImplementation : kotlin/Annotation { // io.github.johnnycube.taloskmp.client/TalosClientImplementation|null[0]
+    constructor <init>() // io.github.johnnycube.taloskmp.client/TalosClientImplementation.<init>|<init>(){}[0]
+}
+
 final enum class io.github.johnnycube.taloskmp.client/AddressFamily : kotlin/Enum<io.github.johnnycube.taloskmp.client/AddressFamily> { // io.github.johnnycube.taloskmp.client/AddressFamily|null[0]
     enum entry IPV4 // io.github.johnnycube.taloskmp.client/AddressFamily.IPV4|null[0]
     enum entry IPV6 // io.github.johnnycube.taloskmp.client/AddressFamily.IPV6|null[0]

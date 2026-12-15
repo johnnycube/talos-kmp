@@ -1,11 +1,17 @@
-package io.github.johnnycube.taloskmp.client
+package io.github.johnnycube.taloskmp.testing
 
+import io.github.johnnycube.taloskmp.client.NotSentReason
+import io.github.johnnycube.taloskmp.client.TalosClient
+import io.github.johnnycube.taloskmp.client.TalosException
+import io.github.johnnycube.taloskmp.client.writer
 import io.github.johnnycube.taloskmp.writes.ConnectionTrust
 import io.github.johnnycube.taloskmp.writes.OutgoingWrite
 import io.github.johnnycube.taloskmp.writes.RebootMode
 import io.github.johnnycube.taloskmp.writes.SendCheck
 import io.github.johnnycube.taloskmp.writes.WriteAction
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicBoolean
@@ -17,7 +23,7 @@ import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 /**
- * How a writer honours its check, held equally for the client's writer over FakeApid and for [FakeTalosWriter]: a
+ * How a writer honours its check, held equally for the client's writer over FakeApid and for [FakeTalosClient]'s: a
  * test that writes through the fake sees what the client would do.
  */
 abstract class TalosWriterContract {
@@ -167,6 +173,39 @@ abstract class TalosWriterContract {
             s.client.close()
             assertFailsWith<TalosException.ClientClosed> { writer.reboot("n1") }
             assertEquals(emptyList(), check.asked)
+            assertEquals(emptyList(), s.reached())
+        }
+    }
+
+    @Test
+    fun `a caller that was cancelled gets its cancellation, from a closed client too, and the check is not asked`() = runBlocking<Unit> {
+        for (closed in listOf(false, true)) {
+            subject().use { s ->
+                val check = Recording()
+                val writer = s.client.writer(check)
+                if (closed) s.client.close()
+                var outcome: Result<Any?>? = null
+                launch {
+                    coroutineContext.cancel()
+                    outcome = runCatching { writer.reboot("n1") }
+                }.join()
+                assertIs<CancellationException>(outcome!!.exceptionOrNull(), "closed: $closed, $outcome")
+                assertEquals(emptyList(), check.asked)
+                assertEquals(emptyList(), s.reached())
+            }
+        }
+    }
+
+    @Test
+    fun `a write that no endpoint takes is Unavailable, with every failure`() = runBlocking<Unit> {
+        subject(endpoints = 2, unreachable = 2).use { s ->
+            val check = Recording()
+            val e = assertFailsWith<TalosException.Unavailable> { s.client.writer(check).reboot("n1") }
+            assertTrue(e !is TalosException.ClientClosed, "$e")
+            assertTrue(e.message.orEmpty().startsWith("cannot reach ${s.endpoints.last()}"), e.message)
+            val first = assertIs<TalosException.Unavailable>(e.suppressed.single())
+            assertTrue(first.message.orEmpty().startsWith("cannot reach ${s.endpoints.first()}"), first.message)
+            assertEquals(listOf(1, 2), check.attempts)
             assertEquals(emptyList(), s.reached())
         }
     }

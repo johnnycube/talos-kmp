@@ -1,0 +1,58 @@
+// Klib ABI Dump
+// Targets: [iosArm64, iosSimulatorArm64]
+// Rendering settings:
+// - Signature version: 2
+// - Show manifest properties: true
+// - Show declarations: true
+
+// Library unique name: <io.github.johnnycube:talos-kmp-testing>
+open class io.github.johnnycube.taloskmp.testing/FakeTalosClient : io.github.johnnycube.taloskmp.client/TalosClient, io.github.johnnycube.taloskmp.client/TalosWriterProvider { // io.github.johnnycube.taloskmp.testing/FakeTalosClient|null[0]
+    constructor <init>(kotlin.collections/List<kotlin/String> = ...) // io.github.johnnycube.taloskmp.testing/FakeTalosClient.<init>|<init>(kotlin.collections.List<kotlin.String>){}[0]
+
+    final val isClosed // io.github.johnnycube.taloskmp.testing/FakeTalosClient.isClosed|{}isClosed[0]
+        final fun <get-isClosed>(): kotlin/Boolean // io.github.johnnycube.taloskmp.testing/FakeTalosClient.isClosed.<get-isClosed>|<get-isClosed>(){}[0]
+    final val sent // io.github.johnnycube.taloskmp.testing/FakeTalosClient.sent|{}sent[0]
+        final fun <get-sent>(): kotlin.collections/List<io.github.johnnycube.taloskmp.writes/OutgoingWrite> // io.github.johnnycube.taloskmp.testing/FakeTalosClient.sent.<get-sent>|<get-sent>(){}[0]
+    final val writersBuilt // io.github.johnnycube.taloskmp.testing/FakeTalosClient.writersBuilt|{}writersBuilt[0]
+        final fun <get-writersBuilt>(): kotlin/Int // io.github.johnnycube.taloskmp.testing/FakeTalosClient.writersBuilt.<get-writersBuilt>|<get-writersBuilt>(){}[0]
+
+    final var endpoints // io.github.johnnycube.taloskmp.testing/FakeTalosClient.endpoints|{}endpoints[0]
+        final fun <get-endpoints>(): kotlin.collections/List<kotlin/String> // io.github.johnnycube.taloskmp.testing/FakeTalosClient.endpoints.<get-endpoints>|<get-endpoints>(){}[0]
+        final fun <set-endpoints>(kotlin.collections/List<kotlin/String>) // io.github.johnnycube.taloskmp.testing/FakeTalosClient.endpoints.<set-endpoints>|<set-endpoints>(kotlin.collections.List<kotlin.String>){}[0]
+    final var onSent // io.github.johnnycube.taloskmp.testing/FakeTalosClient.onSent|{}onSent[0]
+        final fun <get-onSent>(): kotlin.coroutines/SuspendFunction1<io.github.johnnycube.taloskmp.writes/OutgoingWrite, io.github.johnnycube.taloskmp.writes/WriteAccepted>? // io.github.johnnycube.taloskmp.testing/FakeTalosClient.onSent.<get-onSent>|<get-onSent>(){}[0]
+        final fun <set-onSent>(kotlin.coroutines/SuspendFunction1<io.github.johnnycube.taloskmp.writes/OutgoingWrite, io.github.johnnycube.taloskmp.writes/WriteAccepted>?) // io.github.johnnycube.taloskmp.testing/FakeTalosClient.onSent.<set-onSent>|<set-onSent>(kotlin.coroutines.SuspendFunction1<io.github.johnnycube.taloskmp.writes.OutgoingWrite,io.github.johnnycube.taloskmp.writes.WriteAccepted>?){}[0]
+    final var onUnreachable // io.github.johnnycube.taloskmp.testing/FakeTalosClient.onUnreachable|{}onUnreachable[0]
+        final fun <get-onUnreachable>(): kotlin.coroutines/SuspendFunction1<kotlin/String, kotlin/Unit> // io.github.johnnycube.taloskmp.testing/FakeTalosClient.onUnreachable.<get-onUnreachable>|<get-onUnreachable>(){}[0]
+        final fun <set-onUnreachable>(kotlin.coroutines/SuspendFunction1<kotlin/String, kotlin/Unit>) // io.github.johnnycube.taloskmp.testing/FakeTalosClient.onUnreachable.<set-onUnreachable>|<set-onUnreachable>(kotlin.coroutines.SuspendFunction1<kotlin.String,kotlin.Unit>){}[0]
+    final var rewrite // io.github.johnnycube.taloskmp.testing/FakeTalosClient.rewrite|{}rewrite[0]
+        final fun <get-rewrite>(): kotlin/Function1<io.github.johnnycube.taloskmp.writes/OutgoingWrite, io.github.johnnycube.taloskmp.writes/OutgoingWrite> // io.github.johnnycube.taloskmp.testing/FakeTalosClient.rewrite.<get-rewrite>|<get-rewrite>(){}[0]
+        final fun <set-rewrite>(kotlin/Function1<io.github.johnnycube.taloskmp.writes/OutgoingWrite, io.github.johnnycube.taloskmp.writes/OutgoingWrite>) // io.github.johnnycube.taloskmp.testing/FakeTalosClient.rewrite.<set-rewrite>|<set-rewrite>(kotlin.Function1<io.github.johnnycube.taloskmp.writes.OutgoingWrite,io.github.johnnycube.taloskmp.writes.OutgoingWrite>){}[0]
+    final var trust // io.github.johnnycube.taloskmp.testing/FakeTalosClient.trust|{}trust[0]
+        final fun <get-trust>(): io.github.johnnycube.taloskmp.writes/ConnectionTrust // io.github.johnnycube.taloskmp.testing/FakeTalosClient.trust.<get-trust>|<get-trust>(){}[0]
+        final fun <set-trust>(io.github.johnnycube.taloskmp.writes/ConnectionTrust) // io.github.johnnycube.taloskmp.testing/FakeTalosClient.trust.<set-trust>|<set-trust>(io.github.johnnycube.taloskmp.writes.ConnectionTrust){}[0]
+    final var unreachable // io.github.johnnycube.taloskmp.testing/FakeTalosClient.unreachable|{}unreachable[0]
+        final fun <get-unreachable>(): kotlin.collections/Set<kotlin/String> // io.github.johnnycube.taloskmp.testing/FakeTalosClient.unreachable.<get-unreachable>|<get-unreachable>(){}[0]
+        final fun <set-unreachable>(kotlin.collections/Set<kotlin/String>) // io.github.johnnycube.taloskmp.testing/FakeTalosClient.unreachable.<set-unreachable>|<set-unreachable>(kotlin.collections.Set<kotlin.String>){}[0]
+
+    final fun writer(io.github.johnnycube.taloskmp.writes/SendCheck): io.github.johnnycube.taloskmp.writes/TalosWriter // io.github.johnnycube.taloskmp.testing/FakeTalosClient.writer|writer(io.github.johnnycube.taloskmp.writes.SendCheck){}[0]
+    open fun close() // io.github.johnnycube.taloskmp.testing/FakeTalosClient.close|close(){}[0]
+    open fun dmesg(kotlin/String?, kotlin/Boolean, kotlin/Boolean, io.github.johnnycube.taloskmp.client/LogLimits): kotlinx.coroutines.flow/Flow<io.github.johnnycube.taloskmp.client/LogLine> // io.github.johnnycube.taloskmp.testing/FakeTalosClient.dmesg|dmesg(kotlin.String?;kotlin.Boolean;kotlin.Boolean;io.github.johnnycube.taloskmp.client.LogLimits){}[0]
+    open fun logs(kotlin/String, kotlin/String?, kotlin/Boolean, kotlin/Int?, io.github.johnnycube.taloskmp.client/LogLimits): kotlinx.coroutines.flow/Flow<io.github.johnnycube.taloskmp.client/LogLine> // io.github.johnnycube.taloskmp.testing/FakeTalosClient.logs|logs(kotlin.String;kotlin.String?;kotlin.Boolean;kotlin.Int?;io.github.johnnycube.taloskmp.client.LogLimits){}[0]
+    open suspend fun clusterMembers(kotlin/String?): kotlin.collections/List<io.github.johnnycube.taloskmp.client/ClusterMember> // io.github.johnnycube.taloskmp.testing/FakeTalosClient.clusterMembers|clusterMembers(kotlin.String?){}[0]
+    open suspend fun disks(kotlin/String?): kotlin.collections/List<io.github.johnnycube.taloskmp.client/Disk> // io.github.johnnycube.taloskmp.testing/FakeTalosClient.disks|disks(kotlin.String?){}[0]
+    open suspend fun etcdMembers(kotlin/String?): kotlin.collections/List<io.github.johnnycube.taloskmp.client/EtcdMember> // io.github.johnnycube.taloskmp.testing/FakeTalosClient.etcdMembers|etcdMembers(kotlin.String?){}[0]
+    open suspend fun etcdStatus(kotlin/String?): io.github.johnnycube.taloskmp.client/EtcdMemberStatus // io.github.johnnycube.taloskmp.testing/FakeTalosClient.etcdStatus|etcdStatus(kotlin.String?){}[0]
+    open suspend fun hostname(kotlin/String?): kotlin/String // io.github.johnnycube.taloskmp.testing/FakeTalosClient.hostname|hostname(kotlin.String?){}[0]
+    open suspend fun loadAverage(kotlin/String?): io.github.johnnycube.taloskmp.client/LoadAverage // io.github.johnnycube.taloskmp.testing/FakeTalosClient.loadAverage|loadAverage(kotlin.String?){}[0]
+    open suspend fun logIds(kotlin/String?): kotlin.collections/List<kotlin/String> // io.github.johnnycube.taloskmp.testing/FakeTalosClient.logIds|logIds(kotlin.String?){}[0]
+    open suspend fun machineStatus(kotlin/String?): io.github.johnnycube.taloskmp.client/MachineStatus // io.github.johnnycube.taloskmp.testing/FakeTalosClient.machineStatus|machineStatus(kotlin.String?){}[0]
+    open suspend fun memory(kotlin/String?): io.github.johnnycube.taloskmp.client/MemoryUsage // io.github.johnnycube.taloskmp.testing/FakeTalosClient.memory|memory(kotlin.String?){}[0]
+    open suspend fun mounts(kotlin/String?): kotlin.collections/List<io.github.johnnycube.taloskmp.client/Mount> // io.github.johnnycube.taloskmp.testing/FakeTalosClient.mounts|mounts(kotlin.String?){}[0]
+    open suspend fun networkAddresses(kotlin/String?): kotlin.collections/List<io.github.johnnycube.taloskmp.client/NetworkAddress> // io.github.johnnycube.taloskmp.testing/FakeTalosClient.networkAddresses|networkAddresses(kotlin.String?){}[0]
+    open suspend fun networkLinks(kotlin/String?): kotlin.collections/List<io.github.johnnycube.taloskmp.client/NetworkLink> // io.github.johnnycube.taloskmp.testing/FakeTalosClient.networkLinks|networkLinks(kotlin.String?){}[0]
+    open suspend fun resource(kotlin/String, kotlin/String, kotlin/String, kotlin/String?): io.github.johnnycube.taloskmp.client/TalosResource // io.github.johnnycube.taloskmp.testing/FakeTalosClient.resource|resource(kotlin.String;kotlin.String;kotlin.String;kotlin.String?){}[0]
+    open suspend fun resources(kotlin/String, kotlin/String, kotlin/String?): kotlin.collections/List<io.github.johnnycube.taloskmp.client/TalosResource> // io.github.johnnycube.taloskmp.testing/FakeTalosClient.resources|resources(kotlin.String;kotlin.String;kotlin.String?){}[0]
+    open suspend fun services(kotlin/String?): kotlin.collections/List<io.github.johnnycube.taloskmp.client/ServiceStatus> // io.github.johnnycube.taloskmp.testing/FakeTalosClient.services|services(kotlin.String?){}[0]
+    open suspend fun version(kotlin/String?): io.github.johnnycube.taloskmp.client/TalosVersion // io.github.johnnycube.taloskmp.testing/FakeTalosClient.version|version(kotlin.String?){}[0]
+}

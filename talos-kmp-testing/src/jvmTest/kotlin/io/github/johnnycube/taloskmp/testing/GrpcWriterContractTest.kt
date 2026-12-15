@@ -1,5 +1,13 @@
-package io.github.johnnycube.taloskmp.client
+package io.github.johnnycube.taloskmp.testing
 
+import io.github.johnnycube.taloskmp.client.FakeApid
+import io.github.johnnycube.taloskmp.client.FakeWrites
+import io.github.johnnycube.taloskmp.client.TalosClients
+import io.github.johnnycube.taloskmp.client.TalosEndpoint
+import io.github.johnnycube.taloskmp.client.TalosException
+import io.github.johnnycube.taloskmp.client.TalosIdentity
+import io.github.johnnycube.taloskmp.client.TestPki
+import io.github.johnnycube.taloskmp.client.writer
 import io.github.johnnycube.taloskmp.writes.ConnectionTrust
 import io.github.johnnycube.taloskmp.writes.TrustKind
 import kotlinx.coroutines.runBlocking

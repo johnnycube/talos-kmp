@@ -68,7 +68,7 @@ class ClientWritesApiTest {
         System.getProperty("taloskmp.client.srcDir") ?: fail("taloskmp.client.srcDir is not set"),
     )
         .walk()
-        .filter { it.isFile && it.extension == "kt" && !it.invariantSeparatorsPath.contains("Test/kotlin/") }
+        .filter { it.isFile && it.extension == "kt" && it.invariantSeparatorsPath.contains("Main/kotlin/") }
         .associate { it.name to it.readText() }
     private val buildFile: String =
         File(System.getProperty("taloskmp.client.srcDir")!!).resolveSibling("build.gradle.kts").readText()

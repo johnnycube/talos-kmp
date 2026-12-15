@@ -34,6 +34,7 @@ import io.github.johnnycube.taloskmp.writes.RebootMode
 import io.github.johnnycube.taloskmp.writes.SendCheck
 import io.github.johnnycube.taloskmp.writes.TalosWriteApi
 import io.github.johnnycube.taloskmp.writes.TalosWriter
+import io.github.johnnycube.taloskmp.writes.TalosWriterImplementation
 import io.github.johnnycube.taloskmp.writes.TrustKind
 import io.github.johnnycube.taloskmp.writes.WriteAccepted
 import io.github.johnnycube.taloskmp.writes.WriteAction
@@ -118,6 +119,7 @@ internal class TalosTransport(
  *   as long as it runs (it does with OkHttp), and a client is not meant to hold hundreds of them.
  * @param onClose called by the first [close] after the log streams were told to end; a further close does nothing.
  */
+@OptIn(TalosClientImplementation::class)
 internal class GrpcTalosClient(
     transports: List<TalosTransport>,
     private val callTimeout: Duration = DEFAULT_CALL_TIMEOUT,
@@ -367,6 +369,7 @@ internal class GrpcTalosClient(
 
     // Marked, not opted in: a construction of it anywhere but newWriter does not compile without an opt-in of its own.
     @TalosWriteApi
+    @OptIn(TalosWriterImplementation::class)
     private inner class Writer(private val check: SendCheck) : TalosWriter {
         override suspend fun reboot(node: String, mode: RebootMode): WriteAccepted {
             val request = RebootRequest(

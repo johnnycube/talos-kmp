@@ -21,6 +21,7 @@ make when moving from 0.4.
 | a list of resources of up to 32 MiB of specs | labels and annotations count towards the 32 MiB | They are read now, and may be as large |
 | `TalosWriter.upgrade`, `WriteAction.UPGRADE`, `OutgoingWrite.image` and `stage`, `WriteAccepted.ack`, `UpgradeRequest` and `UpgradeResponse` of the protocol artifact | gone; `OutgoingWrite(action, node, endpoint, trust, rebootMode, force, attempt)`, `WriteAccepted(actorId)`. The transports refuse Talos's upgrade call | Talos 1.18 removes the call. An upgrade comes back after 1.0, the way 1.18 wants it |
 | `taloskmp.client.RebootMode`, `taloskmp.client.WriteAccepted` | `taloskmp.writes.RebootMode`, `taloskmp.writes.WriteAccepted` | Types of the writes artifact belong to its package |
+| a class of one's own that implements `TalosClient`, `TalosWriter` or `TalosWriterProvider`, with `by` too | `FakeTalosClient` of the new artifact `talos-kmp-testing`, for tests. Anything else needs the opt-in `TalosClientImplementation` or `TalosWriterImplementation` and may break in a minor release | These interfaces get members in 1.x |
 | `client.writer()` | `client.writer(SendCheck.Always)`, or a check | A write without a check is written out, not what a forgotten argument does |
 | `cosi.resource.Metadata(...)` of the protocol artifact, by position or in compiled code | two parameters more before `unknownFields`, `labels` and `annotations`; name the arguments and compile again | Generated types follow the protocol and are outside the promise |
 | `LogLimits.DEFAULT_MAX_LINE_BYTES`, `LogLimits.DEFAULT_MAX_BUFFERED_BYTES`, `Talosconfig.MAX_SIZE` in an annotation or another `const` | `val`, no longer `const` | A `const` is copied into the code that uses it, which would keep the old value after a change |
@@ -34,6 +35,8 @@ make when moving from 0.4.
 
 ## Added
 
+- `talos-kmp-testing`, a new artifact for test classpaths, with `FakeTalosClient`: no network, reads to override, and a
+  writer that treats its check as the client's own does.
 - `ResourceMetadata.labels` and `annotations`, for any resource.
 - `TalosException.ClientClosed`. The direct kinds of `TalosException` are fixed from here on: a new failure is a subtype
   of one of the nine.

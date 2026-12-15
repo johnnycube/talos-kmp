@@ -46,6 +46,7 @@ class ReadmeExamplesTest {
 
             import io.github.johnnycube.taloskmp.client.*
             import io.github.johnnycube.taloskmp.config.*
+            import io.github.johnnycube.taloskmp.testing.*
             import io.github.johnnycube.taloskmp.writes.*
             import java.io.File
             import kotlin.time.Duration.Companion.seconds

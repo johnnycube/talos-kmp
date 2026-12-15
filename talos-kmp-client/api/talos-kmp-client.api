@@ -337,6 +337,9 @@ public final class io/github/johnnycube/taloskmp/client/TalosClientConfig {
 	public final fun setMaxLogStreams (I)V
 }
 
+public abstract interface annotation class io/github/johnnycube/taloskmp/client/TalosClientImplementation : java/lang/annotation/Annotation {
+}
+
 public final class io/github/johnnycube/taloskmp/client/TalosClients {
 	public static final field INSTANCE Lio/github/johnnycube/taloskmp/client/TalosClients;
 	public final fun create (Ljava/util/List;Ljava/lang/String;Lio/github/johnnycube/taloskmp/client/TalosIdentity;Lkotlin/jvm/functions/Function1;)Lio/github/johnnycube/taloskmp/client/TalosClient;

@@ -12,8 +12,11 @@ import kotlin.test.fail
 internal const val WRITES_OPT_IN = "-opt-in=io.github.johnnycube.taloskmp.writes.TalosWriteApi"
 
 /** The compile classpath of a module that depends on talos-kmp-client, and on talos-kmp-writes when [withWrites]. */
-internal fun consumerClasspath(withWrites: Boolean): String {
-    val property = if (withWrites) "taloskmp.consumer.withWrites" else "taloskmp.consumer.readOnly"
+internal fun consumerClasspath(withWrites: Boolean): String = consumerClasspath(if (withWrites) "withWrites" else "readOnly")
+
+/** One of the classpaths of consumer-check's build file by its name there. */
+internal fun consumerClasspath(name: String): String {
+    val property = "taloskmp.consumer.$name"
     return System.getProperty(property) ?: fail("$property is not set")
 }
 

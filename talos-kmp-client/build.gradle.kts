@@ -37,8 +37,12 @@ kotlin {
             implementation(libs.bouncycastle.pkix)
             implementation(libs.bouncycastle.prov)
         }
-        jvmTest.dependencies {
-            implementation(libs.okhttp.mockwebserver)
+        jvmTest {
+            // FakeApid and its certificates, shared with the tests of talos-kmp-testing. Not published.
+            kotlin.srcDir("src/apidTestSupport/kotlin")
+            dependencies {
+                implementation(libs.okhttp.mockwebserver)
+            }
         }
         // The main code opts in to the writes only on GrpcTalosClient.newWriter; its inner class Writer carries the
         // marker itself. Code anywhere else that writes, or that builds a Writer, does not compile without an opt-in

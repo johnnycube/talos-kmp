@@ -33,11 +33,12 @@ public fun TalosClient.writer(check: SendCheck): TalosWriter = when (this) {
 }
 
 /**
- * A [TalosClient] of its own, a fake for tests for example, that writes: [TalosClient.writer] hands out what [writer]
- * returns. The same rule holds as for the library's own client: the writer is a view of this client's session, with
+ * A [TalosClient] of another kind that writes, `FakeTalosClient` of talos-kmp-testing: [TalosClient.writer] hands out what
+ * [writer] returns. Only this library implements it ([TalosClientImplementation]). The same rule holds as for the library's own client: the writer is a view of this client's session, with
  * no endpoint, credential or authentication of its own, and it asks the check before every attempt.
  */
 @TalosWriteApi
+@SubclassOptInRequired(TalosClientImplementation::class)
 public interface TalosWriterProvider {
     /** This client's writer, which asks [check] before every attempt of a write. */
     public fun writer(check: SendCheck): TalosWriter

@@ -10,6 +10,10 @@ open annotation class io.github.johnnycube.taloskmp.writes/TalosWriteApi : kotli
     constructor <init>() // io.github.johnnycube.taloskmp.writes/TalosWriteApi.<init>|<init>(){}[0]
 }
 
+open annotation class io.github.johnnycube.taloskmp.writes/TalosWriterImplementation : kotlin/Annotation { // io.github.johnnycube.taloskmp.writes/TalosWriterImplementation|null[0]
+    constructor <init>() // io.github.johnnycube.taloskmp.writes/TalosWriterImplementation.<init>|<init>(){}[0]
+}
+
 final enum class io.github.johnnycube.taloskmp.writes/RebootMode : kotlin/Enum<io.github.johnnycube.taloskmp.writes/RebootMode> { // io.github.johnnycube.taloskmp.writes/RebootMode|null[0]
     enum entry DEFAULT // io.github.johnnycube.taloskmp.writes/RebootMode.DEFAULT|null[0]
     enum entry POWERCYCLE // io.github.johnnycube.taloskmp.writes/RebootMode.POWERCYCLE|null[0]

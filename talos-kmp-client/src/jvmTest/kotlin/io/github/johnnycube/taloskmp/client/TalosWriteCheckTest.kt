@@ -9,6 +9,7 @@ import io.github.johnnycube.taloskmp.writes.OutgoingWrite
 import io.github.johnnycube.taloskmp.writes.RebootMode
 import io.github.johnnycube.taloskmp.writes.SendCheck
 import io.github.johnnycube.taloskmp.writes.TalosWriter
+import io.github.johnnycube.taloskmp.writes.TalosWriterImplementation
 import io.github.johnnycube.taloskmp.writes.WriteAccepted
 import io.github.johnnycube.taloskmp.writes.WriteAction
 import kotlinx.coroutines.CancellationException
@@ -180,6 +181,7 @@ class TalosWriteCheckTest {
         assertTrue(apid.requests.isEmpty())
     }
 
+    @OptIn(TalosClientImplementation::class, TalosWriterImplementation::class)
     @Test
     fun `a client of its own writes only as a TalosWriterProvider`() = runBlocking<Unit> {
         client().use { real ->

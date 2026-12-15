@@ -2,7 +2,8 @@ package io.github.johnnycube.taloskmp.writes
 
 /**
  * The writes of one connected Talos client: [reboot] and [shutdown], the only calls of talos-kmp that change a machine.
- * Each asks a [SendCheck] right before every endpoint attempt leaves.
+ * Each asks a [SendCheck] right before every endpoint attempt leaves. Only this library implements it: it may get members in
+ * a minor release ([TalosWriterImplementation]).
  *
  * ## One session, no second authentication
  *
@@ -73,6 +74,7 @@ package io.github.johnnycube.taloskmp.writes
  *   node's event stream (`talosctl events`, which carries [WriteAccepted.actorId]) is not offered by talos-kmp.
  */
 @TalosWriteApi
+@SubclassOptInRequired(TalosWriterImplementation::class)
 public interface TalosWriter {
     /**
      * Reboots [node] (`talosctl reboot`). Talos stops the pods and services and restarts; it does not cordon or drain

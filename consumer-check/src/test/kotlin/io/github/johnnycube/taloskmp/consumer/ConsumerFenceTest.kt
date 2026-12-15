@@ -46,6 +46,36 @@ class ConsumerFenceTest {
         assertCompiles(WRITE, withWrites, WRITES_OPT_IN)
     }
 
+    @Test
+    fun onlyTheLibraryImplementsItsInterfaces() {
+        val classes = listOf(
+            "class Own(client: TalosClient) : TalosClient by client",
+            "interface Wider : TalosClient",
+            "class Own : TalosWriterProvider { override fun writer(check: SendCheck): TalosWriter = error(\"none\") }",
+            "class Own(writer: TalosWriter) : TalosWriter by writer",
+            "val own = object : TalosWriterProvider { override fun writer(check: SendCheck): TalosWriter = error(\"none\") }",
+        )
+        for (own in classes) {
+            val source = "$IMPORTS\n$own\n"
+            assertRefused(source, withWrites, "OPT_IN_TO_INHERITANCE_ERROR", WRITES_OPT_IN)
+            // Whoever takes the consequences may.
+            assertCompiles(source, withWrites, WRITES_OPT_IN, *IMPLEMENTS_OPT_IN)
+        }
+    }
+
+    @Test
+    fun theFakeNeedsNoOptInAndNoWritesArtifact() {
+        assertCompiles(FAKE, withWrites)
+        val readOnlyTests = consumerClasspath("readOnlyTests")
+        assertTrue(readOnlyTests.split(java.io.File.pathSeparator).none { "talos-kmp-writes" in it }, readOnlyTests)
+        assertCompiles(FAKE, readOnlyTests)
+        assertRefused(
+            WRITE.replace("client: TalosClient", "client: io.github.johnnycube.taloskmp.testing.FakeTalosClient"),
+            withWrites,
+            "OPT_IN_USAGE_ERROR",
+        )
+    }
+
     private fun assertCompiles(source: String, classpath: String, vararg options: String) {
         val (code, output) = compileAsConsumer(source, classpath, *options)
         assertEquals(ExitCode.OK, code, output)
@@ -58,6 +88,34 @@ class ConsumerFenceTest {
     }
 
     private companion object {
+        val IMPORTS = """
+            package probe
+
+            import io.github.johnnycube.taloskmp.client.*
+            import io.github.johnnycube.taloskmp.writes.*
+        """.trimIndent()
+
+        val IMPLEMENTS_OPT_IN = arrayOf(
+            "-opt-in=io.github.johnnycube.taloskmp.client.TalosClientImplementation",
+            "-opt-in=io.github.johnnycube.taloskmp.writes.TalosWriterImplementation",
+        )
+
+        val FAKE = """
+            package probe
+
+            import io.github.johnnycube.taloskmp.client.TalosClient
+            import io.github.johnnycube.taloskmp.testing.FakeTalosClient
+
+            class Fake : FakeTalosClient() {
+                override suspend fun hostname(node: String?): String = "cp-1"
+            }
+
+            suspend fun read(): String {
+                val client: TalosClient = Fake()
+                return client.hostname("n1").also { client.close() }
+            }
+        """.trimIndent()
+
         val READ = """
             package probe
 

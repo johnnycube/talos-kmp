@@ -1,0 +1,41 @@
+public class io/github/johnnycube/taloskmp/testing/FakeTalosClient : io/github/johnnycube/taloskmp/client/TalosClient, io/github/johnnycube/taloskmp/client/TalosWriterProvider {
+	public fun <init> ()V
+	public fun <init> (Ljava/util/List;)V
+	public synthetic fun <init> (Ljava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun close ()V
+	public fun clusterMembers (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun disks (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun dmesg (Ljava/lang/String;ZZLio/github/johnnycube/taloskmp/client/LogLimits;)Lkotlinx/coroutines/flow/Flow;
+	public fun etcdMembers (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun etcdStatus (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun getEndpoints ()Ljava/util/List;
+	public final fun getOnSent ()Lkotlin/jvm/functions/Function2;
+	public final fun getOnUnreachable ()Lkotlin/jvm/functions/Function2;
+	public final fun getRewrite ()Lkotlin/jvm/functions/Function1;
+	public final fun getSent ()Ljava/util/List;
+	public final fun getTrust ()Lio/github/johnnycube/taloskmp/writes/ConnectionTrust;
+	public final fun getUnreachable ()Ljava/util/Set;
+	public final fun getWritersBuilt ()I
+	public fun hostname (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun isClosed ()Z
+	public fun loadAverage (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun logIds (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun logs (Ljava/lang/String;Ljava/lang/String;ZLjava/lang/Integer;Lio/github/johnnycube/taloskmp/client/LogLimits;)Lkotlinx/coroutines/flow/Flow;
+	public fun machineStatus (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun memory (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun mounts (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun networkAddresses (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun networkLinks (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun resource (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun resources (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun services (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun setEndpoints (Ljava/util/List;)V
+	public final fun setOnSent (Lkotlin/jvm/functions/Function2;)V
+	public final fun setOnUnreachable (Lkotlin/jvm/functions/Function2;)V
+	public final fun setRewrite (Lkotlin/jvm/functions/Function1;)V
+	public final fun setTrust (Lio/github/johnnycube/taloskmp/writes/ConnectionTrust;)V
+	public final fun setUnreachable (Ljava/util/Set;)V
+	public fun version (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun writer (Lio/github/johnnycube/taloskmp/writes/SendCheck;)Lio/github/johnnycube/taloskmp/writes/TalosWriter;
+}
+

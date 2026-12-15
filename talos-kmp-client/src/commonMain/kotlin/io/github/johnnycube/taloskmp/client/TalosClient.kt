@@ -11,6 +11,9 @@ import kotlinx.coroutines.flow.Flow
  * library: the path guard of a `TalosClients` transport refused the call's request; nothing was sent and nothing
  * retries it.
  *
+ * Only this library implements it: it may get members in a minor release ([TalosClientImplementation]). For tests there
+ * is `FakeTalosClient` in talos-kmp-testing.
+ *
  * ## Threads and cancellation
  *
  * A client may be used from several threads at once, and so may its writer. The suspend functions block no thread of
@@ -108,6 +111,7 @@ import kotlinx.coroutines.flow.Flow
  * authentication. It asks the caller's `SendCheck` right before each endpoint attempt of a write leaves. The roles
  * Talos requires, what an answer means and how to follow a write on the node are described there (`TalosWriter`).
  */
+@SubclassOptInRequired(TalosClientImplementation::class)
 public interface TalosClient : AutoCloseable {
     /** The Talos release of the node (`talosctl version`). */
     public suspend fun version(node: String? = null): TalosVersion

@@ -14,7 +14,7 @@ import kotlin.test.fail
  * One session for reads and writes (the owner's decision Q94 of 9 December 2026): a writer is a view of a connected
  * client, never a second connection or login. This artifact can only keep that true if it offers no other way to a
  * writer. So:
- * - it declares the marker, `SendCheck`, `OutgoingWrite`, `WriteAction`, `ConnectionTrust`, `TrustKind`, `TalosWriter`,
+ * - it declares the two markers, `SendCheck`, `OutgoingWrite`, `WriteAction`, `ConnectionTrust`, `TrustKind`, `TalosWriter`,
  *   `RebootMode` and `WriteAccepted`, and nothing else, also at top level;
  * - no declaration names a type of the client, the transport, TLS or the talosconfig: nothing here takes an endpoint,
  *   a credential, a key, a CA or a client;
@@ -53,6 +53,7 @@ class WritesArtifactTest {
                 "$WRITES/TalosWriteApi",
                 "$WRITES/TalosWriter",
                 "$WRITES/TalosWriter\$DefaultImpls",
+                "$WRITES/TalosWriterImplementation",
                 "$WRITES/TrustKind",
                 "$WRITES/WriteAction",
             ),
@@ -68,6 +69,7 @@ class WritesArtifactTest {
                 "${WRITES.dots()}/SendCheck",
                 "${WRITES.dots()}/TalosWriteApi",
                 "${WRITES.dots()}/TalosWriter",
+                "${WRITES.dots()}/TalosWriterImplementation",
                 "${WRITES.dots()}/TrustKind",
                 "${WRITES.dots()}/WriteAction",
             ),
@@ -157,6 +159,7 @@ class WritesArtifactTest {
         )
         assertEquals(setOf("REBOOT", "SHUTDOWN", "getEntries", "valueOf", "values"), jvmMembers("$WRITES/WriteAction"))
         assertEquals(emptySet(), jvmMembers("$WRITES/TalosWriteApi"))
+        assertEquals(emptySet(), jvmMembers("$WRITES/TalosWriterImplementation"))
         assertEquals(
             setOf("DEFAULT", "POWERCYCLE", "entries", "entries.<get-entries>", "valueOf", "values"),
             klibMembers("RebootMode"),
@@ -233,7 +236,9 @@ class WritesArtifactTest {
             (" fun " in line && writer in line.substringAfterLast(')')) || (" field " in line && line.trimEnd().endsWith(writer))
         }
         val header = "abstract interface ${WRITES.dots()}/TalosWriter {"
-        val inKlib = klib.filter { "${WRITES.dots()}/TalosWriter" in it && it.trim() != header }
+        // Not the marker of its implementations, whose name starts the same.
+        val name = Regex(Regex.escape("${WRITES.dots()}/TalosWriter") + "(?!Implementation\\b)")
+        val inKlib = klib.filter { name.containsMatchIn(it) && it.trim() != header }
         return onJvm + inKlib
     }
 

@@ -52,6 +52,9 @@ public final class io/github/johnnycube/taloskmp/writes/TalosWriter$DefaultImpls
 	public static synthetic fun shutdown$default (Lio/github/johnnycube/taloskmp/writes/TalosWriter;Ljava/lang/String;ZLkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 }
 
+public abstract interface annotation class io/github/johnnycube/taloskmp/writes/TalosWriterImplementation : java/lang/annotation/Annotation {
+}
+
 public final class io/github/johnnycube/taloskmp/writes/TrustKind : java/lang/Enum {
 	public static final field CUSTOM_CA Lio/github/johnnycube/taloskmp/writes/TrustKind;
 	public static final field UNKNOWN Lio/github/johnnycube/taloskmp/writes/TrustKind;

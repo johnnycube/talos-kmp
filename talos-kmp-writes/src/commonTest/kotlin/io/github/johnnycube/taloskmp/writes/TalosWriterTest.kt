@@ -4,7 +4,7 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-@OptIn(TalosWriteApi::class)
+@OptIn(TalosWriteApi::class, TalosWriterImplementation::class)
 class TalosWriterTest {
     /** Records the arguments each write gets, so the defaults of the interface can be seen. */
     private class Recorder : TalosWriter {
