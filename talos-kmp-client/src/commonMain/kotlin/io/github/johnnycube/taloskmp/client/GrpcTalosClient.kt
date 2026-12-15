@@ -275,13 +275,13 @@ internal class GrpcTalosClient(
     private suspend fun <T> typedList(node: String?, namespace: String, type: String, map: (Resource) -> T): List<T> {
         val request = ListRequest(namespace = namespace, type = type)
         return withKnownType(node, type) {
-            // The specs, in protobuf and YAML, are what a list of resources may make large.
+            // The specs, in protobuf and YAML, and the labels and annotations are what makes a list of resources large.
             streaming(
                 node,
                 { GrpcStateClient(it).List() },
                 request,
-                weigh = { it.specBytes() },
-                maxWeight = MAX_LISTED_SPEC_BYTES,
+                weigh = { it.weight() },
+                maxWeight = MAX_LISTED_BYTES,
             ) { responses ->
                 responses.mapNotNull { it.resource }.sortedBy { it.metadata?.id.orEmpty() }.map(map)
             }
@@ -454,11 +454,10 @@ internal class GrpcTalosClient(
         map: (R) -> T,
     ): T {
         val metadata = metadataFor(node)
-        return onEndpoints { client ->
+        return onEndpoints(map) { client ->
             val grpcCall = call(client)
             grpcCall.requestMetadata = metadata
-            val answer = grpcCall.execute(request)
-            offCaller { map(answer) }
+            grpcCall.execute(request)
         }
     }
 
@@ -475,17 +474,17 @@ internal class GrpcTalosClient(
         map: (List<R>) -> T,
     ): T {
         val metadata = metadataFor(node)
-        return onEndpoints { client -> streamOnce(call(client), metadata, request, weigh, maxWeight, map) }
+        // Read off the caller's dispatcher too: a list may be 10,000 messages.
+        return onEndpoints(map) { client -> offCaller { receiveAll(call(client), metadata, request, weigh, maxWeight) } }
     }
 
-    private suspend fun <S : Any, R : Any, T> streamOnce(
+    private suspend fun <S : Any, R : Any> receiveAll(
         grpcCall: GrpcStreamingCall<S, R>,
         metadata: Map<String, String>,
         request: S,
         weigh: ((R) -> Long)?,
         maxWeight: Long,
-        map: (List<R>) -> T,
-    ): T {
+    ): List<R> {
         val responses = mutableListOf<R>()
         var weight = 0L
         readStream(grpcCall, metadata, request, idleTimeout = null) { response ->
@@ -498,18 +497,20 @@ internal class GrpcTalosClient(
                 if (weight > maxWeight) throw TalosException.Protocol("the resources listed exceed $maxWeight bytes")
             }
         }
-        return offCaller { map(responses) }
+        return responses
     }
 
     /**
-     * Runs [convert] on [Dispatchers.Default], not on the caller's dispatcher, which may be a UI thread: an answer may be
+     * Runs [block] on [Dispatchers.Default], not on the caller's dispatcher, which may be a UI thread: an answer may be
      * 32 MiB. A failure comes back as a value and is thrown in the caller's context as it is. Thrown across
      * `withContext` it would arrive as a copy on the JVM (the stack trace recovery of kotlinx.coroutines), without its
      * suppressed exceptions.
      */
-    private suspend fun <T> offCaller(convert: () -> T): T = withContext(Dispatchers.Default) {
+    private suspend fun <T> offCaller(block: suspend () -> T): T = withContext(Dispatchers.Default) {
         try {
-            Result.success(convert())
+            Result.success(block())
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -621,6 +622,7 @@ internal class GrpcTalosClient(
             // Whether a message arrived, and whether the endpoint answered at all (a gRPC status is an answer too).
             var delivered = false
             var answered = false
+            currentCoroutineContext().ensureActive()
             if (closed.isCompleted) return clientClosed(unreachable)
             val failure: TalosException? = try {
                 readStream(call(transports[index].streams), metadata, request, idleTimeout = if (follow) null else callTimeout) { data ->
@@ -645,6 +647,7 @@ internal class GrpcTalosClient(
                 e.toTalosException(endpoint)
             } catch (e: IOException) {
                 e.refusedPath()?.let { throw notAllowed(it, e) }
+                currentCoroutineContext().ensureActive()
                 val why = e.message ?: e::class.simpleName
                 val unavailable = when {
                     closed.isCompleted -> clientClosed(unreachable, e)
@@ -667,7 +670,8 @@ internal class GrpcTalosClient(
             if (answered) preferred = index
             return failure
         }
-        return failed(unreachable)
+        currentCoroutineContext().ensureActive()
+        return if (closed.isCompleted) clientClosed(unreachable) else unreachable.report()
     }
 
     /**
@@ -719,28 +723,31 @@ internal class GrpcTalosClient(
         }
     }
 
-    private suspend fun <T> onEndpoints(block: suspend (GrpcClient) -> T): T {
+    /**
+     * Runs [ask] on one endpoint after the other until one answers, each for [callTimeout] at most, and decodes the answer
+     * with [map]. An answer that has arrived whole is decoded whatever the time says: the endpoint did answer.
+     */
+    private suspend fun <A, T> onEndpoints(map: (A) -> T, ask: suspend (GrpcClient) -> A): T {
         val start = preferred
         val unreachable = mutableListOf<TalosException.Unavailable>()
         for (offset in transports.indices) {
             val index = (start + offset) % transports.size
             val endpoint = transports[index].endpoint
             val client = transports[index].calls
-            if (closed.isCompleted) throw clientClosed(unreachable)
+            stopIfOver(unreachable)
             try {
-                val result = withTimeout(callTimeout) { block(client) }
+                val answer = withTimeout(callTimeout) { ask(client) }
+                val result = offCaller { map(answer) }
                 preferred = index
                 return result
             } catch (e: TimeoutCancellationException) {
                 // A timeout the caller put around the call cancels this coroutine and arrives as the same exception.
                 // It is the caller's, not a deadline of the call.
-                currentCoroutineContext().ensureActive()
-                if (closed.isCompleted) throw clientClosed(unreachable)
+                stopIfOver(unreachable)
                 throw TalosException.DeadlineExceeded("$endpoint did not answer within $callTimeout")
             } catch (e: CancellationException) {
                 // The caller's, unless the close cancelled the call: that must not look like the caller leaving.
-                currentCoroutineContext().ensureActive()
-                if (closed.isCompleted) throw clientClosed(unreachable)
+                stopIfOver(unreachable)
                 throw e
             } catch (e: TalosException) {
                 throw e
@@ -761,9 +768,20 @@ internal class GrpcTalosClient(
         throw failed(unreachable)
     }
 
-    /** How a call ends that no endpoint took, each with a failure of its own: the close of the client comes first. */
-    private fun failed(unreachable: List<TalosException.Unavailable>): TalosException.Unavailable =
-        if (closed.isCompleted) clientClosed(unreachable) else unreachable.report()
+    /**
+     * Throws when there is nothing to go on for: first the cancellation of a caller that left, which passes through
+     * whatever else happened, then [TalosException.ClientClosed] for a closed client.
+     */
+    private suspend fun stopIfOver(unreachable: List<TalosException.Unavailable>) {
+        currentCoroutineContext().ensureActive()
+        if (closed.isCompleted) throw clientClosed(unreachable)
+    }
+
+    /** How a call ends that no endpoint took, each with a failure of its own, see [stopIfOver]. */
+    private suspend fun failed(unreachable: List<TalosException.Unavailable>): TalosException.Unavailable {
+        stopIfOver(unreachable)
+        return unreachable.report()
+    }
 
     /**
      * A write: sent at most once. It moves on to the next endpoint only when the transport says that the request did
@@ -799,8 +817,8 @@ internal class GrpcTalosClient(
             val index = (start + offset) % transports.size
             val transport = transports[index]
             val endpoint = transport.endpoint
-            // A closed client sends nothing, and its writer does not ask the check for it.
-            if (closed.isCompleted) throw clientClosed(unreachable)
+            // A closed client sends nothing, and its writer does not ask the check for it; nor for a caller that left.
+            stopIfOver(unreachable)
             // The caller's last word, right before this attempt is handed to the transport; nothing that waits comes
             // between the two. A refusal ends the write: no further endpoint is tried.
             check.ask(write.outgoing(transport, attempt = offset + 1), unreachable)
@@ -836,6 +854,8 @@ internal class GrpcTalosClient(
                 // Refused by the transport before anything left: the outcome is certain, as with NotSent, but it is a
                 // fault of this library, so no further endpoint is tried.
                 e.refusedPath()?.let { throw notAllowed(it, e).also { failure -> unreachable.forEach(failure::addSuppressed) } }
+                // A caller that left gets its cancellation, also when the call broke at the same moment.
+                currentCoroutineContext().ensureActive()
                 val why = e.message ?: e::class.simpleName
                 when {
                     e.isTlsVersionRefused() -> unreachable += tlsVersionUnsupported(endpoint, e)
@@ -888,8 +908,11 @@ internal class GrpcTalosClient(
         private const val KIB = 1024L
         private const val MAX_STREAMED_MESSAGES = 10_000
 
-        /** What the specs of one list of resources may take together, protobuf bytes plus YAML characters: 32 MiB. */
-        private const val MAX_LISTED_SPEC_BYTES = 32L * 1024 * 1024
+        /**
+         * What one list of resources may take: 32 MiB of specs, protobuf bytes plus YAML characters, and characters of
+         * labels and annotations.
+         */
+        private const val MAX_LISTED_BYTES = 32L * 1024 * 1024
         private const val RUNTIME_NAMESPACE = "runtime"
         private const val NETWORK_NAMESPACE = "network"
     }
@@ -917,9 +940,13 @@ private fun <T : Any> decode(resource: Resource?, adapter: com.squareup.wire.Pro
     }
 }
 
-/** The size of a listed resource's spec: its protobuf bytes and its YAML characters. */
-private fun ListResponse.specBytes(): Long =
-    (resource?.spec?.proto_spec?.size ?: 0).toLong() + (resource?.spec?.yaml_spec?.length ?: 0)
+/** The size of a listed resource: its spec's protobuf bytes and YAML characters, and its labels and annotations. */
+private fun ListResponse.weight(): Long {
+    val metadata = resource?.metadata
+    val maps = listOf(metadata?.labels.orEmpty(), metadata?.annotations.orEmpty())
+    return (resource?.spec?.proto_spec?.size ?: 0).toLong() + (resource?.spec?.yaml_spec?.length ?: 0) +
+        maps.sumOf { map -> map.entries.sumOf { (key, value) -> key.length.toLong() + value.length } }
+}
 
 /**
  * The statuses that are the node's refusal of a write, given before it acted: the role, the client certificate, a

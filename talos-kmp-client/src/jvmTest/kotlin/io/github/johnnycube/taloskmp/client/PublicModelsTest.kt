@@ -41,6 +41,9 @@ class PublicModelsTest {
     /** Properties computed from others. */
     private val derived = setOf("MemoryUsage.usedFraction", "EtcdMemberStatus.isLeader")
 
+    /** Maps of any controller's text, of which `toString` gives the size only. */
+    private val counted = setOf("ResourceMetadata.labels", "ResourceMetadata.annotations")
+
     private val dump =
         File(System.getProperty("taloskmp.client.apiDir") ?: fail("taloskmp.client.apiDir is not set"), "talos-kmp-client.api").readLines()
 
@@ -64,12 +67,22 @@ class PublicModelsTest {
                 assertNotEquals(base, changed, "$name in equals")
                 assertNotEquals(changed, base, "$name in equals, the other way round")
                 assertNotEquals(base.hashCode(), changed.hashCode(), "$name in hashCode")
+                if (name in counted) return@map property
                 assertNotEquals(base.toString(), changed.toString(), "$name in toString")
                 assertTrue("$property=${properties.getValue(property).invoke(base)}" in base.toString(), "$name by name in $base")
                 property
             }
             assertEquals(properties.keys, seen.toSet(), model.simpleName)
         }
+    }
+
+    @Test
+    fun theTextOfAResourceDoesNotSpillItsLabels() {
+        val labels = mapOf("a-label" to "its value", "b" to "2")
+        val metadata = ResourceMetadata("ns", "T", "id", "1", "", "running", null, null, labels, mapOf("a-note" to "long"))
+        val text = metadata.toString()
+        assertTrue(text.endsWith("labels: 2, annotations: 1)"), text)
+        for (word in listOf("a-label", "its value", "a-note", "long")) assertTrue(word !in text, text)
     }
 
     @Test

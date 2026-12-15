@@ -5,11 +5,14 @@ import dev.talos.api.common.Data
 import dev.talos.api.machine.Version
 import dev.talos.api.machine.VersionInfo
 import dev.talos.api.machine.VersionResponse
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import okio.ByteString.Companion.encodeUtf8
@@ -186,6 +189,49 @@ class ClientClosedTest {
             val logs = start { talos.logs("kubelet", follow = true).toList() }
             streams.next().breakOff()
             assertTrue(logs.failure().let { it is TalosException.Unavailable && it !is TalosException.ClientClosed })
+        }
+    }
+
+    /** Every kind of call: one answer, a list, a resource, a log, a followed log, a write. */
+    private fun calls(talos: TalosClient): Map<String, suspend () -> Any?> = mapOf(
+        "version" to { talos.version() },
+        "clusterMembers" to { talos.clusterMembers() },
+        "resource" to { talos.resource("runtime", "MachineStatuses.runtime.talos.dev", "machine") },
+        "logs" to { talos.logs("kubelet").toList() },
+        "dmesg" to { talos.dmesg(follow = true).toList() },
+        "reboot" to { talos.writer().reboot("n1") },
+    )
+
+    @Test
+    fun `a caller that was cancelled gets its cancellation from a closed client too`() = runBlocking<Unit> {
+        val talos = client(dead(), apid.endpoint)
+        talos.close()
+        for ((name, call) in calls(talos)) {
+            var outcome: Result<Any?>? = null
+            launch {
+                coroutineContext.cancel()
+                outcome = runCatching { call() }
+            }.join()
+            assertIs<CancellationException>(outcome!!.exceptionOrNull(), "$name: $outcome")
+        }
+        assertTrue(apid.requests.isEmpty())
+    }
+
+    @Test
+    fun `a caller that left before the close gets its cancellation, whatever the call was doing`() = runBlocking<Unit> {
+        for (name in calls(client()).keys) {
+            ServerSocket(0).use { silent ->
+                val talos = client(TalosEndpoint("127.0.0.1", silent.localPort))
+                var outcome: Result<Any?>? = null
+                val job = launch(Dispatchers.Default) { outcome = runCatching { calls(talos).getValue(name)() } }
+                silent.accept().use {
+                    // The cancellation first, and the close before anything could react to it.
+                    job.cancel()
+                    talos.close()
+                    withTimeout(8.seconds) { job.join() }
+                }
+                assertIs<CancellationException>(outcome!!.exceptionOrNull(), "$name: $outcome")
+            }
         }
     }
 

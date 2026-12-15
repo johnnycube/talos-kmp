@@ -372,6 +372,22 @@ class TalosResourcesTest {
     }
 
     @Test
+    fun `labels and annotations count towards the 32 MiB of a list`() = runBlocking<Unit> {
+        val type = "Volumes.block.talos.dev"
+        val large = "x".repeat(1024 * 1024)
+        val resources = List(17) { index ->
+            val plain = FakeCosiState.resource("runtime", type, "v$index", ByteArray(0))
+            plain.copy(metadata = plain.metadata!!.copy(labels = mapOf("l" to large), annotations = mapOf("a" to large)))
+        }
+        apid.cosi(FakeCosiState(resources))
+        client().use { talos ->
+            assertFailsWith<TalosException.Protocol> { talos.resources("runtime", type) }
+            apid.cosi(FakeCosiState(resources.take(15)))
+            assertEquals(15, talos.resources("runtime", type).size)
+        }
+    }
+
+    @Test
     fun `a list of more than 32 MiB of specs is a protocol failure`() = runBlocking<Unit> {
         val mib = "x".repeat(1024 * 1024)
         fun versions(

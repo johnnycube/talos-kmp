@@ -275,9 +275,10 @@ public class ResourceMetadata(
     override fun hashCode(): Int =
         hashOf(namespace, type, id, version, owner, phase, created, updated, labels, annotations)
 
+    /** With the number of labels and annotations, not their text, which is any controller's and of any length. */
     override fun toString(): String =
         "ResourceMetadata(namespace=$namespace, type=$type, id=$id, version=$version, owner=$owner, phase=$phase, " +
-            "created=$created, updated=$updated, labels=$labels, annotations=$annotations)"
+            "created=$created, updated=$updated, labels: ${labels.size}, annotations: ${annotations.size})"
 }
 
 /**
