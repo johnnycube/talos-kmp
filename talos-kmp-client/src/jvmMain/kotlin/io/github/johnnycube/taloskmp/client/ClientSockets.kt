@@ -1,10 +1,5 @@
 package io.github.johnnycube.taloskmp.client
 
-import kotlinx.coroutines.DelicateCoroutinesApi
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.GlobalScope
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import java.io.IOException
 import java.io.InputStream
 import java.io.InterruptedIOException
@@ -15,12 +10,10 @@ import java.net.SocketAddress
 import java.net.SocketOption
 import java.nio.channels.SocketChannel
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.atomic.AtomicBoolean
 import javax.net.ssl.SSLSocket
 import javax.net.ssl.SSLSocketFactory
 import kotlin.concurrent.thread
 import kotlin.time.Duration
-import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 /**
@@ -177,22 +170,8 @@ internal class EndableSocket(private val socket: Socket, private val host: Strin
         override fun close() = stream.close()
     }
 
-    /** Whether a sweep of the thread names is under way: one at a time is enough. */
-    private val sweeping = AtomicBoolean()
-
-    /** Takes the host out of this thread's name, and soon after out of the one OkHttp task we never run in. */
-    @OptIn(DelicateCoroutinesApi::class)
     private fun hideHost() {
-        if (host.isEmpty() || !ThreadNames.hide(host, ThreadNames.CONNECTION)) return
-        if (!sweeping.compareAndSet(false, true)) return
-        // Not tied to the client: it ends by itself within about a second, and touches nothing but names.
-        GlobalScope.launch(Dispatchers.Default) {
-            for (wait in SWEEPS) {
-                delay(wait)
-                ThreadNames.sweep(host)
-            }
-            sweeping.set(false)
-        }
+        if (host.isNotEmpty()) ThreadNames.hide(host, ThreadNames.CONNECTION)
     }
 
     private inline fun guarded(read: () -> Int): Int {
@@ -337,9 +316,4 @@ internal class EndableSocket(private val socket: Socket, private val host: Strin
     override fun supportedOptions(): MutableSet<SocketOption<*>> = socket.supportedOptions()
 
     override fun toString(): String = socket.toString()
-
-    private companion object {
-        /** The waits before each sweep of the names: the task in question runs within moments, later on a busy machine. */
-        val SWEEPS: List<Duration> = listOf(20.milliseconds, 200.milliseconds, 1.seconds)
-    }
 }

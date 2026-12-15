@@ -2,7 +2,6 @@ package io.github.johnnycube.taloskmp.client
 
 import okhttp3.Call
 import okhttp3.EventListener
-import okhttp3.OkHttpClient
 import java.net.InetSocketAddress
 import java.net.Proxy
 
@@ -14,43 +13,26 @@ import java.net.Proxy
  *
  * So the library renames the thread wherever its own code runs on it: the first interceptor (a call), the start of a
  * connect ([NeutralConnects]), every read and write of a connection's socket ([EndableSocket]). OkHttp puts the thread's
- * earlier name back when the work is done. The one task that runs none of our code is found by [sweep], shortly after a
- * write of the connection. What is left are moments: between OkHttp's naming and our code, or the sweep. TLS, SNI and
- * the check of the server's name know nothing of this.
+ * earlier name back when the work is done. TLS, SNI and the check of the server's name know nothing of this.
+ *
+ * What is left: a moment between OkHttp's naming and our code, and one idle thread. OkHttp runs "OkHttp <host> onSettings"
+ * after the peer's SETTINGS frame, a task without a socket and so without our code. It takes no time, but its thread may
+ * then be the one that waits for OkHttp's next timer, and keeps the name of its last task while it does: for minutes,
+ * until OkHttp has the next task for it. There is one such thread in the process at most.
  */
 internal object ThreadNames {
     const val CALL = "talos-kmp call"
     const val CONNECT = "talos-kmp connect"
     const val CONNECTION = "talos-kmp connection"
 
-    /** What OkHttp puts first in the names of its tasks, made as OkHttp makes it: a shrinker may rename its class. */
-    private val OKHTTP = OkHttpClient::class.java.name.removePrefix("okhttp3.").removeSuffix("Client")
-
     /**
      * Renames the current thread to [neutral] when its name has [host] as OkHttp writes it: after a space, or in a URL.
-     * Any other thread keeps its name: a socket is also written from threads that are not OkHttp's. Returns whether it
-     * had the host.
+     * Any other thread keeps its name: a socket is also written from threads that are not OkHttp's.
      */
-    fun hide(host: String, neutral: String): Boolean {
+    fun hide(host: String, neutral: String) {
         val thread = Thread.currentThread()
         val name = thread.name
-        val shown = " $host" in name || "//$host" in name || "//[$host]" in name
-        if (shown) thread.name = neutral
-        return shown
-    }
-
-    /**
-     * Renames every thread that is named as OkHttp names a task of a connection to [host], from outside. One task runs
-     * none of our code: "<connection> onSettings", after the peer's SETTINGS frame. It takes no time, but its thread may
-     * then wait for OkHttp's next timer, minutes away, and keeps the name of its last task while it does.
-     */
-    fun sweep(host: String) {
-        val task = Regex("${Regex.escape(OKHTTP)} ${Regex.escape(host)}(\\[\\d+])?( \\w+)?")
-        val root = generateSequence(Thread.currentThread().threadGroup) { it.parent }.last()
-        // Threads may start meanwhile; what does not fit is left out, and the next sweep finds it.
-        val threads = arrayOfNulls<Thread>(root.activeCount() + 16)
-        root.enumerate(threads, true)
-        for (thread in threads) if (thread != null && task.matches(thread.name)) thread.name = CONNECTION
+        if (" $host" in name || "//$host" in name || "//[$host]" in name) thread.name = neutral
     }
 }
 
