@@ -4,7 +4,8 @@ import io.github.johnnycube.taloskmp.writes.OutgoingWrite
 import io.github.johnnycube.taloskmp.writes.SendCheck
 import kotlinx.coroutines.CancellationException
 
-// What every writer does around its check, the client's and a test's fake alike, so that the two cannot differ.
+// What the client's writer does around its check. The writer of FakeTalosClient has code of its own; TalosWriterContract,
+// the tests of talos-kmp-testing that both run, holds it to the same.
 
 /**
  * Asks the check about [outgoing]. A refusal, or a check that throws an [Exception], becomes

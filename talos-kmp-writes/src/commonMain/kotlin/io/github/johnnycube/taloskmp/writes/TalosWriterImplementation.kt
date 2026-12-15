@@ -6,7 +6,8 @@ package io.github.johnnycube.taloskmp.writes
  *
  * Tests do not need it: the writer of `FakeTalosClient` in talos-kmp-testing asks the check and records what it sent.
  *
- * Kotlin asks for this opt-in. Java and `java.lang.reflect.Proxy` do not see it; the same holds for them.
+ * Kotlin asks for this opt-in. Java, `java.lang.reflect.Proxy` and mocking libraries do not see it; the same holds for
+ * them.
  */
 @RequiresOptIn(
     level = RequiresOptIn.Level.ERROR,

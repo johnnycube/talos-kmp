@@ -11,7 +11,7 @@ app's roadmap is `../poctos/docs/ROADMAP.md`, its tasks are in the maintainer's 
 | Resource get and list | Since 0.3.0: `resource` and `resources` for any type the caller names in full with its namespace, the spec as YAML and protobuf; typed calls for disks, network links and addresses and the block mounts, besides the machine status and the cluster members; `UnknownResourceType` for a type the node does not have. The live test reads each on every node, and passed by hand on Talos 1.12, 1.13 and 1.14 | Watching a resource (`talosctl get --watch`), aliases (`disks`) and default namespaces; each when a consumer needs it |
 | Write calls: reboot, shutdown | Since 0.3.0: `reboot` and `shutdown` on the client's writer in `talos-kmp-writes`, asking the caller's `SendCheck` before every endpoint attempt, one node each, sent at most once, `UnknownOutcome` when the outcome cannot be known; the roles Talos 1.12 to 1.14 require looked up in their sources. Reset, machine config and etcd operations are out by the owner's decision, `upgrade` left with 0.5.0 and comes after 1.0, see below. The live test sends each to every node of a docker cluster with `os:reader`, `os:operator` and `os:admin`; Talos refuses them there (container mode), so a real reboot or shutdown has not run against this library | A real reboot and shutdown on a machine that is not in docker (a throwaway cluster in QEMU or on hardware). Following a write through the event stream, if a consumer needs more than polling `machineStatus` |
 | Tested against the three newest Talos minors | `LiveTalosTest`, one test per call, in CI against a docker cluster (one control plane, one worker, `os:reader`) of each of the three newest Talos minors (`compatibility.yml`: weekly, on pushes to `main` that change the library, by hand), with the `talosctl` of each release pinned by SHA-256 and the Talos images by digest from `compatibility/versions.json` (the Kubernetes component images inside the nodes come by tag); each run records its result per minor as an artifact and in its job summary. Green on GitHub for 0.2.0, whose results are committed in `docs/compatibility/0.2.0/`; for 0.4.1 and 0.4.2 every test passed on every minor in a run on the development machine (GitHub Actions does not run at the moment), results in `docs/compatibility/0.4.1/` and `docs/compatibility/0.4.2/`. The matrix of `docs/COMPATIBILITY.md` is generated from the committed results and checked by `./gradlew check` | A run on GitHub once minutes are available; a release workflow that calls the matrix as its gate |
-| Frozen API | Explicit API mode, `api/` dumps and `checkKotlinAbi`; the API may change in any 0.x release | The freeze: from 1.0 a breaking change needs a new major version. Getting the API ready for it is under way for 0.5.0, see `docs/releases/unreleased.md` |
+| Frozen API | Explicit API mode, `api/` dumps and `checkKotlinAbi`; the API may change in any 0.x release | The freeze: from 1.0 a breaking change needs a new major version. Getting the API ready for it is under way for 0.5.0, see `docs/releases/unreleased.md`. With the 1.0 release: a committed copy of its dumps as a baseline, and a build that fails when a line of that copy is gone from today's dumps; a constructor that turned `synthetic` (rule 1 of the README's "What 1.x will keep") counts as there. Without it a break passes as soon as `updateKotlinAbi` has run |
 | Publication to Maven Central | Not published; consumers use a composite (included) build | Published with 1.0, not earlier: the JVM artifacts of `talos-kmp-config`, `talos-kmp-writes`, `talos-kmp-client`, `talos-kmp-testing` and `talos-kmp-protocol`. No iOS artifact, and no metadata that names one (owner, 15 December 2026) |
 
 Decided by the owner on 7 December 2026:
@@ -20,6 +20,9 @@ Decided by the owner on 7 December 2026:
   (included) build.
 - The repository becomes public with poctos 0.2.0, after a history audit. Superseded (owner, Q84 and Q90): the
   repositories stay private until the owner decides otherwise.
+
+Decided with 0.5.0: only this library implements `TalosClient`, `TalosWriter` and `TalosWriterProvider`, so that they can
+get members in 1.x. Kotlin asks anybody else for an opt-in, and tests have `FakeTalosClient` of `talos-kmp-testing`.
 
 ## After 1.0
 
@@ -88,9 +91,6 @@ The reports go to `docs/reviews/`.
 
 - **Reboot mode `FORCE`.** Talos 1.12 to 1.14 and v1.15.0-rc.0 have a third reboot mode that skips stopping pods and
   services. The library leaves it out; it would come as `RebootMode.FORCE` if a consumer asks for it.
-- **Who may implement `TalosClient`.** It is an interface, so a consumer can implement it for its tests, and every
-  method added later breaks that implementation. Either the interface is closed to consumers and the library ships a
-  fake, or additions to it are breaking changes after 1.0.
 - **A mode of the log streams that waits for the collector.** A stream drops its oldest lines when the collector is
   slow, also when it is not followed, because a stalled HTTP/2 stream stalls its connection. A read without gaps of
   a log that is not followed needs either a large buffer (today) or a mode with backpressure and a connection of

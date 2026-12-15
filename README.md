@@ -266,7 +266,8 @@ Another role is `PermissionDenied`, before the node does anything. A node in doc
 
 `talos-kmp-testing`, on a test classpath only, has `FakeTalosClient`: a `TalosClient` without a network. Override the reads
 a test needs; every other one throws with its name. No opt-in is needed, and a fake written today still compiles when
-`TalosClient` gets a member.
+`TalosClient` gets a member, unless it has a member of that name and those parameters already: Kotlin then asks for an
+`override`.
 
 ```kotlin
 val talos = object : FakeTalosClient() {
@@ -276,27 +277,33 @@ val talos = object : FakeTalosClient() {
 
 Its writer asks the check as the client's own does: before every endpoint attempt, with what is about to leave; one set
 of tests holds both to it. `sent` has what left, `unreachable` the endpoints that do not answer, `onSent` says how a write
-ends, and `rewrite` plays a client that sends something else than it was asked for, which a good check refuses.
+ends, and `rewrite` plays a client that sends something else than it was asked for, which a good check refuses. A read
+gets the node name as the caller gave it, also one that the client refuses (anything but printable ASCII, or with a comma).
+
+A test that wants a server instead, to run the real client against, may declare `talos-kmp-protocol` as well, for the
+messages such a server answers with. That is its one use: in tests, at the version of `talos-kmp-client`, and without a
+promise (rule 6).
 
 ## What 1.x will keep
 
 The rules the API follows from 1.0 on. Until then any 0.x release may still change it. Two things hold it: the ABI dumps in
 `api/` for compiled code, and for source code `consumer-check`'s `PublicApi.kt`, which uses every public declaration with
-named arguments and is only added to after 1.0.
+named arguments, and `PositionalCallsTest.kt`, which holds the order of the parameters. Both are only added to after 1.0.
 
 1. No public class is a data class. A new property comes last in the constructor and has a default; the old constructor
    stays for compiled code, hidden and with the defaults it had. Do not rely on the text of `toString`. The default of a
    setting (`TalosClientConfig`) may change, with a note.
 2. `TalosClient`, `TalosWriter` and `TalosWriterProvider` are implemented by this library only, and may get members in a
    minor release. Call them; do not implement them, `by` included. The compiler asks for an opt-in, and who gives it
-   accepts that a minor release may break that class. Java and `java.lang.reflect.Proxy` are not stopped, and no promise
-   holds for them. For tests there is `FakeTalosClient`.
+   accepts that a minor release may break that class. Java, `java.lang.reflect.Proxy` and the mocking libraries are not
+   stopped, and no promise holds for them. For tests there is `FakeTalosClient`.
 3. An enum may get a constant in a minor release, because Talos does, and `TalosIdentity` another kind. Write an `else`.
 4. The direct kinds of `TalosException` are fixed. A new failure is a subtype of one of them, as `ClientClosed` is one
    of `Unavailable`. A `when` over the kinds needs no `else`.
 5. A function never gets a further parameter, not even one with a default. It gets an overload.
 6. Experimental declarations and the protocol types of `talos-kmp-protocol` are outside the promise. That artifact is
-   published because the client needs it at run time; do not declare it.
+   published because the client needs it at run time. Do not declare it, but for one use: a fake server in tests, at the
+   same version as `talos-kmp-client` and ready to change with it.
 7. The promise covers the JVM artifacts, which Android uses. The iOS targets are compiled in the build and are not
    published in 1.0; they come after it.
 
@@ -403,115 +410,8 @@ change in any 0.x release; `api/` in each module records it. Tested against Talo
 - `docs/COMPATIBILITY.md` records what `talosctl` does: the role of `MachineService/Kubeconfig` (`os:admin`), the
   `auth` fields, and how a URL endpoint is dialled.
 
-0.3.1:
-
-- Documentation only so far. The notes of 0.3.0, the "Writes" section and the KDoc of `ConnectionTrust` said
-  talos-kmp's trust has the same type and names as kube-kmp's. The type and its property names are the same, but
-  the kinds only partly overlap: `CUSTOM_CA` is in both, `UNKNOWN` is talos-kmp's only up to kube-kmp 0.3.0, and
-  `SYSTEM_ROOTS`, `INSECURE_SKIP_VERIFY`, `PLAIN_HTTP` and CA pins are kube-kmp's only. kube-kmp 0.3.1 adds
-  `UNKNOWN` with the same meaning (an engine it did not build), reading the trust from its engine as talos-kmp reads
-  it from `TalosTls`.
-- 0.3.0 is tagged (`v0.3.0`); the notes no longer say otherwise.
-
-0.3.0:
-
-- **Writes, apart from the reads.** Reboot, shutdown and upgrade, see "Writes". `TalosClient` only reads; the writes
-  are on its writer, `talos.writer(check).reboot(node)`, which asks the caller's `SendCheck` right before every
-  endpoint attempt leaves. The writer, the check and the opt-in marker `TalosWriteApi` are in a new artifact,
-  `talos-kmp-writes`, which only the module that writes declares and opts in to; `talos-kmp-client` uses it without
-  exporting it, so in a JVM or Android compilation a module without it cannot write. Kotlin/Native and the shared
-  metadata compilations see it transitively, and there the opt-in alone fences it: keep a read-only module a JVM or
-  Android module.
-- **Split package.** `RebootMode` and `WriteAccepted` are in `talos-kmp-writes` but keep the package
-  `io.github.johnnycube.taloskmp.client`, so that package is now in two artifacts. Imports do not change; it matters
-  only on the Java module path, which does not allow a split package.
-- **`TalosException.NotSent`** (`reason`, `attempt`) with `NotSentReason` (`REFUSED`, `CHECK_FAILED`): the check
-  refused an attempt, or threw an `Exception`; nothing was sent anywhere. `TalosException` is sealed, so a `when`
-  over its kinds without an `else` has to add it, and `TalosException.UnknownOutcome` (below) as well.
-- `TalosException.UnknownOutcome` for a write whose outcome cannot be known, neither success nor failure.
-- A write is sent at most once and moves on to another endpoint only when its request did not leave. The JVM
-  transport tells a call that failed before its request went out from one that failed afterwards, follows no
-  redirect and never sends a request a second time, for every call: a call OkHttp would have sent again fails instead
-  (a read then moves on to the next endpoint). Messages of read calls are unchanged.
-- The transports of a `TalosClients` client send only the client's read methods, and its three writes only from its
-  writer; any other request fails with `TalosFenceRefusedException` before it leaves. Transports a consumer builds for
-  `GrpcTalosClient` are not guarded.
-- **`TalosFenceRefusedException`** (`path`), an `IllegalStateException` and not a `TalosException`: the guard of a
-  transport refused a request of the client; a fault of the library, nothing was sent, not retried. A type of its own
-  so that it cannot be taken for a node's answer or for any other `IllegalStateException`; still an
-  `IllegalStateException`, so a catch of that keeps working. kube-kmp 0.3.0 has the same for its fence,
-  `KubeFenceRefusedException`. A closed client needed no new type here: before an endpoint attempt it is
-  `TalosException.Unavailable` (nothing sent), during a write `TalosException.UnknownOutcome` (maybe sent), as
-  kube-kmp's `KubeClientClosedException` tells with `maybeSent`.
-- **`OutgoingWrite.trust`**, a `ConnectionTrust` (`kind`, a `TrustKind`: `CUSTOM_CA` or `UNKNOWN`;
-  `caCertificatesSha256`, the SHA-256 of the DER of each certificate of the client's CA, in order), filled in from
-  the CA `TalosClients` was given, see "Writes". The same type and property names as kube-kmp 0.3.0's, but only
-  `CUSTOM_CA` is a kind of both: `UNKNOWN` is talos-kmp's only, and kube-kmp's `SYSTEM_ROOTS`,
-  `INSECURE_SKIP_VERIFY`, `PLAIN_HTTP` and CA pins are not here.
-- Every write runs on `TalosTransport.streams`, whose dispatcher of a `TalosClients` client has no limit: a write
-  never waits behind running reads after its check said yes. `GrpcTalosClient.DEFAULT_UPGRADE_TIMEOUT` is the
-  writer's default for `upgrade`.
-- A node name must be printable ASCII without a comma, for every call; anything else is `IllegalArgumentException`
-  before the call. Before, a name with a character outside ASCII failed in the transport.
-- Protocol types: `RebootRequest`, `ShutdownRequest`, `UpgradeRequest` and their responses in `talos-kmp-api`, for
-  fakes in tests; the write methods are not generated into `GrpcMachineServiceClient`, so nothing there sends one.
-- Resources: `disks`, `networkLinks`, `networkAddresses` and `mounts` with their models (`Disk`, `NetworkLink`,
-  `NetworkAddress`, `Mount`), and `resource` and `resources` for any type (`TalosResource`, `ResourceMetadata`), see
-  "Resources".
-- `TalosException.UnknownResourceType`, a kind of `NotFound`. `NotFound` is open for it; only this library may
-  subclass it.
-- API: `TalosClient` has six new read methods, so a class that implements it has to add them; one that delegates
-  with `by` gets them. `talos-kmp-api` has the generated specs of disks, block mounts, links and addresses, for fakes
-  in tests.
-- Protocol files: `resource/definitions/block` and `network` of Talos v1.14.7, and the two `google/api/expr` files
-  `block.proto` imports.
-- A time a node names as Go's zero time (0001-01-01T00:00:00Z), or at or before the Unix epoch, is null:
-  `ServiceStatus.lastHealthChange`, which Talos sends that way for a service not checked yet, and
-  `ResourceMetadata.created` and `updated`. Before, `lastHealthChange` was that date. The fields were nullable
-  already; the API is unchanged.
-
-Migration. From 0.2.0, which had no writes, four changes reach a reader: the new `when` branches, the six read
-methods a class implementing `TalosClient` adds, a node name outside printable ASCII or with a comma refused with
-`IllegalArgumentException` before the call, and a JVM transport that follows no redirect and sends no request a
-second time (a call OkHttp would have repeated fails instead). From `main` between 0.2.0 and 0.3.0, where the writes
-were members of `TalosClient`:
-
-| Before (`main` after 0.2.0) | 0.3.0 |
-| --- | --- |
-| `talos.reboot(node, mode)` | `talos.writer(check).reboot(node, mode)`; `talos.writer()` allows every attempt, as before |
-| `talos.shutdown(node, force)` | `talos.writer(check).shutdown(node, force)` |
-| `talos.upgrade(node, image, stage, force, rebootMode, timeout)` | `talos.writer(check).upgrade(node, image, stage, force, rebootMode, timeout)` |
-| `talos-kmp-client` in the module that writes | also `implementation("io.github.johnnycube:talos-kmp-writes:0.3.0")` and `optIn.add("io.github.johnnycube.taloskmp.writes.TalosWriteApi")` in its build file |
-| `import io.github.johnnycube.taloskmp.client.RebootMode` (and `WriteAccepted`) | unchanged; the classes come from `talos-kmp-writes` |
-| a `TalosClient` of one's own that writes (a fake, a class delegating with `by`) | it implements `TalosWriterProvider` too: `writer()` hands out what its `writer(check)` returns, and throws `IllegalArgumentException` for any other client that is not a `GrpcTalosClient` |
-| `when (e) { is TalosException.UnknownOutcome -> ...; ... }` without `else` | a branch for `TalosException.NotSent`: certainly nothing was sent |
-| `catch (e: IllegalStateException)` for the guard's refusal | still works; `catch (e: TalosFenceRefusedException)` says what it is |
-| `OutgoingWrite(action, node, endpoint, rebootMode, ...)` in a test of a check | `OutgoingWrite(action, node, endpoint, trust, rebootMode, ...)` with a `ConnectionTrust` |
-| a read-only module in `commonMain` or on Kotlin/Native | the opt-in alone keeps it from writing there; keep it a JVM or Android module for the artifact fence |
-
-0.2.0:
-
-- Log streams: `logs`, `dmesg` and `logIds`, see "Log streams". A client runs up to 64 log streams at a time
-  (`maxLogStreams`); `LogLimits` bounds a line and the text waiting for a slow collector.
-- TLS 1.3 alone, with the three TLS 1.3 suites of Go's TLS. 0.1.1 also offered TLS 1.2 and its suites. A server
-  that does not speak TLS 1.3 fails with the new `TalosException.TlsVersionUnsupported`, a kind of `Unavailable`.
-- When no endpoint answers, the failure reported carries those of the other endpoints as suppressed exceptions,
-  for calls and for streams. Before, they were dropped.
-- Closing a client closes its connections within moments, each with a TLS close_notify, and on the JVM without a
-  warning in the log. Before, a connection in use at that moment stayed open for up to five minutes.
-- The client pings its connections every six minutes; a connection that died silently fails its calls within about
-  12 minutes, and its socket is closed.
-- An endpoint that accepts the connection and then says nothing in TLS is skipped after the connect timeout. Before,
-  the call ended with `DeadlineExceeded` and the next endpoint was never tried.
-- A timeout the caller puts around a call (`withTimeout`) is the caller's again. Before, the call threw
-  `DeadlineExceeded` for it.
-- A list call that is given up closes its HTTP/2 stream.
-- API: `TalosClient` has `logs`, `dmesg` and `logIds`; `TalosClients.create` has a new last parameter,
-  `maxLogStreams`; `GrpcTalosClient` has a second constructor that takes a `TalosTransport` per endpoint (the
-  client for calls and the client for streams), and the constructor of 0.1.1 is unchanged. `Unavailable` is open for
-  `TlsVersionUnsupported`; only this library may subclass it.
-
-0.1.1 reads the machine status under its real resource id (`machine`), which 0.1.0 got wrong.
+The notes of the releases before: [0.3.1](docs/releases/v0.3.1.md), [0.3.0](docs/releases/v0.3.0.md) (the writes and the
+resources) and [0.2.0](docs/releases/v0.2.0.md) (the log streams).
 
 Tested:
 

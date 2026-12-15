@@ -7,7 +7,8 @@ package io.github.johnnycube.taloskmp.client
  *
  * Tests do not need it: `FakeTalosClient` of talos-kmp-testing is open, and a new member has an implementation there.
  *
- * Kotlin asks for this opt-in. Java and `java.lang.reflect.Proxy` do not see it; the same holds for them.
+ * Kotlin asks for this opt-in. Java, `java.lang.reflect.Proxy` and mocking libraries do not see it; the same holds for
+ * them.
  */
 @RequiresOptIn(
     level = RequiresOptIn.Level.ERROR,

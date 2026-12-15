@@ -49,7 +49,11 @@ import kotlinx.coroutines.flow.updateAndGet
  * ```
  *
  * A subclass needs no opt-in and keeps compiling when [TalosClient] gets a member: the member is then one more read that
- * throws.
+ * throws. The exception is a subclass that has a member of that name and those parameters already: Kotlin asks for an
+ * `override` there, or for another name when the two do not fit.
+ *
+ * A read gets its node name as the caller gave it. The client refuses one that is not printable ASCII or has a comma,
+ * with an [IllegalArgumentException] before the call; the fake does so for a write only.
  *
  * ## Writes
  *
