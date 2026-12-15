@@ -1,4 +1,3 @@
-@file:OptIn(TalosWriteApi::class)
 @file:Suppress("unused", "UNUSED_VARIABLE", "UNUSED_PARAMETER")
 
 package io.github.johnnycube.taloskmp.consumer
@@ -67,6 +66,12 @@ import kotlin.time.Instant
 //
 // From 1.0 on this file is only added to. A change that needs another line of it changed or removed is a break and
 // needs a new major version. PublicApiTest finds a declaration of the dumps that is not used here, so a new one has to be added.
+//
+// The opt-in to the writes stands on what writes and nowhere else: a marker that a read gets does not compile here. The
+// order of parameters is PositionalCallsTest's, which runs.
+
+/** A `const` of the library can be one of the consumer's, or stand in an annotation. */
+private const val PORT: Int = TalosEndpoint.DEFAULT_PORT
 
 private class ConfigApi {
     fun talosconfig(text: String) {
@@ -472,6 +477,19 @@ private class FailuresApi {
         val fault: IllegalStateException = fence
     }
 
+    /** A `catch` of the supertype gets the subtype. */
+    fun supertypes(
+        clientClosed: TalosException.ClientClosed,
+        tlsVersion: TalosException.TlsVersionUnsupported,
+        serverName: TalosException.ServerNameMismatch,
+        unknownType: TalosException.UnknownResourceType,
+    ) {
+        val unavailable: List<TalosException.Unavailable> = listOf(clientClosed, tlsVersion, serverName)
+        val notFound: TalosException.NotFound = unknownType
+        val failures: List<TalosException> = unavailable + notFound
+        val exceptions: List<Exception> = failures
+    }
+
     /** A consumer's tests build them. */
     fun built(endpoint: TalosEndpoint, cause: Throwable): List<Exception> = listOf(
         TalosException.Unavailable(message = "x"),
@@ -499,6 +517,7 @@ private class FailuresApi {
     )
 }
 
+@OptIn(TalosWriteApi::class)
 private class WritesApi {
     suspend fun writes(client: TalosClient, provider: TalosWriterProvider, node: String) {
         val writer: TalosWriter = client.writer(check = SendCheck.Always)
@@ -543,7 +562,7 @@ private class WritesApi {
 }
 
 /** A consumer that implements an interface of the library all the same, with the opt-ins that say what it accepts. */
-@OptIn(TalosClientImplementation::class, TalosWriterImplementation::class)
+@OptIn(TalosClientImplementation::class, TalosWriterImplementation::class, TalosWriteApi::class)
 private class ImplementationsApi(client: TalosClient, private val writer: TalosWriter) :
     TalosClient by client,
     TalosWriterProvider {
@@ -594,8 +613,11 @@ private class TestingApi {
         }
     }
 
+    @OptIn(TalosWriteApi::class)
     fun fake() {
         val fake = FakeTalosClient()
+        val client: TalosClient = fake
+        val provider: TalosWriterProvider = fake
         fake.endpoints = listOf("cp-1:50000", "cp-2:50000")
         fake.unreachable = setOf("cp-1:50000")
         fake.trust = ConnectionTrust(kind = TrustKind.UNKNOWN)

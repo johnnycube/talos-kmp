@@ -15,22 +15,36 @@ import kotlin.test.fail
 /**
  * PublicApi.kt uses every public declaration of the published modules but the protocol types, so that a change of any of
  * them does not compile. The JVM dumps in api/, which checkKotlinAbi ties to the compiled code, say what there is; the
- * class files of PublicApi.kt say what it uses.
+ * class files of PublicApi.kt say what it uses. Named arguments do not notice two parameters that change places, so what
+ * has neighbours of one type is also called by position, in PositionalCallsTest.
  */
 class PublicApiTest {
     private val root = File(System.getProperty("taloskmp.consumer.root") ?: fail("taloskmp.consumer.root is not set"))
     private val dumps = MODULES.associateWith { root.resolve("$it/api/$it.api").readLines() }
     private val sourceText = root.resolve("consumer-check/src/test/kotlin").walk().single { it.name == "PublicApi.kt" }.readText()
-    private val guard = Uses(
-        File(PublicApiTest::class.java.protectionDomain.codeSource.location.toURI()).walk()
-            .filter { it.extension == "class" }.map { it.readBytes() }.toList(),
-        source = "PublicApi.kt",
-    )
+    private val classes = File(PublicApiTest::class.java.protectionDomain.codeSource.location.toURI()).walk()
+        .filter { it.extension == "class" }.map { it.readBytes() }.toList()
+    private val guard = Uses(classes, source = "PublicApi.kt")
+    private val positional = Uses(classes, source = "PositionalCallsTest.kt")
 
     @Test
     fun everyPublicDeclarationIsUsed() {
         val missing = dumps.flatMap { (module, dump) -> declarations(dump).filterNot { it in guard }.map { "$module: $it" } }
         assertEquals(emptyList(), missing, "use them in PublicApi.kt")
+    }
+
+    @Test
+    fun whatHasNeighbouringParametersOfOneTypeIsCalledByPosition() {
+        val swappable = dumps.values.flatMap(::declarations).filter(::hasNeighboursOfOneType)
+        assertTrue(swappable.size >= 25, "$swappable")
+        assertEquals(emptyList(), swappable.filterNot { it in positional }, "call them by position in PositionalCallsTest")
+    }
+
+    /** Not the twins with a mask, which a call that leaves an argument out uses. */
+    private fun hasNeighboursOfOneType(declaration: String): Boolean {
+        if ("\$default(" in declaration || DEFAULTED_CONSTRUCTOR in declaration) return false
+        val parameters = PARAMETER.findAll(declaration.substringAfter('(', "").substringBefore(')')).map { it.value }.toList()
+        return parameters.zipWithNext().any { (first, second) -> first == second }
     }
 
     @Test
@@ -140,6 +154,7 @@ class PublicApiTest {
         val CLASS = Regex("""^public .*\b(?:class|interface) (io/\S+)""")
         val MEMBER = Regex("""^\tpublic (.*)\b(?:fun|field) (\S+) (\S+)$""")
         val CONSTANT = Regex("""static final +([ZBCSIJFD]|Ljava/lang/String;)""")
+        val PARAMETER = Regex("""\[*(?:[ZBCSIJFD]|L[^;]+;)""")
         val GENERATED = setOf("equals", "hashCode", "toString", "values", "valueOf", "getEntries")
         const val DEFAULTED_CONSTRUCTOR = "ILkotlin/jvm/internal/DefaultConstructorMarker;"
     }
