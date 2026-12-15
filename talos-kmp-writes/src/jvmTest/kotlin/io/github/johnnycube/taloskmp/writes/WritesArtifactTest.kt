@@ -15,10 +15,9 @@ import kotlin.test.fail
  * client, never a second connection or login. This artifact can only keep that true if it offers no other way to a
  * writer. So:
  * - it declares the marker, `SendCheck`, `OutgoingWrite`, `WriteAction`, `ConnectionTrust`, `TrustKind`, `TalosWriter`,
- *   and the moved `RebootMode` and `WriteAccepted`, and nothing else, also at top level;
+ *   `RebootMode` and `WriteAccepted`, and nothing else, also at top level;
  * - no declaration names a type of the client, the transport, TLS or the talosconfig: nothing here takes an endpoint,
- *   a credential, a key, a CA or a client. The only client-package types it may name are `RebootMode` and
- *   `WriteAccepted`;
+ *   a credential, a key, a CA or a client;
  * - nothing here returns a `TalosWriter`, also not wrapped (`List<TalosWriter>`, `TalosWriter?`, a lambda), and the
  *   writer has no companion: a writer comes from a client only;
  * - `TalosWriter` has no supertype, so no `close`: it owns nothing; its members are its three writes;
@@ -45,8 +44,8 @@ class WritesArtifactTest {
         val classes = jvm.mapNotNull { CLASS_LINE.find(it)?.groupValues?.get(1) }.toSet()
         assertEquals(
             setOf(
-                "$CLIENT/RebootMode",
-                "$CLIENT/WriteAccepted",
+                "$WRITES/RebootMode",
+                "$WRITES/WriteAccepted",
                 "$WRITES/ConnectionTrust",
                 "$WRITES/OutgoingWrite",
                 "$WRITES/SendCheck",
@@ -62,8 +61,8 @@ class WritesArtifactTest {
         val topLevel = klibNames.filter { '.' !in it.substringAfter('/') }.toSet()
         assertEquals(
             setOf(
-                "${CLIENT.dots()}/RebootMode",
-                "${CLIENT.dots()}/WriteAccepted",
+                "${WRITES.dots()}/RebootMode",
+                "${WRITES.dots()}/WriteAccepted",
                 "${WRITES.dots()}/ConnectionTrust",
                 "${WRITES.dots()}/OutgoingWrite",
                 "${WRITES.dots()}/SendCheck",
@@ -117,7 +116,7 @@ class WritesArtifactTest {
         val getters = jvmBlock("$WRITES/OutgoingWrite").filter { " fun get" in it }
         val types = getters.map { it.substringAfterLast(')') }.toSet()
         assertEquals(
-            setOf("Ljava/lang/String;", "Z", "I", "L$WRITES/WriteAction;", "L$CLIENT/RebootMode;", "L$WRITES/ConnectionTrust;"),
+            setOf("Ljava/lang/String;", "Z", "I", "L$WRITES/WriteAction;", "L$WRITES/RebootMode;", "L$WRITES/ConnectionTrust;"),
             types,
         )
         assertEquals(
@@ -153,16 +152,16 @@ class WritesArtifactTest {
 
     @Test
     fun theValueTypesHaveTheirMembersOnly() {
-        assertEquals(setOf("DEFAULT", "POWERCYCLE", "getEntries", "valueOf", "values"), jvmMembers("$CLIENT/RebootMode"))
+        assertEquals(setOf("DEFAULT", "POWERCYCLE", "getEntries", "valueOf", "values"), jvmMembers("$WRITES/RebootMode"))
         assertEquals(
             setOf("<init>", "equals", "getAck", "getActorId", "hashCode", "toString"),
-            jvmMembers("$CLIENT/WriteAccepted"),
+            jvmMembers("$WRITES/WriteAccepted"),
         )
         assertEquals(setOf("REBOOT", "SHUTDOWN", "UPGRADE", "getEntries", "valueOf", "values"), jvmMembers("$WRITES/WriteAction"))
         assertEquals(emptySet(), jvmMembers("$WRITES/TalosWriteApi"))
         assertEquals(
             setOf("DEFAULT", "POWERCYCLE", "entries", "entries.<get-entries>", "valueOf", "values"),
-            klibMembers("RebootMode", CLIENT),
+            klibMembers("RebootMode"),
         )
         assertEquals(
             setOf(
@@ -175,7 +174,7 @@ class WritesArtifactTest {
                 "hashCode",
                 "toString",
             ),
-            klibMembers("WriteAccepted", CLIENT),
+            klibMembers("WriteAccepted"),
         )
         assertEquals(
             setOf("REBOOT", "SHUTDOWN", "UPGRADE", "entries", "entries.<get-entries>", "valueOf", "values"),
@@ -221,7 +220,7 @@ class WritesArtifactTest {
             "(Ljava/lang/String;Ljava/lang/String;ILkotlin/coroutines/Continuation;)Ljava/lang/Object;"
         val planted = writerLines(plant(jvm, header, overload), klib)
         assertTrue(overload.trim() in planted && planted != writerLines(jvm, klib), "the overload is seen")
-        val klibOverload = "    abstract suspend fun reboot(kotlin/String, kotlin/String, kotlin/Int): ${CLIENT.dots()}/WriteAccepted"
+        val klibOverload = "    abstract suspend fun reboot(kotlin/String, kotlin/String, kotlin/Int): ${WRITES.dots()}/WriteAccepted"
         val klibPlanted = writerLines(jvm, plant(klib, "abstract interface ${WRITES.dots()}/TalosWriter {", klibOverload))
         assertTrue(klibOverload.trim() in klibPlanted, "the overload is seen in the klib")
 
@@ -253,7 +252,6 @@ class WritesArtifactTest {
         pkg in setOf("java/lang", "java/lang/annotation") -> true
         pkg == "java/util" -> name == "List"
         pkg == WRITES -> true
-        pkg == CLIENT -> name in setOf("RebootMode", "WriteAccepted")
         else -> false
     }
 
@@ -263,9 +261,9 @@ class WritesArtifactTest {
     private fun jvmMembers(name: String, dump: List<String> = jvm): Set<String> =
         jvmBlock(name, dump).map { MEMBER.find(it)?.groupValues?.get(1) ?: fail("not a member: $it") }.toSet()
 
-    /** The members of a class in the klib, by their signature below the class; [pkg] in slashes. */
-    private fun klibMembers(name: String, pkg: String = WRITES): Set<String> {
-        val prefix = "${pkg.dots()}/$name."
+    /** The members of a class in the klib, by their signature below the class. */
+    private fun klibMembers(name: String): Set<String> {
+        val prefix = "${WRITES.dots()}/$name."
         return klibNames.filter { it.startsWith(prefix) }.map { it.removePrefix(prefix) }.toSet()
     }
 

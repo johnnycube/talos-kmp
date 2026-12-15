@@ -2,6 +2,7 @@ package io.github.johnnycube.taloskmp.client
 
 import io.github.johnnycube.taloskmp.writes.ConnectionTrust
 import io.github.johnnycube.taloskmp.writes.OutgoingWrite
+import io.github.johnnycube.taloskmp.writes.RebootMode
 import io.github.johnnycube.taloskmp.writes.SendCheck
 import io.github.johnnycube.taloskmp.writes.WriteAction
 import kotlinx.coroutines.CancellationException
@@ -225,7 +226,7 @@ abstract class TalosWriterContract {
     @Test
     fun `with the default check every write is sent`() = runBlocking<Unit> {
         subject().use { s ->
-            s.client.writer().shutdown("n1")
+            s.client.writer(SendCheck.Always).shutdown("n1")
             assertTrue(s.reached() == listOf("SHUTDOWN n1"))
         }
     }

@@ -275,7 +275,7 @@ class ClientWritesApiTest {
         assertEquals(1, violations(plant(jvm, reads, defaulted), klib).size)
         // A client entry that takes a reboot mode.
         val mode = "\tpublic abstract fun restart " +
-            "(Ljava/lang/String;L$CLIENT/RebootMode;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;"
+            "(Ljava/lang/String;L$WRITES/RebootMode;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;"
         assertEquals(1, violations(plant(jvm, reads, mode), klib).size)
         // A client class with a writes supertype, on the JVM and in the klib.
         val subtype = "public final class $CLIENT/Both : $CLIENT/TalosClient, $WRITES/TalosWriter {"
@@ -529,10 +529,9 @@ class ClientWritesApiTest {
         /** Compiler options the client's build file must not set for its main code. */
         val BUILD_FORBIDDEN = Regex("""OPT_IN|-opt-in|freeCompilerArgs|-Xsuppress|-Xwarning-level|-Xdont-warn""")
 
-        /** A writes type in a JVM signature: the writes package, or the two value types it keeps in the client package. */
-        val WRITES_JVM = Regex("$WRITES/|$CLIENT/(RebootMode|WriteAccepted)\\b")
-        val WRITES_KLIB =
-            Regex("""io\.github\.johnnycube\.taloskmp\.writes/|io\.github\.johnnycube\.taloskmp\.client/(RebootMode|WriteAccepted)\b""")
+        /** A writes type in a signature: one of the writes package. */
+        val WRITES_JVM = Regex("$WRITES/")
+        val WRITES_KLIB = Regex("""io\.github\.johnnycube\.taloskmp\.writes/""")
 
         /** A client or channel type in a JVM signature. */
         val CHANNEL_JVM = Regex("L$CLIENT/(TalosClient|GrpcTalosClient|TalosTransport);|Lcom/squareup/wire/GrpcClient;|Lokhttp3/")

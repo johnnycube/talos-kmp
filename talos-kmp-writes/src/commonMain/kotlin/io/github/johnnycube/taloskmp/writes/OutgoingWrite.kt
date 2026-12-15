@@ -1,7 +1,5 @@
 package io.github.johnnycube.taloskmp.writes
 
-import io.github.johnnycube.taloskmp.client.RebootMode
-
 /** Which write of the Talos API an [OutgoingWrite] is. */
 public enum class WriteAction {
     /** `machine.MachineService/Reboot`, [TalosWriter.reboot]. */

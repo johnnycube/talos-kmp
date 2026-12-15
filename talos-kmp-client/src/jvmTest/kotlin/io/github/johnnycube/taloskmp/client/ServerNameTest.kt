@@ -3,6 +3,7 @@ package io.github.johnnycube.taloskmp.client
 import dev.talos.api.machine.Version
 import dev.talos.api.machine.VersionInfo
 import dev.talos.api.machine.VersionResponse
+import io.github.johnnycube.taloskmp.writes.SendCheck
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import java.net.ServerSocket
@@ -138,12 +139,12 @@ class ServerNameTest {
         val wrong = unnamed()
         val right = named()
         val writes = FakeWrites().also(right::writes)
-        client(wrong.endpoint, right.endpoint, role = "os:admin").use { it.writer().reboot("n1") }
+        client(wrong.endpoint, right.endpoint, role = "os:admin").use { it.writer(SendCheck.Always).reboot("n1") }
         assertEquals(1, writes.received.size)
         assertTrue(wrong.requests.isEmpty())
         // Alone, it is the mismatch: certainly not sent, never an unknown outcome.
         val error = assertFailsWith<TalosException.ServerNameMismatch> {
-            client(wrong.endpoint, role = "os:admin").use { it.writer().reboot("n1") }
+            client(wrong.endpoint, role = "os:admin").use { it.writer(SendCheck.Always).reboot("n1") }
         }
         assertEquals(wrong.endpoint, error.endpoint)
     }

@@ -3,6 +3,7 @@ package io.github.johnnycube.taloskmp.client
 import dev.talos.api.machine.Version
 import dev.talos.api.machine.VersionInfo
 import dev.talos.api.machine.VersionResponse
+import io.github.johnnycube.taloskmp.writes.SendCheck
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import okhttp3.Interceptor
@@ -172,7 +173,7 @@ class TalosTlsVersionTest {
         val current = apid()
         val writes = FakeWrites().also(current::writes)
         val accepted = TalosClients.create(listOf(old.endpoint, current.endpoint), TestPki.pem(pki.ca), admin) { callTimeout = 5.seconds }
-            .use { it.writer().reboot("n1") }
+            .use { it.writer(SendCheck.Always).reboot("n1") }
         assertEquals(writes.received.single().actorId, accepted.actorId)
         assertTrue(old.requests.isEmpty())
         assertEquals(1, current.requests.size)
@@ -194,7 +195,7 @@ class TalosTlsVersionTest {
         val next = apid()
         val elsewhere = FakeWrites().also(next::writes)
         val unknown = assertFailsWith<TalosException.UnknownOutcome> {
-            versionAlertAfterSending(apid.endpoint, next.endpoint).use { it.writer().reboot("n1") }
+            versionAlertAfterSending(apid.endpoint, next.endpoint).use { it.writer(SendCheck.Always).reboot("n1") }
         }
         assertNull(unknown.status)
         assertFalse(unknown.cause is TalosException.TlsVersionUnsupported, "${unknown.cause}")

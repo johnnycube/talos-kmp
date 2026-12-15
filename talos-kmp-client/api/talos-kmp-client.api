@@ -495,6 +495,5 @@ public final class io/github/johnnycube/taloskmp/client/UnmetCondition {
 
 public final class io/github/johnnycube/taloskmp/client/WriterKt {
 	public static final fun writer (Lio/github/johnnycube/taloskmp/client/TalosClient;Lio/github/johnnycube/taloskmp/writes/SendCheck;)Lio/github/johnnycube/taloskmp/writes/TalosWriter;
-	public static synthetic fun writer$default (Lio/github/johnnycube/taloskmp/client/TalosClient;Lio/github/johnnycube/taloskmp/writes/SendCheck;ILjava/lang/Object;)Lio/github/johnnycube/taloskmp/writes/TalosWriter;
 }
 

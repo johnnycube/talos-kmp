@@ -121,4 +121,3 @@ INERT  class TalosVersion
 GATED  TalosWriterProvider.writer (Lio/github/johnnycube/taloskmp/writes/SendCheck;)Lio/github/johnnycube/taloskmp/writes/TalosWriter;
 INERT  class UnmetCondition
 GATED  WriterKt.writer (Lio/github/johnnycube/taloskmp/client/TalosClient;Lio/github/johnnycube/taloskmp/writes/SendCheck;)Lio/github/johnnycube/taloskmp/writes/TalosWriter;
-GATED  WriterKt.writer$default (Lio/github/johnnycube/taloskmp/client/TalosClient;Lio/github/johnnycube/taloskmp/writes/SendCheck;ILjava/lang/Object;)Lio/github/johnnycube/taloskmp/writes/TalosWriter;

@@ -6,6 +6,7 @@ import com.squareup.wire.ProtoAdapter
 import dev.talos.api.machine.RebootRequest
 import dev.talos.api.machine.RebootResponse
 import dev.talos.api.machine.VersionResponse
+import io.github.johnnycube.taloskmp.writes.SendCheck
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
@@ -145,7 +146,7 @@ class PathGuardTest {
         client().use { client ->
             // FakeApid has no Version here: it answers UNIMPLEMENTED, after the request reached it.
             assertFailsWith<TalosException> { client.version("n1") }
-            client.writer().reboot("n1")
+            client.writer(SendCheck.Always).reboot("n1")
         }
         assertEquals(listOf("/machine.MachineService/Version", "/machine.MachineService/Reboot"), apid.requests.map { it.url.encodedPath })
         assertEquals(1, writes.received.size)
@@ -161,7 +162,7 @@ class PathGuardTest {
         val grpc = GrpcClient.Builder().client(http).baseUrl(apid.endpoint.baseUrl).build()
         val unguarded = GrpcTalosClient(listOf(TalosTransport(apid.endpoint, grpc), TalosTransport(apid.endpoint, grpc)), 5.seconds)
         try {
-            val e = assertFailsWith<TalosFenceRefusedException> { unguarded.writer().reboot("n1") }
+            val e = assertFailsWith<TalosFenceRefusedException> { unguarded.writer(SendCheck.Always).reboot("n1") }
             assertEquals("/machine.MachineService/Reboot", refused(e))
             assertEquals("/machine.MachineService/Reboot", e.path)
             assertTrue("nothing was sent" in e.message.orEmpty())

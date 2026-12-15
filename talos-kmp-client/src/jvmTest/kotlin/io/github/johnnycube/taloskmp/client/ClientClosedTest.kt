@@ -5,6 +5,7 @@ import dev.talos.api.common.Data
 import dev.talos.api.machine.Version
 import dev.talos.api.machine.VersionInfo
 import dev.talos.api.machine.VersionResponse
+import io.github.johnnycube.taloskmp.writes.SendCheck
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -91,7 +92,7 @@ class ClientClosedTest {
         assertClosed { talos.resource("runtime", "MachineStatuses.runtime.talos.dev", "machine") }
         assertClosed { talos.logs("kubelet").toList() }
         assertClosed { talos.dmesg(follow = true).toList() }
-        assertClosed { talos.writer().reboot("n1") }
+        assertClosed { talos.writer(SendCheck.Always).reboot("n1") }
         assertTrue(apid.requests.isEmpty())
     }
 
@@ -168,7 +169,7 @@ class ClientClosedTest {
     fun `a write the close cuts short is an unknown outcome with the close as its cause`() = runBlocking<Unit> {
         val arrived = hold(FakeWrites.REBOOT)
         val talos = client()
-        val call = start { talos.writer().reboot("n1") }
+        val call = start { talos.writer(SendCheck.Always).reboot("n1") }
         assertTrue(arrived.await(5, TimeUnit.SECONDS))
         talos.close()
         val unknown = assertIs<TalosException.UnknownOutcome>(call.failure())
@@ -181,7 +182,7 @@ class ClientClosedTest {
         client(dead()).use { talos ->
             val read = assertFailsWith<TalosException.Unavailable> { talos.version() }
             assertTrue(read !is TalosException.ClientClosed)
-            val write = assertFailsWith<TalosException.Unavailable> { talos.writer().reboot("n1") }
+            val write = assertFailsWith<TalosException.Unavailable> { talos.writer(SendCheck.Always).reboot("n1") }
             assertTrue(write !is TalosException.ClientClosed)
         }
         val streams = apid.stream(LOGS)
@@ -199,7 +200,7 @@ class ClientClosedTest {
         "resource" to { talos.resource("runtime", "MachineStatuses.runtime.talos.dev", "machine") },
         "logs" to { talos.logs("kubelet").toList() },
         "dmesg" to { talos.dmesg(follow = true).toList() },
-        "reboot" to { talos.writer().reboot("n1") },
+        "reboot" to { talos.writer(SendCheck.Always).reboot("n1") },
     )
 
     @Test

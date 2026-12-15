@@ -1,7 +1,5 @@
 package io.github.johnnycube.taloskmp.writes
 
-import io.github.johnnycube.taloskmp.client.RebootMode
-import io.github.johnnycube.taloskmp.client.WriteAccepted
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals

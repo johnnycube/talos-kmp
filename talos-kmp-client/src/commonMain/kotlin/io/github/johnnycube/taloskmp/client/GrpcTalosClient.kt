@@ -32,10 +32,12 @@ import dev.talos.api.resource.definitions.network.LinkStatusSpec
 import dev.talos.api.resource.definitions.runtime.MachineStatusSpec
 import io.github.johnnycube.taloskmp.writes.ConnectionTrust
 import io.github.johnnycube.taloskmp.writes.OutgoingWrite
+import io.github.johnnycube.taloskmp.writes.RebootMode
 import io.github.johnnycube.taloskmp.writes.SendCheck
 import io.github.johnnycube.taloskmp.writes.TalosWriteApi
 import io.github.johnnycube.taloskmp.writes.TalosWriter
 import io.github.johnnycube.taloskmp.writes.TrustKind
+import io.github.johnnycube.taloskmp.writes.WriteAccepted
 import io.github.johnnycube.taloskmp.writes.WriteAction
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers

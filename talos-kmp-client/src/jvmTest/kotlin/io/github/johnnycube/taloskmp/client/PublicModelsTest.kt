@@ -2,6 +2,7 @@ package io.github.johnnycube.taloskmp.client
 
 import io.github.johnnycube.taloskmp.config.TalosContext
 import io.github.johnnycube.taloskmp.config.Talosconfig
+import io.github.johnnycube.taloskmp.writes.WriteAccepted
 import java.io.File
 import java.lang.reflect.Constructor
 import java.lang.reflect.Method

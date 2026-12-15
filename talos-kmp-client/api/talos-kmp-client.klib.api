@@ -593,4 +593,4 @@ sealed class io.github.johnnycube.taloskmp.client/TalosException : kotlin/Except
     }
 }
 
-final fun (io.github.johnnycube.taloskmp.client/TalosClient).io.github.johnnycube.taloskmp.client/writer(io.github.johnnycube.taloskmp.writes/SendCheck = ...): io.github.johnnycube.taloskmp.writes/TalosWriter // io.github.johnnycube.taloskmp.client/writer|writer@io.github.johnnycube.taloskmp.client.TalosClient(io.github.johnnycube.taloskmp.writes.SendCheck){}[0]
+final fun (io.github.johnnycube.taloskmp.client/TalosClient).io.github.johnnycube.taloskmp.client/writer(io.github.johnnycube.taloskmp.writes/SendCheck): io.github.johnnycube.taloskmp.writes/TalosWriter // io.github.johnnycube.taloskmp.client/writer|writer@io.github.johnnycube.taloskmp.client.TalosClient(io.github.johnnycube.taloskmp.writes.SendCheck){}[0]

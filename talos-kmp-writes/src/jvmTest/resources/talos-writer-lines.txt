@@ -3,20 +3,20 @@
 # requires the dumps to show these lines and no others: a writer has its three writes, no overload, no member of
 # any other kind. A change here is a change of the design (M4-5, section 5.2), reviewed with the dump.
 public abstract interface class io/github/johnnycube/taloskmp/writes/TalosWriter {
-public abstract fun reboot (Ljava/lang/String;Lio/github/johnnycube/taloskmp/client/RebootMode;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-public static synthetic fun reboot$default (Lio/github/johnnycube/taloskmp/writes/TalosWriter;Ljava/lang/String;Lio/github/johnnycube/taloskmp/client/RebootMode;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+public abstract fun reboot (Ljava/lang/String;Lio/github/johnnycube/taloskmp/writes/RebootMode;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+public static synthetic fun reboot$default (Lio/github/johnnycube/taloskmp/writes/TalosWriter;Ljava/lang/String;Lio/github/johnnycube/taloskmp/writes/RebootMode;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 public abstract fun shutdown (Ljava/lang/String;ZLkotlin/coroutines/Continuation;)Ljava/lang/Object;
 public static synthetic fun shutdown$default (Lio/github/johnnycube/taloskmp/writes/TalosWriter;Ljava/lang/String;ZLkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
-public abstract fun upgrade-x2RqbK4 (Ljava/lang/String;Ljava/lang/String;ZZLio/github/johnnycube/taloskmp/client/RebootMode;JLkotlin/coroutines/Continuation;)Ljava/lang/Object;
-public static synthetic fun upgrade-x2RqbK4$default (Lio/github/johnnycube/taloskmp/writes/TalosWriter;Ljava/lang/String;Ljava/lang/String;ZZLio/github/johnnycube/taloskmp/client/RebootMode;JLkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+public abstract fun upgrade-x2RqbK4 (Ljava/lang/String;Ljava/lang/String;ZZLio/github/johnnycube/taloskmp/writes/RebootMode;JLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+public static synthetic fun upgrade-x2RqbK4$default (Lio/github/johnnycube/taloskmp/writes/TalosWriter;Ljava/lang/String;Ljava/lang/String;ZZLio/github/johnnycube/taloskmp/writes/RebootMode;JLkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 }
 public final class io/github/johnnycube/taloskmp/writes/TalosWriter$DefaultImpls {
-public static synthetic fun reboot$default (Lio/github/johnnycube/taloskmp/writes/TalosWriter;Ljava/lang/String;Lio/github/johnnycube/taloskmp/client/RebootMode;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+public static synthetic fun reboot$default (Lio/github/johnnycube/taloskmp/writes/TalosWriter;Ljava/lang/String;Lio/github/johnnycube/taloskmp/writes/RebootMode;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 public static synthetic fun shutdown$default (Lio/github/johnnycube/taloskmp/writes/TalosWriter;Ljava/lang/String;ZLkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
-public static synthetic fun upgrade-x2RqbK4$default (Lio/github/johnnycube/taloskmp/writes/TalosWriter;Ljava/lang/String;Ljava/lang/String;ZZLio/github/johnnycube/taloskmp/client/RebootMode;JLkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+public static synthetic fun upgrade-x2RqbK4$default (Lio/github/johnnycube/taloskmp/writes/TalosWriter;Ljava/lang/String;Ljava/lang/String;ZZLio/github/johnnycube/taloskmp/writes/RebootMode;JLkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 }
 abstract interface io.github.johnnycube.taloskmp.writes/TalosWriter {
-abstract suspend fun reboot(kotlin/String, io.github.johnnycube.taloskmp.client/RebootMode = ...): io.github.johnnycube.taloskmp.client/WriteAccepted
-abstract suspend fun shutdown(kotlin/String, kotlin/Boolean = ...): io.github.johnnycube.taloskmp.client/WriteAccepted
-abstract suspend fun upgrade(kotlin/String, kotlin/String, kotlin/Boolean = ..., kotlin/Boolean = ..., io.github.johnnycube.taloskmp.client/RebootMode = ..., kotlin.time/Duration = ...): io.github.johnnycube.taloskmp.client/WriteAccepted
+abstract suspend fun reboot(kotlin/String, io.github.johnnycube.taloskmp.writes/RebootMode = ...): io.github.johnnycube.taloskmp.writes/WriteAccepted
+abstract suspend fun shutdown(kotlin/String, kotlin/Boolean = ...): io.github.johnnycube.taloskmp.writes/WriteAccepted
+abstract suspend fun upgrade(kotlin/String, kotlin/String, kotlin/Boolean = ..., kotlin/Boolean = ..., io.github.johnnycube.taloskmp.writes/RebootMode = ..., kotlin.time/Duration = ...): io.github.johnnycube.taloskmp.writes/WriteAccepted
 }

@@ -72,7 +72,7 @@ class ConsumerFenceTest {
             import io.github.johnnycube.taloskmp.client.TalosClient
             import io.github.johnnycube.taloskmp.client.writer
 
-            suspend fun write(client: TalosClient): String = client.writer().reboot("n1").actorId
+            suspend fun write(client: TalosClient): String = client.writer { true }.reboot("n1").actorId
         """.trimIndent()
 
         val PROVIDER = """

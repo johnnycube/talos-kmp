@@ -1,6 +1,8 @@
 package io.github.johnnycube.taloskmp.client
 
 import io.github.johnnycube.taloskmp.config.Talosconfig
+import io.github.johnnycube.taloskmp.writes.SendCheck
+import io.github.johnnycube.taloskmp.writes.WriteAccepted
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
@@ -313,16 +315,16 @@ class LiveTalosTest {
 
     @Test
     fun rebootOfEveryNodeIsRefusedWhereItCannotChangeAnything() =
-        refusedWrite(setOf("os:admin", "os:operator")) { talos, node -> talos.writer().reboot(node) }
+        refusedWrite(setOf("os:admin", "os:operator")) { talos, node -> talos.writer(SendCheck.Always).reboot(node) }
 
     @Test
     fun shutdownOfEveryNodeIsRefusedWhereItCannotChangeAnything() =
-        refusedWrite(setOf("os:admin", "os:operator")) { talos, node -> talos.writer().shutdown(node) }
+        refusedWrite(setOf("os:admin", "os:operator")) { talos, node -> talos.writer(SendCheck.Always).shutdown(node) }
 
     @Test
     fun upgradeOfEveryNodeIsRefusedWhereItCannotChangeAnything() =
         refusedWrite(setOf("os:admin")) { talos, node ->
-            talos.writer().upgrade(node, "ghcr.io/siderolabs/installer:${talos.version(node).tag}")
+            talos.writer(SendCheck.Always).upgrade(node, "ghcr.io/siderolabs/installer:${talos.version(node).tag}")
         }
 
     /** Not a call: a client closed while it follows a log, as a lock of the app closes it, must leave nothing in the log. */

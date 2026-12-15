@@ -20,13 +20,13 @@ import io.github.johnnycube.taloskmp.writes.TalosWriter
  * - its attempts describe this client's TLS trust to [check] (`OutgoingWrite.trust`); a [TalosFenceRefusedException]
  *   from a write is a fault of the library, with nothing sent.
  *
- * Without [check], every attempt is allowed ([SendCheck.Always]), as the writes of talos-kmp 0.2.0 were.
+ * There is no default for [check]: a caller without a policy of its own writes [SendCheck.Always], where a reader sees it.
  *
  * @throws IllegalArgumentException for a client that is neither one of `TalosClients` nor a [TalosWriterProvider]:
  *   such a client cannot write.
  */
 @TalosWriteApi
-public fun TalosClient.writer(check: SendCheck = SendCheck.Always): TalosWriter = when (this) {
+public fun TalosClient.writer(check: SendCheck): TalosWriter = when (this) {
     is GrpcTalosClient -> newWriter(check)
     is TalosWriterProvider -> writer(check)
     else -> throw IllegalArgumentException("${this::class.simpleName} cannot write: it is no TalosWriterProvider")

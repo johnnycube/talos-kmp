@@ -1,5 +1,6 @@
 package io.github.johnnycube.taloskmp.client
 
+import io.github.johnnycube.taloskmp.writes.SendCheck
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.toList
@@ -134,11 +135,11 @@ class ReadEntriesTest {
     @Test
     fun theRuleSeesAWrite() = runBlocking {
         // The review's T17: a read-looking entry that writes. Whatever its name, the method path gives it away.
-        val restartService = reads { talos -> talos.writer().reboot("n1") }
+        val restartService = reads { talos -> talos.writer(SendCheck.Always).reboot("n1") }
         assertEquals(listOf("/machine.MachineService/Reboot"), offending(record(restartService)))
-        val shutdown = reads { talos -> talos.writer().shutdown("n1") }
+        val shutdown = reads { talos -> talos.writer(SendCheck.Always).shutdown("n1") }
         assertEquals(listOf("/machine.MachineService/Shutdown"), offending(record(shutdown)))
-        val upgrade = reads { talos -> talos.writer().upgrade("n1", "installer:v1") }
+        val upgrade = reads { talos -> talos.writer(SendCheck.Always).upgrade("n1", "installer:v1") }
         assertEquals(listOf("/machine.MachineService/Upgrade"), offending(record(upgrade)))
     }
 

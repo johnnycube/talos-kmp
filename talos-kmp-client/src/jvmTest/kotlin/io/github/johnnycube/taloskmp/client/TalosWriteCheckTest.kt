@@ -6,8 +6,10 @@ import dev.talos.api.machine.Version
 import dev.talos.api.machine.VersionInfo
 import dev.talos.api.machine.VersionResponse
 import io.github.johnnycube.taloskmp.writes.OutgoingWrite
+import io.github.johnnycube.taloskmp.writes.RebootMode
 import io.github.johnnycube.taloskmp.writes.SendCheck
 import io.github.johnnycube.taloskmp.writes.TalosWriter
+import io.github.johnnycube.taloskmp.writes.WriteAccepted
 import io.github.johnnycube.taloskmp.writes.WriteAction
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -187,7 +189,7 @@ class TalosWriteCheckTest {
     fun `a client of its own writes only as a TalosWriterProvider`() = runBlocking<Unit> {
         client().use { real ->
             val delegating = object : TalosClient by real {}
-            assertFailsWith<IllegalArgumentException> { delegating.writer() }
+            assertFailsWith<IllegalArgumentException> { delegating.writer(SendCheck.Always) }
 
             val fake = object : TalosWriter {
                 override suspend fun reboot(node: String, mode: RebootMode) = WriteAccepted("fake", "")
@@ -206,7 +208,7 @@ class TalosWriteCheckTest {
             val provider = object : TalosClient by real, TalosWriterProvider {
                 override fun writer(check: SendCheck): TalosWriter = fake
             }
-            assertSame(fake, provider.writer())
+            assertSame(fake, provider.writer(SendCheck.Always))
         }
     }
 
