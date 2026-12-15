@@ -30,7 +30,7 @@ class MatrixCase(unittest.TestCase):
         self.root = Path(self.dir.name)
         self.addCleanup(self.dir.cleanup)
         self.versions = self.root / "versions.json"
-        self.versions.write_text(json.dumps({"talos": [{"minor": m} for m in MINORS]}))
+        self.versions.write_text(json.dumps({"talos": [{"minor": m, "version": f"v{m}.1"} for m in MINORS]}))
         self.results = self.root / "results"
         self.results.mkdir()
         self.rows = self.root / "rows.json"
@@ -129,7 +129,7 @@ class MatrixTest(MatrixCase):
                 self.assertIn("| failed (3) | tested (3) |", self.table())
 
     def test_a_static_cell_cannot_say_tested(self):
-        for cell in ("tested (8)", "Tested", " tested"):
+        for cell in ("tested (8)", "Tested", " tested", "**tested** (8)", "`tested`", "<b>Tested</b>", "_**tested**_"):
             with self.subTest(cell):
                 self.set_rows([{"label": "0.4.0", "cells": {"1.12": "expected", "1.13": cell}}])
                 with self.assertRaisesRegex(matrix.MatrixError, "only result files may say that"):
@@ -149,7 +149,7 @@ class MatrixTest(MatrixCase):
 
     def test_the_server_is_of_the_minor_not_of_a_longer_one(self):
         # "v1.1" is a prefix of "v1.12.3" as text, but 1.12 is another minor than 1.1.
-        self.versions.write_text(json.dumps({"talos": [{"minor": "1.1"}]}))
+        self.versions.write_text(json.dumps({"talos": [{"minor": "1.1", "version": "v1.1.1"}]}))
         self.set_rows([{"label": "0.2.0", "version": "0.2.0", "minors": ["1.1"]}])
         self.put("0.2.0", "1.1", result("1.1", server="v1.12.3"))
         with self.assertRaisesRegex(matrix.MatrixError, "server reported"):
@@ -184,7 +184,7 @@ class MovedCase(MatrixCase):
 
     def window(self, talos, closed=(), preview=()):
         self.versions.write_text(json.dumps({
-            "talos": [{"minor": m} for m in talos], "closed": list(closed),
+            "talos": [{"minor": m, "version": f"v{m}.1"} for m in talos], "closed": list(closed),
             "preview": [{"minor": m, "version": v} for m, v in preview],
         }))
 
@@ -250,6 +250,15 @@ class MovedWindowTest(MovedCase):
         with self.assertRaisesRegex(matrix.MatrixError, "prerelease"):
             self.table()
 
+    def test_a_supported_minor_names_a_release(self):
+        for version in ("v2.3.0-rc.0", "v2.2.1", "2.3.1", None):
+            with self.subTest(version):
+                data = json.loads(self.versions.read_text())
+                data["talos"][-1]["version"] = version
+                self.versions.write_text(json.dumps(data))
+                with self.assertRaisesRegex(matrix.MatrixError, "supported 2.3 names .* no release of it"):
+                    self.table()
+
     def test_a_prerelease_never_fills_a_cell(self):
         self.move({"label": "0.3.0", "version": "0.3.0", "minors": ["2.2", "2.3", "2.4"]})
         for minor in ("2.2", "2.3"):
@@ -285,6 +294,22 @@ class NextRunsTest(MovedCase):
     def test_a_failed_run_says_so(self):
         self.put("next", "v2.4.0-rc.0-reader", result("2.4", server="v2.4.0-rc.0", tests=[{"result": "passed"}, {"result": "failed"}]))
         self.assertIn("| 1 of 2 | failed |", self.runs())
+
+    def test_the_verdict_of_the_file_counts(self):
+        """As in the matrix: every test passed, but results.py said no."""
+        for server, minor in (("v2.4.0-rc.0", "2.4"), ("v2.3.1", "2.3")):
+            for verdict in ("failed", "incomplete"):
+                with self.subTest(server=server, verdict=verdict):
+                    self.put("next", "x", result(minor, server=server, verdict=verdict))
+                    self.assertIn(f"| 1 of 1 | {verdict} |", self.runs())
+
+    def test_a_release_of_a_preview_asks_for_the_move_first(self):
+        self.put("next", "v2.4.0-reader", result("2.4", server="v2.4.0"))
+        with self.assertRaisesRegex(matrix.MatrixError, 'v2.4.0 is a release of 2.4.* move its pins to "talos" first'):
+            self.runs()
+        self.move()
+        self.put("next", "v2.4.0-reader", result("2.4", server="v2.4.0"))
+        self.assertIn("| `v2.4.0` | supported |", self.runs())
 
     def test_a_run_of_an_unknown_minor_or_without_its_facts(self):
         for data in (result("2.9"), result("2.4", server="v2.3.1"), result("2.3", commit=""), result("2.3", server="")):

@@ -29,7 +29,8 @@ A row says nothing of a column outside its own minors: "not supported" for one o
 newer. The last row is the one of the main branch and must name exactly the supported minors.
 
 The runs since the last release. docs/compatibility/next/ holds result files of commits that are in no release, under
-any name, one per run. The second table lists them. A run on a prerelease says so there, and which one.
+any name, one per run. The second table lists them, with the verdict of the file unless its tests say worse. A run on a
+prerelease says so there, and which one; one on a release of a minor that is still a preview is an error.
 
 A directory of results that no row names, a row of results without its directory, a file that does not parse, a row's
 minor that is no column and a result from a prerelease in the matrix are errors, so a committed result cannot be
@@ -47,6 +48,8 @@ END = "<!-- compatibility matrix: end -->"
 NEXT_BEGIN = "<!-- compatibility runs since the last release: begin -->"
 NEXT_END = "<!-- compatibility runs since the last release: end -->"
 NEXT = "next"
+# results.py's verdict for a run that passed on a prerelease.
+PRERELEASE = "passed on a prerelease"
 
 
 class MatrixError(Exception):
@@ -60,6 +63,7 @@ class Versions:
             self.supported = [entry["minor"] for entry in data["talos"]]
             self.closed = list(data.get("closed", []))
             self.previews = [entry["minor"] for entry in data.get("preview", [])]
+            releases = {entry["minor"]: entry["version"] for entry in data["talos"]}
             prereleases = {entry["minor"]: entry["version"] for entry in data.get("preview", [])}
             self.columns = self.closed + self.supported
             everyone = self.columns + self.previews
@@ -68,6 +72,12 @@ class Versions:
             raise MatrixError(f"{path} is not a versions file: {error}") from error
         if everyone != ordered:
             raise MatrixError(f"{path}: closed, supported and preview minors must each be there once, in this order, oldest first")
+        for minor, version in releases.items():
+            if not re.fullmatch(rf"v{re.escape(minor)}\.\d+", str(version)):
+                raise MatrixError(
+                    f"{path}: the supported {minor} names {version!r}, which is no release of it; "
+                    "a prerelease goes under \"preview\""
+                )
         for minor, version in prereleases.items():
             if not re.fullmatch(rf"v{re.escape(minor)}\.\d+-[0-9A-Za-z.-]+", str(version)):
                 raise MatrixError(f"{path}: the preview {minor} names {version!r}, which is no prerelease of it")
@@ -151,7 +161,9 @@ def generated_row(row: dict, results: Path) -> dict[str, str]:
 def static_row(row: dict) -> dict[str, str]:
     cells = {minor: str(cell) for minor, cell in row["cells"].items()}
     for minor, cell in cells.items():
-        if cell.strip().lower().startswith("tested"):
+        # Without the markup: "**tested**" and "<b>tested</b>" read as "tested" in the table too.
+        words = re.findall(r"[a-z]+", re.sub(r"<[^>]*>", " ", cell.lower()))
+        if words[:1] == ["tested"]:
             raise MatrixError(f"row {row['label']}: the cell of {minor} says tested; only result files may say that")
     return cells
 
@@ -214,10 +226,19 @@ def next_table(versions_file: Path, results: Path) -> str:
             raise MatrixError(f"{path}: the server reported {result.get('server')!r}, not {minor}")
         if not result.get("commit"):
             raise MatrixError(f"{path} names no library commit")
+        prerelease = is_prerelease(result)
+        if minor in versions.previews and not prerelease:
+            raise MatrixError(
+                f"{path}: {result['server']} is a release of {minor}, which versions.json still has as a preview; "
+                "move its pins to \"talos\" first (docs/COMPATIBILITY.md, \"Moving the window\")"
+            )
         tests = result.get("tests") or []
         passed = sum(1 for test in tests if test.get("result") == "passed")
-        prerelease = is_prerelease(result)
-        if not proven(result):
+        verdict = str(result.get("verdict", "failed"))
+        if verdict not in ("tested", PRERELEASE):
+            outcome = verdict
+        elif not proven(result):
+            # As in the matrix: the verdict alone is not trusted.
             outcome = "failed"
         else:
             outcome = f"passed on the prerelease {result['server']}" if prerelease else "passed"
