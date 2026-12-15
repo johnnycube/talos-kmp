@@ -25,7 +25,8 @@ val client = TalosClients.create(endpoints, caPem, identity) {
 }
 ```
 
-`TalosClients.fromContext(context) { ... }` takes the same block.
+`TalosClients.fromContext(context) { ... }` takes the same block. Both block for a moment, see "Threads and
+cancellation".
 
 Targets: JVM (also used by Android), iOS (`iosArm64`, `iosSimulatorArm64`, compiled only).
 
@@ -45,7 +46,7 @@ Targets: JVM (also used by Android), iOS (`iosArm64`, `iosSimulatorArm64`, compi
 | `mounts(node)` | `talosctl get mountstatus` |
 | `resource(namespace, type, id, node)`, `resources(namespace, type, node)` | `talosctl get <type> [<id>] --namespace <namespace>`, any resource type |
 | `logs(id, node, follow, tailLines)` | `talosctl logs`, with `-f` and `--tail` |
-| `dmesg(node, follow, tail)` | `talosctl dmesg`, with `-f` and `--tail` |
+| `dmesg(node, follow, onlyNew)` | `talosctl dmesg`, with `-f` and `--tail` |
 | `logIds(node)` | the logs a node keeps (what `talosctl logs` completes) |
 | `reboot(node, mode)` | `talosctl reboot`, with `--mode` |
 | `shutdown(node, force)` | `talosctl shutdown`, with `--force` |
@@ -78,7 +79,7 @@ it with `PERMISSION_DENIED`; the client asks the node's resource definitions to 
 resource `NotFound`; a type the role may not read, such as a secret with `os:reader`, and a namespace the node does not
 have `PermissionDenied`. `os:reader` reads every other type.
 
-With `os:operator` or `os:admin`, `resource` and `resources` return the sensitive types too, the secret verbatim in
+With `os:admin`, and with no other role, `resource` and `resources` return the sensitive types too, the secret verbatim in
 `yamlSpec` and `protoSpec`: private keys of the cluster's certificate authorities, tokens. Do not log, cache or show
 such a spec unawares.
 
@@ -243,6 +244,32 @@ Another role is `PermissionDenied`, before the node does anything. A node in doc
   drains through Kubernetes and reboots by itself around it, and nothing there checks etcd. The node answers an
   upgrade after it has pulled the image: the call waits up to `timeout` (5 minutes unless given), not the call
   timeout.
+
+## Threads and cancellation
+
+- A client and its writer may be used from several threads at once.
+- The suspend functions block no thread of the caller. Answers are decoded, sorted and converted on
+  `Dispatchers.Default`, and the call resumes on the caller's dispatcher.
+- `TalosClients.create` and `fromContext` do block: they parse the certificates and the key and set up TLS. Call them off
+  the UI thread. They open no connection.
+- The flows of `logs` and `dmesg` are cold. A wrong argument is thrown at the call, every other failure in the flow. A
+  followed flow that completes means that the node ended the call.
+- Cancelling a coroutine cancels its call. A cancelled write has an unknown outcome, and no exception says so.
+- Java callers are not supported. Every call is a suspend function, and Java does not see the opt-in markers.
+
+## What 1.x will keep
+
+The rules the API follows from 1.0 on. Until then any 0.x release may still change it.
+
+1. No public class is a data class. A new property comes last in the constructor and has a default; the old constructor
+   stays for compiled code. Do not rely on the text of `toString`.
+2. `TalosClient` and `TalosWriter` are implemented by this library only, and may get members in a minor release. Call
+   them; do not implement them.
+3. An enum may get a constant in a minor release, because Talos does. Write an `else`.
+4. The direct kinds of `TalosException` are fixed. A new failure is a subtype of one of them, as `ClientClosed` is one
+   of `Unavailable`. A `when` over the kinds needs no `else`.
+5. A function never gets a further parameter, not even one with a default. It gets an overload.
+6. Experimental declarations and the protocol types of `talos-kmp-api` are outside the promise.
 
 ## Modules
 

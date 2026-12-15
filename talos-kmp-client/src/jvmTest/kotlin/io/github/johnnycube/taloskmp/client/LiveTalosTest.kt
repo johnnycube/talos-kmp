@@ -276,7 +276,7 @@ class LiveTalosTest {
         val kernel = talos.dmesg(node).toList()
         println("dmesg on $node: ${kernel.size} lines, last: ${kernel.lastOrNull()?.text?.take(100)}")
         assertTrue(kernel.isNotEmpty())
-        val quiet = withTimeoutOrNull(3.seconds) { talos.dmesg(node, follow = true, tail = true).take(1).toList() }
+        val quiet = withTimeoutOrNull(3.seconds) { talos.dmesg(node, follow = true, onlyNew = true).take(1).toList() }
         println("dmesg followed from the tail for 3 s: ${quiet?.size ?: 0} new lines")
     }
 

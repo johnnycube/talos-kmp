@@ -18,6 +18,9 @@ public object TalosClients {
     /**
      * A client for [endpoints] that trusts only [caPem] (the Talos OS CA, PEM) and presents [identity].
      *
+     * Blocks the calling thread for a moment: it parses the certificates and the key and sets up TLS. Call it off the
+     * UI thread. It opens no connection; the first call does.
+     *
      * The client speaks TLS 1.3 alone, as apid does: an endpoint that does not fails the call with
      * [TalosException.TlsVersionUnsupported].
      *

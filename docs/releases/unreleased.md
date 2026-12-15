@@ -22,6 +22,8 @@ make when moving from 0.4.
 | the constructor of `TalosContext` of 0.3, hidden and only for compiled code | gone; compile against 0.5.0 | Nothing published needs it |
 | `TalosException.Unavailable` for a call of a closed client, or one that `close` cut short | `TalosException.ClientClosed`, a subtype: a `catch` of `Unavailable` still gets it. A write under way stays `UnknownOutcome`, now with `ClientClosed` as its cause | "You closed it" and "the network is down" looked alike |
 | a call that `close` cancelled may end with a `CancellationException`, or with `DeadlineExceeded` | `ClientClosed` | A cancellation that is not the caller's must not look like one |
+| `dmesg(node, tail = true)` | `dmesg(node, onlyNew = true)` | `tail` is a number of lines in `logs` and was a switch here |
+| `valueOf(name)` of a library enum, or a `when` without `else` | a `when` with an `else` | An enum may get a constant in a minor release |
 | `TalosEndpoint.baseUrl` | gone; `toString()` is the address dialled | Only the transport needs it |
 | a client on iOS over a `GrpcClient` of one's own | none | It never ran there; an iOS factory can come later without a break |
 
@@ -32,3 +34,12 @@ make when moving from 0.4.
   of one of the nine.
 - `TalosIdentity.Pem(certificatePem, privateKeyPem: ByteArray)`: the library keeps neither the array nor a text copy of
   it, and the caller may overwrite the array once `TalosClients.create` has returned.
+
+## Changed
+
+- Answers are decoded, sorted and converted on `Dispatchers.Default`, no longer on the caller's dispatcher. Decoding a
+  list now counts towards the call timeout.
+
+## Corrected
+
+- The documentation said that `os:operator` reads sensitive resources. Only `os:admin` does.

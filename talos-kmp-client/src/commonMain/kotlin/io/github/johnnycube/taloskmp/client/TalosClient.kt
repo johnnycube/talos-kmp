@@ -11,6 +11,19 @@ import kotlinx.coroutines.flow.Flow
  * library: the path guard of a `TalosClients` transport refused the call's request; nothing was sent and nothing
  * retries it.
  *
+ * ## Threads and cancellation
+ *
+ * A client may be used from several threads at once, and so may its writer. The suspend functions block no thread of
+ * the caller: the network runs on threads of the client's own, and answers are decoded, sorted and converted on
+ * `Dispatchers.Default`. They resume on the caller's dispatcher. Building a client does block (`TalosClients.create`).
+ *
+ * Cancelling a coroutine cancels its call and passes through as a `CancellationException`, never as a
+ * [TalosException]. A read that was cancelled has no effect. A write that was cancelled has an unknown outcome, and
+ * says so only here: no [TalosException.UnknownOutcome] is thrown.
+ *
+ * The flows of [logs] and [dmesg] are cold. A wrong argument is thrown at the call, every other failure in the flow. A
+ * followed flow that completes without a failure means that the node ended the call.
+ *
  * ## Closing
  *
  * [close] returns at once, releases the connections and ends what runs. It may be called twice and from any thread.
@@ -36,10 +49,10 @@ import kotlinx.coroutines.flow.Flow
  * [TalosException.PermissionDenied]. A type the node does not have is [TalosException.UnknownResourceType], a missing
  * resource [TalosException.NotFound].
  *
- * With an `os:operator` or `os:admin` identity, [resource] and [resources] return sensitive types too, and their
- * spec ([TalosResource.yamlSpec], [TalosResource.protoSpec]) holds the secret as it is: private keys of the
- * cluster's certificate authorities, tokens. A consumer that reads any type the user names does not log, cache or
- * show such a spec without saying what it is.
+ * With an `os:admin` identity, and with no other role (`internal/app/resources/access.go` of Talos v1.14.7),
+ * [resource] and [resources] return sensitive types too, and their spec ([TalosResource.yamlSpec],
+ * [TalosResource.protoSpec]) holds the secret as it is: private keys of the cluster's certificate authorities, tokens.
+ * A consumer that reads any type the user names does not log, cache or show such a spec without saying what it is.
  *
  * ## Log streams
  *
@@ -193,13 +206,14 @@ public interface TalosClient : AutoCloseable {
      * space (`SUBSYSTEM=...`, `DEVICE=...`).
      *
      * @param follow keep the stream open and deliver new messages until the collector is cancelled.
-     * @param tail skip what the kernel buffer holds and deliver only new messages; useful only with [follow].
+     * @param onlyNew skip what the kernel buffer holds and deliver only new messages (`talosctl dmesg --tail`); useful
+     *   only with [follow].
      * @throws IllegalArgumentException for an invalid [node], before any call.
      */
     public fun dmesg(
         node: String? = null,
         follow: Boolean = false,
-        tail: Boolean = false,
+        onlyNew: Boolean = false,
         limits: LogLimits = LogLimits.DEFAULT,
     ): Flow<LogLine>
 }

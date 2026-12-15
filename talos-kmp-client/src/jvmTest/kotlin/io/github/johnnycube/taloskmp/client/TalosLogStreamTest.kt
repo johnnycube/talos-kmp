@@ -166,7 +166,7 @@ class TalosLogStreamTest {
     fun `dmesg follows the kernel log`() = runBlocking<Unit> {
         val streams = apid.stream("/machine.MachineService/Dmesg")
         client().use { talos ->
-            val (lines, end) = collect(talos.dmesg("n1", follow = true, tail = true))
+            val (lines, end) = collect(talos.dmesg("n1", follow = true, onlyNew = true))
             val stream = streams.next()
             // One message per kernel record, some with continuation lines.
             stream.send(data("kern:    info: [2026-12-06T17:46:30.054653768Z]: usb 1-1: new device\n SUBSYSTEM=usb\n DEVICE=c189:1\n"))
@@ -291,7 +291,7 @@ class TalosLogStreamTest {
         // With no other endpoint it is a failure, and the message does not claim more than is known.
         val only = apid.stream("/machine.MachineService/Dmesg")
         client().use { talos ->
-            val (_, end) = collect(talos.dmesg(follow = true, tail = true))
+            val (_, end) = collect(talos.dmesg(follow = true, onlyNew = true))
             only.next().breakOff()
             val error = assertFailsWith<TalosException.Unavailable> { end.await().getOrThrow() }
             assertTrue(

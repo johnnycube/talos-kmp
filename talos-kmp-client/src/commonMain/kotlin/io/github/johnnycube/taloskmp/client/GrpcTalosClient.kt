@@ -50,6 +50,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import okio.ByteString
@@ -267,15 +268,11 @@ internal class GrpcTalosClient(
 
     override suspend fun resources(namespace: String, type: String, node: String?): List<TalosResource> {
         require(namespace.isNotBlank() && type.isNotBlank()) { "namespace and type must not be blank" }
-        return list(node, namespace, type).map { it.toTalosResource() }
+        return typedList(node, namespace, type) { it.toTalosResource() }
     }
 
-    /** Every resource of [type], decoded by [map]. */
-    private suspend fun <T> typedList(node: String?, namespace: String, type: String, map: (Resource) -> T): List<T> =
-        list(node, namespace, type).map(map)
-
-    /** Every resource of [type] in [namespace], sorted by id. */
-    private suspend fun list(node: String?, namespace: String, type: String): List<Resource> {
+    /** Every resource of [type] in [namespace], sorted by id and then decoded by [map]. */
+    private suspend fun <T> typedList(node: String?, namespace: String, type: String, map: (Resource) -> T): List<T> {
         val request = ListRequest(namespace = namespace, type = type)
         return withKnownType(node, type) {
             // The specs, in protobuf and YAML, are what a list of resources may make large.
@@ -286,7 +283,7 @@ internal class GrpcTalosClient(
                 weigh = { it.specBytes() },
                 maxWeight = MAX_LISTED_SPEC_BYTES,
             ) { responses ->
-                responses.mapNotNull { it.resource }.sortedBy { it.metadata?.id.orEmpty() }
+                responses.mapNotNull { it.resource }.sortedBy { it.metadata?.id.orEmpty() }.map(map)
             }
         }
     }
@@ -355,8 +352,9 @@ internal class GrpcTalosClient(
         return lines(node, follow, limits, { GrpcMachineServiceClient(it).Logs() }, request)
     }
 
-    override fun dmesg(node: String?, follow: Boolean, tail: Boolean, limits: LogLimits): Flow<LogLine> =
-        lines(node, follow, limits, { GrpcMachineServiceClient(it).Dmesg() }, DmesgRequest(follow = follow, tail = tail))
+    override fun dmesg(node: String?, follow: Boolean, onlyNew: Boolean, limits: LogLimits): Flow<LogLine> =
+        // Talos calls it "tail": skip to the end of the kernel buffer.
+        lines(node, follow, limits, { GrpcMachineServiceClient(it).Dmesg() }, DmesgRequest(follow = follow, tail = onlyNew))
 
     /**
      * The writer of this client, see [writer]: an inner object over this client's own transports, endpoints and
@@ -459,7 +457,8 @@ internal class GrpcTalosClient(
         return onEndpoints { client ->
             val grpcCall = call(client)
             grpcCall.requestMetadata = metadata
-            map(grpcCall.execute(request))
+            val answer = grpcCall.execute(request)
+            offCaller { map(answer) }
         }
     }
 
@@ -499,8 +498,22 @@ internal class GrpcTalosClient(
                 if (weight > maxWeight) throw TalosException.Protocol("the resources listed exceed $maxWeight bytes")
             }
         }
-        return map(responses)
+        return offCaller { map(responses) }
     }
+
+    /**
+     * Runs [convert] on [Dispatchers.Default], not on the caller's dispatcher, which may be a UI thread: an answer may be
+     * 32 MiB. A failure comes back as a value and is thrown in the caller's context as it is. Thrown across
+     * `withContext` it would arrive as a copy on the JVM (the stack trace recovery of kotlinx.coroutines), without its
+     * suppressed exceptions.
+     */
+    private suspend fun <T> offCaller(convert: () -> T): T = withContext(Dispatchers.Default) {
+        try {
+            Result.success(convert())
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }.getOrThrow()
 
     /**
      * A stream of [Data] as a cold flow of lines. A coroutine reads the call into a [LineBuffer] at the pace of the
