@@ -14,7 +14,7 @@ import javax.net.ssl.X509KeyManager
  */
 public sealed class TalosIdentity {
     /**
-     * Key and certificate as PEM text, as a talosconfig carries them. Ed25519 (what `talosctl` generates), ECDSA
+     * Key and certificate as PEM text, as a talosconfig carries them. Ed25519 (what `talosctl` generates up to 1.14), ECDSA
      * and RSA keys in PKCS#8 (`PRIVATE KEY`, `ED25519 PRIVATE KEY`), SEC1 (`EC PRIVATE KEY`) or PKCS#1
      * (`RSA PRIVATE KEY`) form.
      */

@@ -22,21 +22,28 @@ import java.time.temporal.ChronoUnit
 import java.util.Date
 import java.util.concurrent.atomic.AtomicLong
 
-/** A throwaway PKI shaped like a Talos cluster's: an Ed25519 CA with O=talos, Ed25519 leaf certificates. */
-internal class TestPki(organization: String = "talos") {
-    val caKeys: KeyPair = ed25519()
+/**
+ * A throwaway PKI shaped like a Talos cluster's: an Ed25519 CA with O=talos, Ed25519 leaf certificates. With [p384] every
+ * key is ECDSA on P-384 and signed with SHA-384, as `talosctl` makes a cluster since Talos 1.15.
+ */
+internal class TestPki(organization: String = "talos", private val p384: Boolean = false) {
+    val caKeys: KeyPair = if (p384) p384() else ed25519()
     val ca: X509Certificate = issue(X500Name("O=$organization"), caKeys, X500Name("O=$organization"), caKeys, ca = true)
 
     /** A server certificate naming [ip] and the DNS names [dns]: apid's names its node's addresses and `certSANs`. */
     fun server(ip: String? = "127.0.0.1", dns: List<String> = emptyList()): Pair<KeyPair, X509Certificate> {
         // Bouncy Castle's key: its JSSE server picks a credential by the key's algorithm name, and the JDK names
         // Ed25519 keys "EdDSA". Only the test server needs this; clients use whatever the platform gives them.
-        val keys = KeyPairGenerator.getInstance("Ed25519", org.bouncycastle.jce.provider.BouncyCastleProvider()).generateKeyPair()
+        val keys = if (p384) {
+            p384()
+        } else {
+            KeyPairGenerator.getInstance("Ed25519", org.bouncycastle.jce.provider.BouncyCastleProvider()).generateKeyPair()
+        }
         val names = listOfNotNull(ip?.let { GeneralName(GeneralName.iPAddress, it) }) + dns.map { GeneralName(GeneralName.dNSName, it) }
         return keys to issue(X500Name("CN=controlplane-01"), keys, X500Name("O=talos"), caKeys, serverNames = names)
     }
 
-    fun client(role: String = "os:reader", keys: KeyPair = ed25519()): Pair<KeyPair, X509Certificate> =
+    fun client(role: String = "os:reader", keys: KeyPair = if (p384) p384() else ed25519()): Pair<KeyPair, X509Certificate> =
         keys to issue(X500Name("O=$role"), keys, X500Name("O=talos"), caKeys, client = true)
 
     private fun issue(
@@ -65,7 +72,7 @@ internal class TestPki(organization: String = "talos") {
             builder.addExtension(Extension.extendedKeyUsage, false, ExtendedKeyUsage(KeyPurposeId.id_kp_serverAuth))
         }
         if (client) builder.addExtension(Extension.extendedKeyUsage, false, ExtendedKeyUsage(KeyPurposeId.id_kp_clientAuth))
-        val signer = JcaContentSignerBuilder("Ed25519").build(issuerKeys.private)
+        val signer = JcaContentSignerBuilder(if (p384) "SHA384withECDSA" else "Ed25519").build(issuerKeys.private)
         return JcaX509CertificateConverter().setProvider(
             org.bouncycastle.jce.provider.BouncyCastleProvider(),
         ).getCertificate(builder.build(signer))
@@ -77,6 +84,11 @@ internal class TestPki(organization: String = "talos") {
         fun ed25519(): KeyPair = KeyPairGenerator.getInstance("Ed25519").generateKeyPair()
 
         fun p256(): KeyPair = KeyPairGenerator.getInstance("EC").apply { initialize(ECGenParameterSpec("secp256r1")) }.generateKeyPair()
+
+        /** Bouncy Castle's key: its SEC1 form names the curve inside the key, as Go's x509.MarshalECPrivateKey does. */
+        fun p384(): KeyPair = KeyPairGenerator.getInstance("EC", org.bouncycastle.jce.provider.BouncyCastleProvider())
+            .apply { initialize(ECGenParameterSpec("secp384r1")) }
+            .generateKeyPair()
 
         fun pem(vararg items: Any): String = StringWriter().also { out ->
             JcaPEMWriter(out).use { writer -> items.forEach(writer::writeObject) }

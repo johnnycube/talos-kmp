@@ -184,7 +184,7 @@ check is asked.
   }
   ```
 
-| Call | Role Talos 1.12 to 1.14 require | What Talos does |
+| Call | Role Talos 1.12 to 1.15 require | What Talos does |
 | --- | --- | --- |
 | `reboot` | `os:operator` or `os:admin` | Stops pods and services and restarts (`RebootMode.DEFAULT`: kexec when the machine allows it; `POWERCYCLE`: through the firmware). No drain, no check of etcd |
 | `shutdown` | `os:operator` or `os:admin` | Cordons and drains the Kubernetes node (not with `force`), stops everything and powers off |
@@ -246,7 +246,8 @@ Another role is `PermissionDenied`, before the node does anything. A node in doc
 Talos authorizes by the role in the client certificate (`os:reader`, `os:operator`, `os:admin`, ...). Two ways to
 present one:
 
-- `TalosIdentity.Pem`: key and certificate as a talosconfig carries them (Ed25519 from `talosctl`, ECDSA or RSA).
+- `TalosIdentity.Pem`: key and certificate as a talosconfig carries them (Ed25519 from `talosctl` up to 1.14,
+  ECDSA on P-384 since 1.15, or any other ECDSA or RSA key).
 - `TalosIdentity.KeyManager` / `TalosIdentity.of(key, chain)`: a key the platform holds, for example in the Android
   Keystore or on a PKCS#11 token, with a certificate the Talos OS CA signed. The key signs the handshake in its own
   provider and never leaves it.
@@ -273,8 +274,10 @@ and `User-Agent` lines, resolves the host itself and carries the TLS connection,
 a request nor the client certificate. A SOCKS proxy the selector names is followed too. A proxy that asks for
 credentials or refuses the tunnel makes the endpoint `Unavailable`, with nothing sent.
 
-Talos servers sign with Ed25519, which Android's platform TLS (Conscrypt) does not offer: the handshake fails
-there. The JVM transport therefore runs TLS 1.3 through Bouncy Castle's JSSE on every JVM, desktop and Android.
+Talos up to 1.14 makes its CA and every certificate with Ed25519, which Android's platform TLS (Conscrypt) does not
+offer: the handshake fails there. Talos 1.15 makes new CAs with ECDSA on P-384, and the certificates follow the CA; a
+cluster that is upgraded keeps its Ed25519 CA. Both work here. A cluster made with `--with-pqc` (ML-DSA, new in 1.15 and
+off by default) does not: its client key is refused as an unsupported algorithm. The JVM transport therefore runs TLS 1.3 through Bouncy Castle's JSSE on every JVM, desktop and Android.
 With a PEM identity Bouncy Castle's provider does the crypto too; with a platform key the platform providers do it
 (they have Ed25519 and X25519 on desktop JDKs and Android 13 and later), so the key's own provider signs.
 Certificates are always parsed by Bouncy Castle: its JSSE matches certificates by the key's algorithm name, and the

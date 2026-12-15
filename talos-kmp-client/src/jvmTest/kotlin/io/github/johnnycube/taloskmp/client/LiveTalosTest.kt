@@ -285,7 +285,7 @@ class LiveTalosTest {
      * platform) on Talos 1.12 or newer, see [LiveWriteGuard]; Talos refuses reboot, shutdown and upgrade there before
      * it does anything. Against any other cluster the test is skipped, whatever the role: it would reboot, shut down
      * or upgrade real machines. The answer the test expects is Talos's rule for the role (`machined.go` of 1.12 to
-     * 1.14): reboot and shutdown for `os:operator` and `os:admin`, upgrade for `os:admin`; with another role
+     * 1.14 and of v1.15.0-rc.0): reboot and shutdown for `os:operator` and `os:admin`, upgrade for `os:admin`; with another role
      * `PERMISSION_DENIED`, otherwise `FAILED_PRECONDITION` for container mode.
      */
     private fun refusedWrite(allowed: Set<String>, write: suspend (talos: TalosClient, node: String) -> WriteAccepted) =

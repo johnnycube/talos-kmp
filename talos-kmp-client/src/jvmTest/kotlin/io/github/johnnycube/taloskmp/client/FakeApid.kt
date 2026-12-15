@@ -394,7 +394,7 @@ internal class FakeCosiState(
 }
 
 /**
- * The writes a [FakeApid] answers, as a Talos node of 1.12 to 1.14 does (`internal/app/machined/pkg/system/services/
+ * The writes a [FakeApid] answers, as a Talos node of 1.12 to 1.15 does (`internal/app/machined/pkg/system/services/
  * machined.go` and the handlers in `internal/app/machined/internal/server/v1alpha1/v1alpha1_server.go`):
  *
  * - by the roles in the organizations of the client certificate: Reboot and Shutdown for `os:admin` and `os:operator`,

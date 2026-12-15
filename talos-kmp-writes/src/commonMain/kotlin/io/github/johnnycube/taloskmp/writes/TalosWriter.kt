@@ -40,7 +40,7 @@ import kotlin.time.Duration.Companion.minutes
  *   `TalosException.NotSent`: certainly nothing was sent, and no further endpoint is tried. An `Error` from the check
  *   leaves the write unchanged, with nothing sent either. See [SendCheck] for when exactly it is asked.
  * - **Roles.** Talos decides by the role of the client certificate (`internal/app/machined/pkg/system/services/
- *   machined.go`, the same in 1.12, 1.13 and 1.14): [reboot] and [shutdown] need `os:operator` or `os:admin`,
+ *   machined.go`, the same in 1.12, 1.13, 1.14 and v1.15.0-rc.0): [reboot] and [shutdown] need `os:operator` or `os:admin`,
  *   [upgrade] needs `os:admin`. Any other role is `TalosException.PermissionDenied`, before the node does anything.
  * - **Accepted is not done.** Talos answers as soon as it has started the action ([WriteAccepted]); the action runs
  *   on the node afterwards. [upgrade] answers later than the others: the node first pulls and checks the image and,

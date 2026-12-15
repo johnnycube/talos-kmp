@@ -12,7 +12,7 @@ public class TalosEndpoint private constructor(
     public val port: Int,
     /**
      * Whether [parse] read it from a URL, `https://host[:port]`. Such an endpoint is dialled at [port], which is 443
-     * when the URL names none, as `talosctl` 1.12 to 1.14 dial it (see "What `talosctl` does" in
+     * when the URL names none, as `talosctl` 1.12 to 1.14 and v1.15.0-rc.0 dial it (see "What `talosctl` does" in
      * `docs/COMPATIBILITY.md`); a plain `host` is dialled at 50000. Show the address dialled ([toString]), so that
      * neither port is a surprise. The connection is the same either way: mutual TLS with the context's CA alone.
      */

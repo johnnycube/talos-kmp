@@ -300,7 +300,7 @@ public class GrpcTalosClient(
     /**
      * Runs [block], a call for a resource of [type], and turns its [TalosException.PermissionDenied] into
      * [TalosException.UnknownResourceType] when the node has no definition of [type]. apid's access policy
-     * (`internal/app/resources/access.go` of Talos 1.12 to 1.14) looks the definition up before anything else and
+     * (`internal/app/resources/access.go` of Talos 1.12 to 1.14 and v1.15.0-rc.0) looks the definition up before anything else and
      * answers a type it does not know with `PERMISSION_DENIED` ("not supported"), as it answers a type the role may
      * not read and a namespace it does not have; the definition tells them apart. A `NOT_FOUND` comes only after
      * the definition was found, so it is left as it is.

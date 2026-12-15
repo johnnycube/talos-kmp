@@ -199,7 +199,7 @@ public enum class TalosSignIn {
     /** `auth.basic`: a user name and password, without `siderov1`. */
     BASIC,
 
-    /** `auth` with keys that are neither `siderov1` nor `basic`, which `talosctl` 1.12 to 1.14 do not know. */
+    /** `auth` with keys that are neither `siderov1` nor `basic`, which `talosctl` 1.12 to 1.15 do not know. */
     OTHER,
 }
 

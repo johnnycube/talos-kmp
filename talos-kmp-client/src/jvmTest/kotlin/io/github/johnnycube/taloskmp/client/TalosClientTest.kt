@@ -281,6 +281,44 @@ class TalosClientTest {
         assertEquals("v1", version.tag)
     }
 
+    /**
+     * Talos 1.15 makes its CA with ECDSA on P-384 instead of Ed25519, and the certificates of apid and of the talosconfig
+     * follow it (`pkg/machinery/config/generate/secrets/ca.go` of v1.15.0-rc.0). The client key is then SEC1 ("EC PRIVATE KEY").
+     */
+    @Test
+    fun `a cluster with the ECDSA P-384 certificates of Talos 1_15 is spoken to`() = runBlocking<Unit> {
+        val newer = TestPki(p384 = true)
+        val (keys, certificate) = newer.client()
+        val sec1 = TestPki.pem(keys)
+        assertTrue(sec1.startsWith("-----BEGIN EC PRIVATE KEY-----"), sec1.lineSequence().first())
+        val identities = mapOf(
+            "PEM" to TalosIdentity.Pem(TestPki.pem(certificate), sec1),
+            "key of a provider" to TalosIdentity.of(keys.private, listOf(certificate)),
+        )
+        FakeApid(newer).use { server ->
+            server.answer("/machine.MachineService/Version", VersionResponse(listOf(Version(version = VersionInfo(tag = "v1.15.0")))))
+            for ((name, id) in identities) {
+                val talos = TalosClients.create(listOf(server.endpoint), TestPki.pem(newer.ca), id, callTimeout = 5.seconds)
+                assertEquals("v1.15.0", talos.use { it.version() }.tag, name)
+            }
+            // The CA still decides: the same keys do not open a cluster of another CA.
+            val talos = TalosClients.create(listOf(server.endpoint), TestPki.pem(pki.ca), identities["PEM"], callTimeout = 5.seconds)
+            assertFailsWith<TalosException.Unavailable> { talos.use { it.version() } }
+        }
+    }
+
+    /** `talosctl gen config --with-pqc` of Talos 1.15 makes ML-DSA keys: refused when the client is made, before any call. */
+    @Test
+    fun `a post-quantum client key is refused by its algorithm`() {
+        val provider = org.bouncycastle.jce.provider.BouncyCastleProvider()
+        val key = TestPki.pem(java.security.KeyPairGenerator.getInstance("ML-DSA-65", provider).generateKeyPair().private)
+        assertTrue(key.startsWith("-----BEGIN PRIVATE KEY-----"))
+        val failure = assertFailsWith<IllegalArgumentException> {
+            TalosClients.create(listOf(apid.endpoint), TestPki.pem(pki.ca), TalosIdentity.Pem(TestPki.pem(clientCertificate), key))
+        }
+        assertTrue("unsupported client key algorithm" in failure.message.orEmpty(), "${failure.message}")
+    }
+
     @Test
     fun `a slow answer ends with DeadlineExceeded`() = runBlocking<Unit> {
         apid.on("/machine.MachineService/Version") {
