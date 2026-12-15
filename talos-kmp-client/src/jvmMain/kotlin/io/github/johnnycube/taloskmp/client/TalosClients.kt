@@ -90,6 +90,7 @@ public object TalosClients {
             .hostnameVerifier(TalosTls.HOSTNAME_VERIFIER)
             // TLS 1.3 only, as the sockets already are: OkHttp's default spec would also allow TLS 1.2.
             .connectionSpecs(listOf(TLS_13))
+            .eventListener(NeutralConnects)
             // The path allow-list, first of all interceptors so a refused request goes nowhere: a read method of the
             // client, or a write method with the write gate that only GrpcTalosClient's write attaches. The gate is
             // taken off here and never leaves. The streams' client below is built from this one and keeps it. A gRPC
@@ -97,6 +98,7 @@ public object TalosClients {
             // rides along behind a read method.
             .addInterceptor { chain ->
                 val request = chain.request()
+                ThreadNames.hide(request.url.host, ThreadNames.CALL)
                 val gate = request.header(WRITE_GATE_HEADER)
                 val url = request.url
                 if (url.encodedQuery != null || url.encodedFragment != null || !admits(url.encodedPath, gate)) {

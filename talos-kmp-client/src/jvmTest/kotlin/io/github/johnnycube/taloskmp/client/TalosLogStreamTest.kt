@@ -77,8 +77,8 @@ class TalosLogStreamTest {
 
     private suspend fun Channel<LogLine>.next(): LogLine = withTimeout(5.seconds) { receive() }
 
-    /** The threads that run a call to [apid] right now: OkHttp names a thread after the call it runs. */
-    private fun callThreads(): Int = Thread.getAllStackTraces().keys.count { it.name.startsWith("OkHttp ${apid.endpoint.baseUrl}") }
+    /** The threads that run a call right now: the client names them so. Coroutines in debug mode append theirs. */
+    private fun callThreads(): Int = Thread.getAllStackTraces().keys.count { it.name.startsWith(ThreadNames.CALL) }
 
     private fun awaitCallThreads(count: Int): Boolean {
         val deadline = System.nanoTime() + 5_000_000_000

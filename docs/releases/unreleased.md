@@ -39,6 +39,9 @@ make when moving from 0.4.
 
 - Answers are decoded, sorted and converted on `Dispatchers.Default`, no longer on the caller's dispatcher. Decoding a
   list now counts towards the call timeout.
+- No thread keeps an endpoint's host in its name: a thread that runs a call is `talos-kmp call`, one that connects
+  `talos-kmp connect`, one that reads or writes a connection `talos-kmp connection`. OkHttp names them after the host and
+  has no switch for it, so the host is still there for a moment, seldom for up to a second.
 
 ## Corrected
 

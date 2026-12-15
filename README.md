@@ -254,6 +254,8 @@ Another role is `PermissionDenied`, before the node does anything. A node in doc
   the UI thread. They open no connection.
 - The flows of `logs` and `dmesg` are cold. A wrong argument is thrown at the call, every other failure in the flow. A
   followed flow that completes means that the node ended the call.
+- The client's threads do not name an endpoint: OkHttp puts the host into the names of its threads, and the client takes
+  it out again as soon as its own code runs there. A name may still hold the host for a moment.
 - Cancelling a coroutine cancels its call. A cancelled write has an unknown outcome, and no exception says so.
 - Java callers are not supported. Every call is a suspend function, and Java does not see the opt-in markers.
 
