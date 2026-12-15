@@ -133,7 +133,7 @@ The KDoc of `TalosClient` has the details.
 
 ```kotlin
 // build.gradle.kts of the one module that writes
-implementation("io.github.johnnycube:talos-kmp-writes:0.4.2")
+implementation("io.github.johnnycube:talos-kmp-writes:0.5.0")
 kotlin { compilerOptions { optIn.add("io.github.johnnycube.taloskmp.writes.TalosWriteApi") } }
 ```
 
@@ -264,7 +264,8 @@ Another role is `PermissionDenied`, before the node does anything. A node in doc
 
 ## Testing your code
 
-`talos-kmp-testing`, on a test classpath only, has `FakeTalosClient`: a `TalosClient` without a network. Override the reads
+`talos-kmp-testing`, on a test classpath only (`testImplementation("io.github.johnnycube:talos-kmp-testing:0.5.0")`), has
+`FakeTalosClient`: a `TalosClient` without a network. Override the reads
 a test needs; every other one throws with its name. No opt-in is needed, and a fake written today still compiles when
 `TalosClient` gets a member, unless it has a member of that name and those parameters already: Kotlin then asks for an
 `override`.
@@ -379,9 +380,18 @@ close and is then closed outright. On Android this is not checked here; the chec
 
 ## Status
 
-Version 0.4.2 (tag `v0.4.2`), not published to a Maven repository: consume it as an included build. The API may
-change in any 0.x release; `api/` in each module records it. Tested against Talos 1.12 to 1.14, see
-[docs/COMPATIBILITY.md](docs/COMPATIBILITY.md); the run of 0.4.2 was made on a development machine, not on GitHub.
+Version 0.5.0 (tag `v0.5.0`), not published to a Maven repository: consume it as an included build. Its API is the one
+meant for 1.0, but until then any 0.x release may still change it; `api/` in each module records it. Tested against Talos
+1.12 to 1.14, see [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md); the run of 0.5.0 was made on a development machine, not
+on GitHub.
+
+0.5.0 breaks callers of 0.4: [docs/releases/v0.5.0.md](docs/releases/v0.5.0.md) has a migration table with every change.
+
+- The settings of a client stand in a block, Wire's types are gone from the API, the models are plain classes, and
+  `writer` has no default check. `upgrade` is gone until after 1.0.
+- `TalosException.ClientClosed`, labels and annotations of a resource, and a key as bytes the caller may overwrite.
+- Two artifacts are new by name: `talos-kmp-testing` with `FakeTalosClient`, and `talos-kmp-protocol`, which was
+  `talos-kmp-api` and is not for use in your code.
 
 0.4.2, notes in [docs/releases/v0.4.2.md](docs/releases/v0.4.2.md), the API unchanged:
 
@@ -436,9 +446,9 @@ Tested:
   nothing in the log, when `TALOS_KMP_IT_TALOSCONFIG` names a talosconfig; reported as skipped otherwise, so the
   build skips it. The workflow `compatibility.yml` runs it against a docker cluster of each of the three newest Talos
   minors, weekly and on changes to `main`; `docs/COMPATIBILITY.md` says where to see the latest result. For 0.2.0
-  (on GitHub) and for 0.4.1 and 0.4.2 (on a development machine, GitHub Actions not running) every test passed on Talos
-  1.12, 1.13 and 1.14; the result files are in `docs/compatibility/<version>/`. Before 0.4.2 it also passed on
-  v1.15.0-rc.0, a prerelease: a preview of 1.15, which is not supported yet (`docs/COMPATIBILITY.md`, note 10).
+  (on GitHub) and for 0.4.1, 0.4.2 and 0.5.0 (on a development machine, GitHub Actions not running) every test passed on
+  Talos 1.12, 1.13 and 1.14; the result files are in `docs/compatibility/<version>/`. With the code of 0.5.0 it also
+  passed on v1.15.0-rc.0, a prerelease: a preview of 1.15, which is not supported yet (`docs/COMPATIBILITY.md`, note 11).
 - iOS: compiled only, and not published in 1.0. There is no iOS transport yet (Wire's gRPC client has no HTTP/2 engine
   there), so nothing can build a client there.
 
