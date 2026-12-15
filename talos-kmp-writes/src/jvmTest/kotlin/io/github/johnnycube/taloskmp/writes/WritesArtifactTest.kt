@@ -155,7 +155,7 @@ class WritesArtifactTest {
     fun theValueTypesHaveTheirMembersOnly() {
         assertEquals(setOf("DEFAULT", "POWERCYCLE", "getEntries", "valueOf", "values"), jvmMembers("$CLIENT/RebootMode"))
         assertEquals(
-            setOf("<init>", "component1", "component2", "copy", "copy\$default", "equals", "getAck", "getActorId", "hashCode", "toString"),
+            setOf("<init>", "equals", "getAck", "getActorId", "hashCode", "toString"),
             jvmMembers("$CLIENT/WriteAccepted"),
         )
         assertEquals(setOf("REBOOT", "SHUTDOWN", "UPGRADE", "getEntries", "valueOf", "values"), jvmMembers("$WRITES/WriteAction"))
@@ -171,9 +171,6 @@ class WritesArtifactTest {
                 "ack.<get-ack>",
                 "actorId",
                 "actorId.<get-actorId>",
-                "component1",
-                "component2",
-                "copy",
                 "equals",
                 "hashCode",
                 "toString",

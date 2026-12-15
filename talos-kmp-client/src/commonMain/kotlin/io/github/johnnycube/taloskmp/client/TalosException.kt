@@ -69,8 +69,8 @@ public sealed class TalosException(message: String, cause: Throwable? = null) : 
      * The client was closed ([TalosClient.close]): the call was refused before it sent anything, or the close cut it
      * short. Not a failure of the node or the network, so there is nothing to tell the user and nothing to retry.
      *
-     * - A read or a log stream ends with it whenever it fails after the close, whatever broke first; an answer that had
-     *   arrived is still the answer.
+     * - A read or a log stream that the close kept from its answer ends with it, whatever broke first. An answer that
+     *   had arrived is still the answer, also when it is a refusal.
      * - A write that was refused, or stopped between two endpoint attempts, ends with it: nothing reached a node. A
      *   write that was under way ends with [UnknownOutcome], and this is its cause.
      *
