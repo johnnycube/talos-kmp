@@ -184,7 +184,7 @@ check is asked.
   }
   ```
 
-| Call | Role Talos 1.12 to 1.15 require | What Talos does |
+| Call | Role Talos 1.12 to 1.14 and v1.15.0-rc.0 require | What Talos does |
 | --- | --- | --- |
 | `reboot` | `os:operator` or `os:admin` | Stops pods and services and restarts (`RebootMode.DEFAULT`: kexec when the machine allows it; `POWERCYCLE`: through the firmware). No drain, no check of etcd |
 | `shutdown` | `os:operator` or `os:admin` | Cordons and drains the Kubernetes node (not with `force`), stops everything and powers off |
@@ -277,11 +277,12 @@ credentials or refuses the tunnel makes the endpoint `Unavailable`, with nothing
 Talos up to 1.14 makes its CA and every certificate with Ed25519, which Android's platform TLS (Conscrypt) does not
 offer: the handshake fails there. The JVM transport therefore runs TLS 1.3 through Bouncy Castle's JSSE on every JVM,
 desktop and Android. Talos 1.15 makes new CAs with ECDSA on P-384, and the certificates follow the CA; a cluster that
-is upgraded keeps its Ed25519 CA. Both work. The ML-DSA keys of a cluster made with `--with-pqc` (new in 1.15, off by
-default) do not: such a client key is refused as an unsupported algorithm. With a PEM identity Bouncy Castle's
-provider does the crypto too; with a platform key the platform providers do it (they have Ed25519 and X25519 on
-desktop JDKs and Android 13 and later), so the key's own provider signs. Certificates are always parsed by Bouncy
-Castle: its JSSE matches certificates by the key's algorithm name, and the JDK calls Ed25519 keys "EdDSA".
+is upgraded keeps its Ed25519 CA until `talosctl rotate-ca` of 1.15 makes one on P-384. Both work. The ML-DSA keys of
+a cluster made with `--with-pqc` (new in 1.15, off by default) do not: such a client key is refused as an unsupported
+algorithm. With a PEM identity Bouncy Castle's provider does the crypto too; with a platform key the platform
+providers do it (they have Ed25519 and X25519 on desktop JDKs and Android 13 and later), so the key's own provider
+signs. Certificates are always parsed by Bouncy Castle: its JSSE matches certificates by the key's algorithm name, and
+the JDK calls Ed25519 keys "EdDSA".
 
 TLS 1.3 is the only version the client offers and accepts, with the three TLS 1.3 cipher suites of Go's TLS, which
 apid uses. A server that does not speak TLS 1.3 (something in front of apid that speaks only TLS 1.2, for example)

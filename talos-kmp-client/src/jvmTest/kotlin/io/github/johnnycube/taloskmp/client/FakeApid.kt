@@ -394,8 +394,9 @@ internal class FakeCosiState(
 }
 
 /**
- * The writes a [FakeApid] answers, as a Talos node of 1.12 to 1.15 does (`internal/app/machined/pkg/system/services/
- * machined.go` and the handlers in `internal/app/machined/internal/server/v1alpha1/v1alpha1_server.go`):
+ * The writes a [FakeApid] answers, as a Talos node of 1.12 to 1.14 and v1.15.0-rc.0 does
+ * (`internal/app/machined/pkg/system/services/machined.go` and the handlers in
+ * `internal/app/machined/internal/server/v1alpha1/v1alpha1_server.go`):
  *
  * - by the roles in the organizations of the client certificate: Reboot and Shutdown for `os:admin` and `os:operator`,
  *   Upgrade for `os:admin` alone; any other role is `PERMISSION_DENIED` "not authorized", before anything happens;

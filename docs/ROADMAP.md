@@ -77,8 +77,8 @@ The reports go to `docs/reviews/`.
 
 ## Open
 
-- **Reboot mode `FORCE`.** Talos 1.12 to 1.15 have a third reboot mode that skips stopping pods and services. The
-  library leaves it out; it would come as `RebootMode.FORCE` if a consumer asks for it.
+- **Reboot mode `FORCE`.** Talos 1.12 to 1.14 and v1.15.0-rc.0 have a third reboot mode that skips stopping pods and
+  services. The library leaves it out; it would come as `RebootMode.FORCE` if a consumer asks for it.
 - **Who may implement `TalosClient`.** It is an interface, so a consumer can implement it for its tests, and every
   method added later breaks that implementation. Either the interface is closed to consumers and the library ships a
   fake, or additions to it are breaking changes after 1.0.

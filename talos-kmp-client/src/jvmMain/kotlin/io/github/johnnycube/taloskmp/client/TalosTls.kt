@@ -41,8 +41,8 @@ import javax.net.ssl.X509TrustManager
 /**
  * TLS for the Talos API: TLS 1.3 through Bouncy Castle's JSSE, which offers Ed25519 (the servers of a cluster whose CA
  * was made for Talos 1.14 or older sign with it; Android's platform TLS does not offer it). Talos 1.15 makes new CAs,
- * and with them every certificate, with ECDSA on P-384; a cluster that is upgraded keeps its CA. The server must chain
- * to the given Talos CA and nothing else.
+ * and with them every certificate, with ECDSA on P-384; a cluster that is upgraded keeps its CA until `talosctl
+ * rotate-ca`. The server must chain to the given Talos CA and nothing else.
  *
  * TLS 1.3 only, with its three cipher suites that Go offers ([restrict]): apid speaks TLS 1.3, and an SSLContext for
  * "TLSv1.3" still enables TLS 1.2 on its sockets, so a server that speaks only TLS 1.2 would get its handshake.
