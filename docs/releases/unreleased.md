@@ -17,5 +17,12 @@ make when moving from 0.4.
 | `TalosClients.create(endpoints, ca, identity, callTimeout, connectTimeout, maxLogStreams)` | `TalosClients.create(endpoints, ca, identity) { callTimeout = 10.seconds }`, the settings in a block (`TalosClientConfig`) | A new setting is then a new property; a parameter more would break every caller |
 | `TalosClients.fromContext(context, callTimeout)` | `TalosClients.fromContext(context) { callTimeout = 10.seconds }`, with all three settings | The same block; before, only the call timeout could be set |
 | a timeout of zero, below a millisecond or beyond a day | `IllegalArgumentException` that names the setting | Zero meant "none" to the transport in one place and "at once" in another |
+| `copy()` and destructuring of `TalosVersion`, `UnmetCondition`, `MachineStatus`, `ServiceStatus`, `MemoryUsage`, `LoadAverage`, `EtcdMember`, `EtcdMemberStatus`, `ClusterMember`, `Disk`, `NetworkLink`, `NetworkAddress`, `Mount`, `ResourceMetadata`, `LogLine`, `WriteAccepted` | gone: read the properties, or call the constructor. `equals`, `hashCode` and `toString` are as before | They were data classes, whose `copy` and `componentN` make every new property a break. Talos adds fields often |
+| `LogLimits.DEFAULT_MAX_LINE_BYTES`, `LogLimits.DEFAULT_MAX_BUFFERED_BYTES`, `Talosconfig.MAX_SIZE` in an annotation or another `const` | `val`, no longer `const` | A `const` is copied into the code that uses it, which would keep the old value after a change |
+| the constructor of `TalosContext` of 0.3, hidden and only for compiled code | gone; compile against 0.5.0 | Nothing published needs it |
 | `TalosEndpoint.baseUrl` | gone; `toString()` is the address dialled | Only the transport needs it |
 | a client on iOS over a `GrpcClient` of one's own | none | It never ran there; an iOS factory can come later without a break |
+
+## Added
+
+- `ResourceMetadata.labels` and `annotations`, for any resource.

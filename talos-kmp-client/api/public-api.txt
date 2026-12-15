@@ -21,6 +21,8 @@ INERT  class LinkOperationalState
 INERT  class LoadAverage
 INERT  class LogLimits
 INERT  LogLimits$Companion.getDEFAULT ()Lio/github/johnnycube/taloskmp/client/LogLimits;
+INERT  LogLimits$Companion.getDEFAULT_MAX_BUFFERED_BYTES ()I
+INERT  LogLimits$Companion.getDEFAULT_MAX_LINE_BYTES ()I
 INERT  class LogLine
 INERT  class MachineStage
 INERT  class MachineStatus

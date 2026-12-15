@@ -20,7 +20,6 @@ final enum class io.github.johnnycube.taloskmp.config/TalosSignIn : kotlin/Enum<
 }
 
 final class io.github.johnnycube.taloskmp.config/TalosContext { // io.github.johnnycube.taloskmp.config/TalosContext|null[0]
-    constructor <init>(kotlin/String, kotlin.collections/List<kotlin/String>, kotlin.collections/List<kotlin/String>, kotlin/String?, kotlin/String?, kotlin/String?) // io.github.johnnycube.taloskmp.config/TalosContext.<init>|<init>(kotlin.String;kotlin.collections.List<kotlin.String>;kotlin.collections.List<kotlin.String>;kotlin.String?;kotlin.String?;kotlin.String?){}[0]
     constructor <init>(kotlin/String, kotlin.collections/List<kotlin/String>, kotlin.collections/List<kotlin/String>, kotlin/String?, kotlin/String?, kotlin/String?, io.github.johnnycube.taloskmp.config/TalosSignIn = ..., kotlin/String? = ...) // io.github.johnnycube.taloskmp.config/TalosContext.<init>|<init>(kotlin.String;kotlin.collections.List<kotlin.String>;kotlin.collections.List<kotlin.String>;kotlin.String?;kotlin.String?;kotlin.String?;io.github.johnnycube.taloskmp.config.TalosSignIn;kotlin.String?){}[0]
 
     final val caPem // io.github.johnnycube.taloskmp.config/TalosContext.caPem|{}caPem[0]
@@ -55,7 +54,7 @@ final class io.github.johnnycube.taloskmp.config/Talosconfig { // io.github.john
     final fun toString(): kotlin/String // io.github.johnnycube.taloskmp.config/Talosconfig.toString|toString(){}[0]
 
     final object Companion { // io.github.johnnycube.taloskmp.config/Talosconfig.Companion|null[0]
-        final const val MAX_SIZE // io.github.johnnycube.taloskmp.config/Talosconfig.Companion.MAX_SIZE|{}MAX_SIZE[0]
+        final val MAX_SIZE // io.github.johnnycube.taloskmp.config/Talosconfig.Companion.MAX_SIZE|{}MAX_SIZE[0]
             final fun <get-MAX_SIZE>(): kotlin/Int // io.github.johnnycube.taloskmp.config/Talosconfig.Companion.MAX_SIZE.<get-MAX_SIZE>|<get-MAX_SIZE>(){}[0]
 
         final fun parse(kotlin/String): io.github.johnnycube.taloskmp.config/Talosconfig // io.github.johnnycube.taloskmp.config/Talosconfig.Companion.parse|parse(kotlin.String){}[0]

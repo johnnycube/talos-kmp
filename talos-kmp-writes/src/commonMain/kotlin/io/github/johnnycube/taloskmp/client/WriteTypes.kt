@@ -20,7 +20,7 @@ public enum class RebootMode {
  * this answer, and accepted is not done. See "Writes" in [io.github.johnnycube.taloskmp.writes.TalosWriter] for how to
  * follow it.
  */
-public data class WriteAccepted(
+public class WriteAccepted(
     /**
      * The id Talos gave the action. The node's events carry it (`talosctl events --actor-id`); empty when the node
      * sent none.
@@ -28,4 +28,10 @@ public data class WriteAccepted(
     public val actorId: String,
     /** What the node said: "Upgrade request received" for an upgrade, empty for a reboot and a shutdown. */
     public val ack: String,
-)
+) {
+    override fun equals(other: Any?): Boolean = other is WriteAccepted && other.actorId == actorId && other.ack == ack
+
+    override fun hashCode(): Int = actorId.hashCode() * 31 + ack.hashCode()
+
+    override fun toString(): String = "WriteAccepted(actorId=$actorId, ack=$ack)"
+}

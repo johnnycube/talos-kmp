@@ -479,12 +479,16 @@ final class cosi.resource/ListResponse : com.squareup.wire/Message<cosi.resource
 }
 
 final class cosi.resource/Metadata : com.squareup.wire/Message<cosi.resource/Metadata, kotlin/Nothing> { // cosi.resource/Metadata|null[0]
-    constructor <init>(kotlin/String = ..., kotlin/String = ..., kotlin/String = ..., kotlin/String = ..., kotlin/String = ..., kotlin/String = ..., com.squareup.wire/Instant? = ..., com.squareup.wire/Instant? = ..., okio/ByteString = ...) // cosi.resource/Metadata.<init>|<init>(kotlin.String;kotlin.String;kotlin.String;kotlin.String;kotlin.String;kotlin.String;com.squareup.wire.Instant?;com.squareup.wire.Instant?;okio.ByteString){}[0]
+    constructor <init>(kotlin/String = ..., kotlin/String = ..., kotlin/String = ..., kotlin/String = ..., kotlin/String = ..., kotlin/String = ..., com.squareup.wire/Instant? = ..., com.squareup.wire/Instant? = ..., kotlin.collections/Map<kotlin/String, kotlin/String> = ..., kotlin.collections/Map<kotlin/String, kotlin/String> = ..., okio/ByteString = ...) // cosi.resource/Metadata.<init>|<init>(kotlin.String;kotlin.String;kotlin.String;kotlin.String;kotlin.String;kotlin.String;com.squareup.wire.Instant?;com.squareup.wire.Instant?;kotlin.collections.Map<kotlin.String,kotlin.String>;kotlin.collections.Map<kotlin.String,kotlin.String>;okio.ByteString){}[0]
 
+    final val annotations // cosi.resource/Metadata.annotations|{}annotations[0]
+        final fun <get-annotations>(): kotlin.collections/Map<kotlin/String, kotlin/String> // cosi.resource/Metadata.annotations.<get-annotations>|<get-annotations>(){}[0]
     final val created // cosi.resource/Metadata.created|{}created[0]
         final fun <get-created>(): com.squareup.wire/Instant? // cosi.resource/Metadata.created.<get-created>|<get-created>(){}[0]
     final val id // cosi.resource/Metadata.id|{}id[0]
         final fun <get-id>(): kotlin/String // cosi.resource/Metadata.id.<get-id>|<get-id>(){}[0]
+    final val labels // cosi.resource/Metadata.labels|{}labels[0]
+        final fun <get-labels>(): kotlin.collections/Map<kotlin/String, kotlin/String> // cosi.resource/Metadata.labels.<get-labels>|<get-labels>(){}[0]
     final val namespace // cosi.resource/Metadata.namespace|{}namespace[0]
         final fun <get-namespace>(): kotlin/String // cosi.resource/Metadata.namespace.<get-namespace>|<get-namespace>(){}[0]
     final val owner // cosi.resource/Metadata.owner|{}owner[0]
@@ -498,7 +502,7 @@ final class cosi.resource/Metadata : com.squareup.wire/Message<cosi.resource/Met
     final val version // cosi.resource/Metadata.version|{}version[0]
         final fun <get-version>(): kotlin/String // cosi.resource/Metadata.version.<get-version>|<get-version>(){}[0]
 
-    final fun copy(kotlin/String = ..., kotlin/String = ..., kotlin/String = ..., kotlin/String = ..., kotlin/String = ..., kotlin/String = ..., com.squareup.wire/Instant? = ..., com.squareup.wire/Instant? = ..., okio/ByteString = ...): cosi.resource/Metadata // cosi.resource/Metadata.copy|copy(kotlin.String;kotlin.String;kotlin.String;kotlin.String;kotlin.String;kotlin.String;com.squareup.wire.Instant?;com.squareup.wire.Instant?;okio.ByteString){}[0]
+    final fun copy(kotlin/String = ..., kotlin/String = ..., kotlin/String = ..., kotlin/String = ..., kotlin/String = ..., kotlin/String = ..., com.squareup.wire/Instant? = ..., com.squareup.wire/Instant? = ..., kotlin.collections/Map<kotlin/String, kotlin/String> = ..., kotlin.collections/Map<kotlin/String, kotlin/String> = ..., okio/ByteString = ...): cosi.resource/Metadata // cosi.resource/Metadata.copy|copy(kotlin.String;kotlin.String;kotlin.String;kotlin.String;kotlin.String;kotlin.String;com.squareup.wire.Instant?;com.squareup.wire.Instant?;kotlin.collections.Map<kotlin.String,kotlin.String>;kotlin.collections.Map<kotlin.String,kotlin.String>;okio.ByteString){}[0]
     final fun equals(kotlin/Any?): kotlin/Boolean // cosi.resource/Metadata.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // cosi.resource/Metadata.hashCode|hashCode(){}[0]
     final fun newBuilder(): kotlin/Nothing // cosi.resource/Metadata.newBuilder|newBuilder(){}[0]

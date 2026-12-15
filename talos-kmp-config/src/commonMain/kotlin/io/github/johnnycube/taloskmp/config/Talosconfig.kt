@@ -31,8 +31,8 @@ public class Talosconfig(
     override fun toString(): String = "Talosconfig(currentContext=$currentContext, contexts=${contexts.keys.sorted()})"
 
     public companion object {
-        /** Talosconfig files are small: anything larger is refused before parsing. */
-        public const val MAX_SIZE: Int = 1 shl 20
+        /** The most characters [parse] takes. Talosconfig files are small: anything larger is refused before parsing. */
+        public val MAX_SIZE: Int = 1 shl 20
 
         /**
          * Parses a talosconfig. The certificates and the key are decoded from base64 to PEM text. Of a context's
@@ -166,17 +166,6 @@ public class TalosContext(
      */
     public val cluster: String? = null,
 ) {
-    /** The constructor of 0.3, kept for code compiled against it. */
-    @Deprecated("Kept for binary compatibility", level = DeprecationLevel.HIDDEN)
-    public constructor(
-        name: String,
-        endpoints: List<String>,
-        nodes: List<String>,
-        caPem: String?,
-        certificatePem: String?,
-        privateKeyPem: String?,
-    ) : this(name, endpoints, nodes, caPem, certificatePem, privateKeyPem, TalosSignIn.NONE, null)
-
     override fun toString(): String =
         "TalosContext(name=$name, endpoints=$endpoints, nodes=$nodes, ca=${caPem != null}, crt=${certificatePem != null}, " +
             "key=${if (privateKeyPem != null) "<redacted>" else "none"}, signIn=$signIn, cluster=$cluster)"

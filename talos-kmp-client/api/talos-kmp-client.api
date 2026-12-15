@@ -21,13 +21,6 @@ public final class io/github/johnnycube/taloskmp/client/AddressScope : java/lang
 
 public final class io/github/johnnycube/taloskmp/client/ClusterMember {
 	public fun <init> (Ljava/lang/String;Ljava/lang/String;Lio/github/johnnycube/taloskmp/client/MachineType;Ljava/util/List;Ljava/lang/String;)V
-	public final fun component1 ()Ljava/lang/String;
-	public final fun component2 ()Ljava/lang/String;
-	public final fun component3 ()Lio/github/johnnycube/taloskmp/client/MachineType;
-	public final fun component4 ()Ljava/util/List;
-	public final fun component5 ()Ljava/lang/String;
-	public final fun copy (Ljava/lang/String;Ljava/lang/String;Lio/github/johnnycube/taloskmp/client/MachineType;Ljava/util/List;Ljava/lang/String;)Lio/github/johnnycube/taloskmp/client/ClusterMember;
-	public static synthetic fun copy$default (Lio/github/johnnycube/taloskmp/client/ClusterMember;Ljava/lang/String;Ljava/lang/String;Lio/github/johnnycube/taloskmp/client/MachineType;Ljava/util/List;Ljava/lang/String;ILjava/lang/Object;)Lio/github/johnnycube/taloskmp/client/ClusterMember;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getAddresses ()Ljava/util/List;
 	public final fun getHostname ()Ljava/lang/String;
@@ -40,19 +33,6 @@ public final class io/github/johnnycube/taloskmp/client/ClusterMember {
 
 public final class io/github/johnnycube/taloskmp/client/Disk {
 	public fun <init> (Ljava/lang/String;Ljava/lang/String;JLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZZZLjava/lang/String;)V
-	public final fun component1 ()Ljava/lang/String;
-	public final fun component10 ()Z
-	public final fun component11 ()Ljava/lang/String;
-	public final fun component2 ()Ljava/lang/String;
-	public final fun component3 ()J
-	public final fun component4 ()Ljava/lang/String;
-	public final fun component5 ()Ljava/lang/String;
-	public final fun component6 ()Ljava/lang/String;
-	public final fun component7 ()Ljava/lang/String;
-	public final fun component8 ()Z
-	public final fun component9 ()Z
-	public final fun copy (Ljava/lang/String;Ljava/lang/String;JLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZZZLjava/lang/String;)Lio/github/johnnycube/taloskmp/client/Disk;
-	public static synthetic fun copy$default (Lio/github/johnnycube/taloskmp/client/Disk;Ljava/lang/String;Ljava/lang/String;JLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZZZLjava/lang/String;ILjava/lang/Object;)Lio/github/johnnycube/taloskmp/client/Disk;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getCdrom ()Z
 	public final fun getDevPath ()Ljava/lang/String;
@@ -71,13 +51,6 @@ public final class io/github/johnnycube/taloskmp/client/Disk {
 
 public final class io/github/johnnycube/taloskmp/client/EtcdMember {
 	public synthetic fun <init> (JLjava/lang/String;ZLjava/util/List;Ljava/util/List;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public final fun component1-s-VKNKU ()J
-	public final fun component2 ()Ljava/lang/String;
-	public final fun component3 ()Z
-	public final fun component4 ()Ljava/util/List;
-	public final fun component5 ()Ljava/util/List;
-	public final fun copy-R4QgNNg (JLjava/lang/String;ZLjava/util/List;Ljava/util/List;)Lio/github/johnnycube/taloskmp/client/EtcdMember;
-	public static synthetic fun copy-R4QgNNg$default (Lio/github/johnnycube/taloskmp/client/EtcdMember;JLjava/lang/String;ZLjava/util/List;Ljava/util/List;ILjava/lang/Object;)Lio/github/johnnycube/taloskmp/client/EtcdMember;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getClientUrls ()Ljava/util/List;
 	public final fun getHostname ()Ljava/lang/String;
@@ -90,16 +63,6 @@ public final class io/github/johnnycube/taloskmp/client/EtcdMember {
 
 public final class io/github/johnnycube/taloskmp/client/EtcdMemberStatus {
 	public synthetic fun <init> (JJJJJJZLjava/util/List;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public final fun component1-s-VKNKU ()J
-	public final fun component2-s-VKNKU ()J
-	public final fun component3 ()J
-	public final fun component4 ()J
-	public final fun component5 ()J
-	public final fun component6 ()J
-	public final fun component7 ()Z
-	public final fun component8 ()Ljava/util/List;
-	public final fun copy-h6UL8Kk (JJJJJJZLjava/util/List;)Lio/github/johnnycube/taloskmp/client/EtcdMemberStatus;
-	public static synthetic fun copy-h6UL8Kk$default (Lio/github/johnnycube/taloskmp/client/EtcdMemberStatus;JJJJJJZLjava/util/List;ILjava/lang/Object;)Lio/github/johnnycube/taloskmp/client/EtcdMemberStatus;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getDbSizeBytes ()J
 	public final fun getDbSizeInUseBytes ()J
@@ -129,11 +92,6 @@ public final class io/github/johnnycube/taloskmp/client/LinkOperationalState : j
 
 public final class io/github/johnnycube/taloskmp/client/LoadAverage {
 	public fun <init> (DDD)V
-	public final fun component1 ()D
-	public final fun component2 ()D
-	public final fun component3 ()D
-	public final fun copy (DDD)Lio/github/johnnycube/taloskmp/client/LoadAverage;
-	public static synthetic fun copy$default (Lio/github/johnnycube/taloskmp/client/LoadAverage;DDDILjava/lang/Object;)Lio/github/johnnycube/taloskmp/client/LoadAverage;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getLoad1 ()D
 	public final fun getLoad15 ()D
@@ -144,8 +102,6 @@ public final class io/github/johnnycube/taloskmp/client/LoadAverage {
 
 public final class io/github/johnnycube/taloskmp/client/LogLimits {
 	public static final field Companion Lio/github/johnnycube/taloskmp/client/LogLimits$Companion;
-	public static final field DEFAULT_MAX_BUFFERED_BYTES I
-	public static final field DEFAULT_MAX_LINE_BYTES I
 	public fun <init> ()V
 	public fun <init> (II)V
 	public synthetic fun <init> (IIILkotlin/jvm/internal/DefaultConstructorMarker;)V
@@ -158,16 +114,13 @@ public final class io/github/johnnycube/taloskmp/client/LogLimits {
 
 public final class io/github/johnnycube/taloskmp/client/LogLimits$Companion {
 	public final fun getDEFAULT ()Lio/github/johnnycube/taloskmp/client/LogLimits;
+	public final fun getDEFAULT_MAX_BUFFERED_BYTES ()I
+	public final fun getDEFAULT_MAX_LINE_BYTES ()I
 }
 
 public final class io/github/johnnycube/taloskmp/client/LogLine {
 	public fun <init> (Ljava/lang/String;ZI)V
 	public synthetic fun <init> (Ljava/lang/String;ZIILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public final fun component1 ()Ljava/lang/String;
-	public final fun component2 ()Z
-	public final fun component3 ()I
-	public final fun copy (Ljava/lang/String;ZI)Lio/github/johnnycube/taloskmp/client/LogLine;
-	public static synthetic fun copy$default (Lio/github/johnnycube/taloskmp/client/LogLine;Ljava/lang/String;ZIILjava/lang/Object;)Lio/github/johnnycube/taloskmp/client/LogLine;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getSkippedBefore ()I
 	public final fun getText ()Ljava/lang/String;
@@ -193,11 +146,6 @@ public final class io/github/johnnycube/taloskmp/client/MachineStage : java/lang
 
 public final class io/github/johnnycube/taloskmp/client/MachineStatus {
 	public fun <init> (Lio/github/johnnycube/taloskmp/client/MachineStage;ZLjava/util/List;)V
-	public final fun component1 ()Lio/github/johnnycube/taloskmp/client/MachineStage;
-	public final fun component2 ()Z
-	public final fun component3 ()Ljava/util/List;
-	public final fun copy (Lio/github/johnnycube/taloskmp/client/MachineStage;ZLjava/util/List;)Lio/github/johnnycube/taloskmp/client/MachineStatus;
-	public static synthetic fun copy$default (Lio/github/johnnycube/taloskmp/client/MachineStatus;Lio/github/johnnycube/taloskmp/client/MachineStage;ZLjava/util/List;ILjava/lang/Object;)Lio/github/johnnycube/taloskmp/client/MachineStatus;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getReady ()Z
 	public final fun getStage ()Lio/github/johnnycube/taloskmp/client/MachineStage;
@@ -218,11 +166,6 @@ public final class io/github/johnnycube/taloskmp/client/MachineType : java/lang/
 
 public final class io/github/johnnycube/taloskmp/client/MemoryUsage {
 	public fun <init> (JJJ)V
-	public final fun component1 ()J
-	public final fun component2 ()J
-	public final fun component3 ()J
-	public final fun copy (JJJ)Lio/github/johnnycube/taloskmp/client/MemoryUsage;
-	public static synthetic fun copy$default (Lio/github/johnnycube/taloskmp/client/MemoryUsage;JJJILjava/lang/Object;)Lio/github/johnnycube/taloskmp/client/MemoryUsage;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getAvailableBytes ()J
 	public final fun getFreeBytes ()J
@@ -234,15 +177,6 @@ public final class io/github/johnnycube/taloskmp/client/MemoryUsage {
 
 public final class io/github/johnnycube/taloskmp/client/Mount {
 	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZZ)V
-	public final fun component1 ()Ljava/lang/String;
-	public final fun component2 ()Ljava/lang/String;
-	public final fun component3 ()Ljava/lang/String;
-	public final fun component4 ()Ljava/lang/String;
-	public final fun component5 ()Ljava/lang/String;
-	public final fun component6 ()Z
-	public final fun component7 ()Z
-	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZZ)Lio/github/johnnycube/taloskmp/client/Mount;
-	public static synthetic fun copy$default (Lio/github/johnnycube/taloskmp/client/Mount;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZZILjava/lang/Object;)Lio/github/johnnycube/taloskmp/client/Mount;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getEncrypted ()Z
 	public final fun getFilesystem ()Ljava/lang/String;
@@ -257,14 +191,6 @@ public final class io/github/johnnycube/taloskmp/client/Mount {
 
 public final class io/github/johnnycube/taloskmp/client/NetworkAddress {
 	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILio/github/johnnycube/taloskmp/client/AddressFamily;Lio/github/johnnycube/taloskmp/client/AddressScope;)V
-	public final fun component1 ()Ljava/lang/String;
-	public final fun component2 ()Ljava/lang/String;
-	public final fun component3 ()Ljava/lang/String;
-	public final fun component4 ()I
-	public final fun component5 ()Lio/github/johnnycube/taloskmp/client/AddressFamily;
-	public final fun component6 ()Lio/github/johnnycube/taloskmp/client/AddressScope;
-	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILio/github/johnnycube/taloskmp/client/AddressFamily;Lio/github/johnnycube/taloskmp/client/AddressScope;)Lio/github/johnnycube/taloskmp/client/NetworkAddress;
-	public static synthetic fun copy$default (Lio/github/johnnycube/taloskmp/client/NetworkAddress;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILio/github/johnnycube/taloskmp/client/AddressFamily;Lio/github/johnnycube/taloskmp/client/AddressScope;ILjava/lang/Object;)Lio/github/johnnycube/taloskmp/client/NetworkAddress;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getAddress ()Ljava/lang/String;
 	public final fun getFamily ()Lio/github/johnnycube/taloskmp/client/AddressFamily;
@@ -278,20 +204,6 @@ public final class io/github/johnnycube/taloskmp/client/NetworkAddress {
 
 public final class io/github/johnnycube/taloskmp/client/NetworkLink {
 	public fun <init> (Ljava/lang/String;ILjava/lang/String;ILjava/lang/String;Ljava/lang/String;ILio/github/johnnycube/taloskmp/client/LinkOperationalState;ZLjava/lang/Long;Ljava/lang/Integer;Ljava/lang/String;)V
-	public final fun component1 ()Ljava/lang/String;
-	public final fun component10 ()Ljava/lang/Long;
-	public final fun component11 ()Ljava/lang/Integer;
-	public final fun component12 ()Ljava/lang/String;
-	public final fun component2 ()I
-	public final fun component3 ()Ljava/lang/String;
-	public final fun component4 ()I
-	public final fun component5 ()Ljava/lang/String;
-	public final fun component6 ()Ljava/lang/String;
-	public final fun component7 ()I
-	public final fun component8 ()Lio/github/johnnycube/taloskmp/client/LinkOperationalState;
-	public final fun component9 ()Z
-	public final fun copy (Ljava/lang/String;ILjava/lang/String;ILjava/lang/String;Ljava/lang/String;ILio/github/johnnycube/taloskmp/client/LinkOperationalState;ZLjava/lang/Long;Ljava/lang/Integer;Ljava/lang/String;)Lio/github/johnnycube/taloskmp/client/NetworkLink;
-	public static synthetic fun copy$default (Lio/github/johnnycube/taloskmp/client/NetworkLink;Ljava/lang/String;ILjava/lang/String;ILjava/lang/String;Ljava/lang/String;ILio/github/johnnycube/taloskmp/client/LinkOperationalState;ZLjava/lang/Long;Ljava/lang/Integer;Ljava/lang/String;ILjava/lang/Object;)Lio/github/johnnycube/taloskmp/client/NetworkLink;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getAlias ()Ljava/lang/String;
 	public final fun getCarrier ()Z
@@ -318,20 +230,13 @@ public final class io/github/johnnycube/taloskmp/client/NotSentReason : java/lan
 }
 
 public final class io/github/johnnycube/taloskmp/client/ResourceMetadata {
-	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/time/Instant;Lkotlin/time/Instant;)V
-	public final fun component1 ()Ljava/lang/String;
-	public final fun component2 ()Ljava/lang/String;
-	public final fun component3 ()Ljava/lang/String;
-	public final fun component4 ()Ljava/lang/String;
-	public final fun component5 ()Ljava/lang/String;
-	public final fun component6 ()Ljava/lang/String;
-	public final fun component7 ()Lkotlin/time/Instant;
-	public final fun component8 ()Lkotlin/time/Instant;
-	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/time/Instant;Lkotlin/time/Instant;)Lio/github/johnnycube/taloskmp/client/ResourceMetadata;
-	public static synthetic fun copy$default (Lio/github/johnnycube/taloskmp/client/ResourceMetadata;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/time/Instant;Lkotlin/time/Instant;ILjava/lang/Object;)Lio/github/johnnycube/taloskmp/client/ResourceMetadata;
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/time/Instant;Lkotlin/time/Instant;Ljava/util/Map;Ljava/util/Map;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/time/Instant;Lkotlin/time/Instant;Ljava/util/Map;Ljava/util/Map;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAnnotations ()Ljava/util/Map;
 	public final fun getCreated ()Lkotlin/time/Instant;
 	public final fun getId ()Ljava/lang/String;
+	public final fun getLabels ()Ljava/util/Map;
 	public final fun getNamespace ()Ljava/lang/String;
 	public final fun getOwner ()Ljava/lang/String;
 	public final fun getPhase ()Ljava/lang/String;
@@ -353,13 +258,6 @@ public final class io/github/johnnycube/taloskmp/client/ServiceHealth : java/lan
 
 public final class io/github/johnnycube/taloskmp/client/ServiceStatus {
 	public fun <init> (Ljava/lang/String;Ljava/lang/String;Lio/github/johnnycube/taloskmp/client/ServiceHealth;Ljava/lang/String;Lkotlin/time/Instant;)V
-	public final fun component1 ()Ljava/lang/String;
-	public final fun component2 ()Ljava/lang/String;
-	public final fun component3 ()Lio/github/johnnycube/taloskmp/client/ServiceHealth;
-	public final fun component4 ()Ljava/lang/String;
-	public final fun component5 ()Lkotlin/time/Instant;
-	public final fun copy (Ljava/lang/String;Ljava/lang/String;Lio/github/johnnycube/taloskmp/client/ServiceHealth;Ljava/lang/String;Lkotlin/time/Instant;)Lio/github/johnnycube/taloskmp/client/ServiceStatus;
-	public static synthetic fun copy$default (Lio/github/johnnycube/taloskmp/client/ServiceStatus;Ljava/lang/String;Ljava/lang/String;Lio/github/johnnycube/taloskmp/client/ServiceHealth;Ljava/lang/String;Lkotlin/time/Instant;ILjava/lang/Object;)Lio/github/johnnycube/taloskmp/client/ServiceStatus;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getHealth ()Lio/github/johnnycube/taloskmp/client/ServiceHealth;
 	public final fun getHealthMessage ()Ljava/lang/String;
@@ -566,13 +464,6 @@ public final class io/github/johnnycube/taloskmp/client/TalosResource {
 
 public final class io/github/johnnycube/taloskmp/client/TalosVersion {
 	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
-	public final fun component1 ()Ljava/lang/String;
-	public final fun component2 ()Ljava/lang/String;
-	public final fun component3 ()Ljava/lang/String;
-	public final fun component4 ()Ljava/lang/String;
-	public final fun component5 ()Ljava/lang/String;
-	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lio/github/johnnycube/taloskmp/client/TalosVersion;
-	public static synthetic fun copy$default (Lio/github/johnnycube/taloskmp/client/TalosVersion;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lio/github/johnnycube/taloskmp/client/TalosVersion;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getArch ()Ljava/lang/String;
 	public final fun getOs ()Ljava/lang/String;
@@ -589,10 +480,6 @@ public abstract interface class io/github/johnnycube/taloskmp/client/TalosWriter
 
 public final class io/github/johnnycube/taloskmp/client/UnmetCondition {
 	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
-	public final fun component1 ()Ljava/lang/String;
-	public final fun component2 ()Ljava/lang/String;
-	public final fun copy (Ljava/lang/String;Ljava/lang/String;)Lio/github/johnnycube/taloskmp/client/UnmetCondition;
-	public static synthetic fun copy$default (Lio/github/johnnycube/taloskmp/client/UnmetCondition;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lio/github/johnnycube/taloskmp/client/UnmetCondition;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getName ()Ljava/lang/String;
 	public final fun getReason ()Ljava/lang/String;

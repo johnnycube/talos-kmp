@@ -1,5 +1,4 @@
 public final class io/github/johnnycube/taloskmp/config/TalosContext {
-	public synthetic fun <init> (Ljava/lang/String;Ljava/util/List;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
 	public fun <init> (Ljava/lang/String;Ljava/util/List;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lio/github/johnnycube/taloskmp/config/TalosSignIn;Ljava/lang/String;)V
 	public synthetic fun <init> (Ljava/lang/String;Ljava/util/List;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lio/github/johnnycube/taloskmp/config/TalosSignIn;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getCaPem ()Ljava/lang/String;
@@ -25,7 +24,6 @@ public final class io/github/johnnycube/taloskmp/config/TalosSignIn : java/lang/
 
 public final class io/github/johnnycube/taloskmp/config/Talosconfig {
 	public static final field Companion Lio/github/johnnycube/taloskmp/config/Talosconfig$Companion;
-	public static final field MAX_SIZE I
 	public fun <init> (Ljava/lang/String;Ljava/util/Map;)V
 	public final fun context (Ljava/lang/String;)Lio/github/johnnycube/taloskmp/config/TalosContext;
 	public static synthetic fun context$default (Lio/github/johnnycube/taloskmp/config/Talosconfig;Ljava/lang/String;ILjava/lang/Object;)Lio/github/johnnycube/taloskmp/config/TalosContext;
@@ -35,6 +33,7 @@ public final class io/github/johnnycube/taloskmp/config/Talosconfig {
 }
 
 public final class io/github/johnnycube/taloskmp/config/Talosconfig$Companion {
+	public final fun getMAX_SIZE ()I
 	public final fun parse (Ljava/lang/String;)Lio/github/johnnycube/taloskmp/config/Talosconfig;
 }
 

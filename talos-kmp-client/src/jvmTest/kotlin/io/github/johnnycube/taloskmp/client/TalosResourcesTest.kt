@@ -49,6 +49,33 @@ class TalosResourcesTest {
     @AfterTest
     fun stop() = apid.close()
 
+    @Test
+    fun `the labels and annotations of a resource are in its metadata`() = runBlocking<Unit> {
+        val labels = mapOf("talos.dev/volume" to "EPHEMERAL", "empty" to "")
+        val annotations = mapOf("note" to "two\nlines")
+        val plain = FakeCosiState.resource("runtime", "Volumes.block.talos.dev", "b", ByteArray(0))
+        val labelled = plain.copy(metadata = plain.metadata!!.copy(id = "a", labels = labels, annotations = annotations))
+        apid.cosi(FakeCosiState(listOf(labelled, plain)))
+        client().use { talos ->
+            val (first, second) = talos.resources("runtime", "Volumes.block.talos.dev").map { it.metadata }
+            assertEquals(listOf(labels, annotations), listOf(first.labels, first.annotations))
+            assertEquals(listOf(emptyMap(), emptyMap<String, String>()), listOf(second.labels, second.annotations))
+            assertEquals(labels, talos.resource("runtime", "Volumes.block.talos.dev", "a").metadata.labels)
+        }
+    }
+
+    @Test
+    fun `labels are field 10 of the COSI metadata and annotations field 11`() {
+        // The bytes as cosi-project/runtime v1.12.0 and v1.16.3 write them, finalizers (9) before them: FakeApid
+        // encodes with the same files the client decodes with, so it cannot see a wrong number.
+        fun field(number: Int, value: ByteArray) = byteArrayOf((number shl 3 or 2).toByte(), value.size.toByte()) + value
+
+        fun entry(key: String, value: String) = field(1, key.toByteArray()) + field(2, value.toByteArray())
+        val bytes = field(3, "x".toByteArray()) + field(9, "f".toByteArray()) + field(10, entry("l", "1")) + field(11, entry("a", "2"))
+        val metadata = cosi.resource.Metadata.ADAPTER.decode(bytes)
+        assertEquals(listOf("x", mapOf("l" to "1"), mapOf("a" to "2")), listOf(metadata.id, metadata.labels, metadata.annotations))
+    }
+
     private fun serve(vararg resources: cosi.resource.Resource, known: Set<String> = emptySet(), sensitive: Set<String> = emptySet()) =
         apid.cosi(FakeCosiState(resources.toList(), known, sensitive))
 

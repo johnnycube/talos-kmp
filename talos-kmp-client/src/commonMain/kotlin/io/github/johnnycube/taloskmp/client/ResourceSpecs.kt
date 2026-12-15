@@ -111,6 +111,8 @@ internal fun Resource.toTalosResource(): TalosResource {
             phase = metadata?.phase.orEmpty(),
             created = metadata?.created?.toTimeOrNull(),
             updated = metadata?.updated?.toTimeOrNull(),
+            labels = metadata?.labels.orEmpty(),
+            annotations = metadata?.annotations.orEmpty(),
         ),
         protoSpec = spec?.proto_spec?.toByteArray() ?: ByteArray(0),
         yamlSpec = spec?.yaml_spec.orEmpty(),

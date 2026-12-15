@@ -8,7 +8,7 @@ import kotlin.time.Instant
  *
  * Every text is what the node reports, unchecked: untrusted text, see "Text from a node" at [TalosClient].
  */
-public data class Disk(
+public class Disk(
     /** The resource id, the kernel's name of the disk: `sda`, `nvme0n1`, `vda`. */
     public val id: String,
     /** The device path, for example `/dev/sda`. */
@@ -28,7 +28,38 @@ public data class Disk(
      * 1.12 and 1.13, and also from 1.14 for a disk that does not report one.
      */
     public val firmwareVersion: String?,
-)
+) {
+    override fun equals(other: Any?): Boolean = other is Disk &&
+        other.id == id &&
+        other.devPath == devPath &&
+        other.sizeBytes == sizeBytes &&
+        other.model == model &&
+        other.serial == serial &&
+        other.wwid == wwid &&
+        other.transport == transport &&
+        other.readOnly == readOnly &&
+        other.rotational == rotational &&
+        other.cdrom == cdrom &&
+        other.firmwareVersion == firmwareVersion
+
+    override fun hashCode(): Int = hashOf(
+        id,
+        devPath,
+        sizeBytes,
+        model,
+        serial,
+        wwid,
+        transport,
+        readOnly,
+        rotational,
+        cdrom,
+        firmwareVersion,
+    )
+
+    override fun toString(): String =
+        "Disk(id=$id, devPath=$devPath, sizeBytes=$sizeBytes, model=$model, serial=$serial, wwid=$wwid, transport=$transport, " +
+            "readOnly=$readOnly, rotational=$rotational, cdrom=$cdrom, firmwareVersion=$firmwareVersion)"
+}
 
 /** The operational state of a network link (RFC 2863), as the kernel reports it. */
 public enum class LinkOperationalState {
@@ -48,7 +79,7 @@ public enum class LinkOperationalState {
  *
  * Every text is what the node reports, unchecked: untrusted text, see "Text from a node" at [TalosClient].
  */
-public data class NetworkLink(
+public class NetworkLink(
     /** The resource id, the link's name: `eth0`, `lo`, `bond0`. */
     public val id: String,
     /** The kernel's index of the link, what [NetworkAddress.linkIndex] and [masterIndex] refer to. */
@@ -74,7 +105,41 @@ public data class NetworkLink(
     public val masterIndex: Int?,
     /** The kernel driver, for example `virtio_net`; empty for a virtual link. */
     public val driver: String,
-)
+) {
+    override fun equals(other: Any?): Boolean = other is NetworkLink &&
+        other.id == id &&
+        other.index == index &&
+        other.alias == alias &&
+        other.hardwareType == hardwareType &&
+        other.kind == kind &&
+        other.hardwareAddress == hardwareAddress &&
+        other.mtu == mtu &&
+        other.operationalState == operationalState &&
+        other.carrier == carrier &&
+        other.speedMegabits == speedMegabits &&
+        other.masterIndex == masterIndex &&
+        other.driver == driver
+
+    override fun hashCode(): Int = hashOf(
+        id,
+        index,
+        alias,
+        hardwareType,
+        kind,
+        hardwareAddress,
+        mtu,
+        operationalState,
+        carrier,
+        speedMegabits,
+        masterIndex,
+        driver,
+    )
+
+    override fun toString(): String =
+        "NetworkLink(id=$id, index=$index, alias=$alias, hardwareType=$hardwareType, kind=$kind, " +
+            "hardwareAddress=$hardwareAddress, mtu=$mtu, operationalState=$operationalState, carrier=$carrier, " +
+            "speedMegabits=$speedMegabits, masterIndex=$masterIndex, driver=$driver)"
+}
 
 /** The address family of a [NetworkAddress]. */
 public enum class AddressFamily { IPV4, IPV6, UNKNOWN }
@@ -100,7 +165,7 @@ public enum class AddressScope {
  *
  * Every text is what the node reports, unchecked: untrusted text, see "Text from a node" at [TalosClient].
  */
-public data class NetworkAddress(
+public class NetworkAddress(
     /** The resource id: the link and the address, `eth0/10.5.0.2/24`. */
     public val id: String,
     /** The address with its prefix length, `10.5.0.2/24` or `fd00::2/64`; empty when the node sent none. */
@@ -111,7 +176,20 @@ public data class NetworkAddress(
     public val linkIndex: Int,
     public val family: AddressFamily,
     public val scope: AddressScope,
-)
+) {
+    override fun equals(other: Any?): Boolean = other is NetworkAddress &&
+        other.id == id &&
+        other.address == address &&
+        other.linkName == linkName &&
+        other.linkIndex == linkIndex &&
+        other.family == family &&
+        other.scope == scope
+
+    override fun hashCode(): Int = hashOf(id, address, linkName, linkIndex, family, scope)
+
+    override fun toString(): String =
+        "NetworkAddress(id=$id, address=$address, linkName=$linkName, linkIndex=$linkIndex, family=$family, scope=$scope)"
+}
 
 /**
  * A mount of a node, from its `MountStatuses.block.talos.dev` resource (`talosctl get mountstatus`): the volumes
@@ -119,7 +197,7 @@ public data class NetworkAddress(
  *
  * Every text is what the node reports, unchecked: untrusted text, see "Text from a node" at [TalosClient].
  */
-public data class Mount(
+public class Mount(
     /** The resource id: the volume, `EPHEMERAL`, or a directory Talos binds, `/var/lib/kubelet`. */
     public val id: String,
     /** The device or directory mounted; empty when there is none, as for every mount of a node in docker. */
@@ -137,14 +215,29 @@ public data class Mount(
     public val readOnly: Boolean,
     /** Whether the volume is encrypted (LUKS2). */
     public val encrypted: Boolean,
-)
+) {
+    override fun equals(other: Any?): Boolean = other is Mount &&
+        other.id == id &&
+        other.source == source &&
+        other.target == target &&
+        other.filesystem == filesystem &&
+        other.volumeId == volumeId &&
+        other.readOnly == readOnly &&
+        other.encrypted == encrypted
+
+    override fun hashCode(): Int = hashOf(id, source, target, filesystem, volumeId, readOnly, encrypted)
+
+    override fun toString(): String =
+        "Mount(id=$id, source=$source, target=$target, filesystem=$filesystem, volumeId=$volumeId, readOnly=$readOnly, " +
+            "encrypted=$encrypted)"
+}
 
 /**
  * The metadata of any resource, as `talosctl get -o yaml` shows it under `metadata`.
  *
  * Every text is what the node reports, unchecked: untrusted text, see "Text from a node" at [TalosClient].
  */
-public data class ResourceMetadata(
+public class ResourceMetadata(
     public val namespace: String,
     /** The full type, for example `Disks.block.talos.dev`. */
     public val type: String,
@@ -162,7 +255,30 @@ public data class ResourceMetadata(
      * or before the Unix epoch.
      */
     public val updated: Instant?,
-)
+    /** The labels (`talosctl get -o yaml` shows them); empty when there are none. */
+    public val labels: Map<String, String> = emptyMap(),
+    /** The annotations; empty when there are none. */
+    public val annotations: Map<String, String> = emptyMap(),
+) {
+    override fun equals(other: Any?): Boolean = other is ResourceMetadata &&
+        other.namespace == namespace &&
+        other.type == type &&
+        other.id == id &&
+        other.version == version &&
+        other.owner == owner &&
+        other.phase == phase &&
+        other.created == created &&
+        other.updated == updated &&
+        other.labels == labels &&
+        other.annotations == annotations
+
+    override fun hashCode(): Int =
+        hashOf(namespace, type, id, version, owner, phase, created, updated, labels, annotations)
+
+    override fun toString(): String =
+        "ResourceMetadata(namespace=$namespace, type=$type, id=$id, version=$version, owner=$owner, phase=$phase, " +
+            "created=$created, updated=$updated, labels=$labels, annotations=$annotations)"
+}
 
 /**
  * Any resource, as [TalosClient.resource] and [TalosClient.resources] return it: the metadata and the spec as the

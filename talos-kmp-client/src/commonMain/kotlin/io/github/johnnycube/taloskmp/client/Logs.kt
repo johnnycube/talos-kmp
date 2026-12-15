@@ -6,7 +6,7 @@ package io.github.johnnycube.taloskmp.client
  * The text is what the node sent, decoded as UTF-8; bytes that are not UTF-8 become U+FFFD. It is not cleaned: a
  * service may log ANSI escapes and control characters.
  */
-public data class LogLine(
+public class LogLine(
     public val text: String,
     /** The line was longer than [LogLimits.maxLineBytes]: [text] is its beginning, the rest is gone. */
     public val truncated: Boolean = false,
@@ -15,7 +15,16 @@ public data class LogLine(
      * [LogLimits.maxBufferedBytes]. Zero when nothing is missing.
      */
     public val skippedBefore: Int = 0,
-)
+) {
+    override fun equals(other: Any?): Boolean = other is LogLine &&
+        other.text == text &&
+        other.truncated == truncated &&
+        other.skippedBefore == skippedBefore
+
+    override fun hashCode(): Int = hashOf(text, truncated, skippedBefore)
+
+    override fun toString(): String = "LogLine(text=$text, truncated=$truncated, skippedBefore=$skippedBefore)"
+}
 
 /**
  * Where a log lives on a node, what `talosctl logs --namespace` selects. Not public yet: it comes back together with
@@ -65,13 +74,13 @@ public class LogLimits(
 
     public companion object {
         /** 16 KiB, the longest line the CRI writes to a container log. */
-        public const val DEFAULT_MAX_LINE_BYTES: Int = 16 * 1024
+        public val DEFAULT_MAX_LINE_BYTES: Int = 16 * 1024
 
         /**
          * 4 MiB. A node keeps about 1 MiB of one service log; with what a waiting line counts on top of its text
          * that fits unless the lines are shorter than about 20 bytes on average.
          */
-        public const val DEFAULT_MAX_BUFFERED_BYTES: Int = 4 * 1024 * 1024
+        public val DEFAULT_MAX_BUFFERED_BYTES: Int = 4 * 1024 * 1024
 
         /** What a waiting line counts on top of its text, so that a flood of empty lines is bounded too. */
         internal const val LINE_OVERHEAD_BYTES: Int = 64
@@ -81,6 +90,8 @@ public class LogLimits(
 
         /** The largest [maxLineBytes]. A line is held whole while it is read. */
         internal const val MAX_LINE_BYTES: Int = 1024 * 1024
+
+        // Below the two it is made of: they have to be initialized first.
 
         /** The defaults. */
         public val DEFAULT: LogLimits = LogLimits()

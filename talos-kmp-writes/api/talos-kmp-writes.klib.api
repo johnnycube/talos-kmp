@@ -67,9 +67,6 @@ final class io.github.johnnycube.taloskmp.client/WriteAccepted { // io.github.jo
     final val actorId // io.github.johnnycube.taloskmp.client/WriteAccepted.actorId|{}actorId[0]
         final fun <get-actorId>(): kotlin/String // io.github.johnnycube.taloskmp.client/WriteAccepted.actorId.<get-actorId>|<get-actorId>(){}[0]
 
-    final fun component1(): kotlin/String // io.github.johnnycube.taloskmp.client/WriteAccepted.component1|component1(){}[0]
-    final fun component2(): kotlin/String // io.github.johnnycube.taloskmp.client/WriteAccepted.component2|component2(){}[0]
-    final fun copy(kotlin/String = ..., kotlin/String = ...): io.github.johnnycube.taloskmp.client/WriteAccepted // io.github.johnnycube.taloskmp.client/WriteAccepted.copy|copy(kotlin.String;kotlin.String){}[0]
     final fun equals(kotlin/Any?): kotlin/Boolean // io.github.johnnycube.taloskmp.client/WriteAccepted.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // io.github.johnnycube.taloskmp.client/WriteAccepted.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // io.github.johnnycube.taloskmp.client/WriteAccepted.toString|toString(){}[0]
