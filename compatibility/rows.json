@@ -8,6 +8,7 @@
     {"label": "0.3.1", "cells": {"1.12": "expected (8)", "1.13": "expected (8)", "1.14": "expected (8)"}},
     {"label": "0.4.0", "cells": {"1.12": "expected (8)", "1.13": "expected (8)", "1.14": "expected (8)"}},
     {"label": "0.4.1", "version": "0.4.1", "minors": ["1.12", "1.13", "1.14"], "note": "7"},
+    {"label": "0.4.2", "version": "0.4.2", "minors": ["1.12", "1.13", "1.14"], "note": "10"},
     {"label": "next (`main`)", "cells": {"1.12": "expected (9)", "1.13": "expected (9)", "1.14": "expected (9)"}}
   ]
 }

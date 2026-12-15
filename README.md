@@ -114,7 +114,7 @@ The KDoc of `TalosClient` has the details.
 
 ```kotlin
 // build.gradle.kts of the one module that writes
-implementation("io.github.johnnycube:talos-kmp-writes:0.4.1")
+implementation("io.github.johnnycube:talos-kmp-writes:0.4.2")
 kotlin { compilerOptions { optIn.add("io.github.johnnycube.taloskmp.writes.TalosWriteApi") } }
 ```
 
@@ -298,9 +298,15 @@ close and is then closed outright. On Android this is not checked here; the chec
 
 ## Status
 
-Version 0.4.1 (tag `v0.4.1`), not published to a Maven repository: consume it as an included build. The API may
+Version 0.4.2 (tag `v0.4.2`), not published to a Maven repository: consume it as an included build. The API may
 change in any 0.x release; `api/` in each module records it. Tested against Talos 1.12 to 1.14, see
-[docs/COMPATIBILITY.md](docs/COMPATIBILITY.md); the run of 0.4.1 was made on a development machine, not on GitHub.
+[docs/COMPATIBILITY.md](docs/COMPATIBILITY.md); the run of 0.4.2 was made on a development machine, not on GitHub.
+
+0.4.2, notes in [docs/releases/v0.4.2.md](docs/releases/v0.4.2.md), the API unchanged:
+
+- The mount filesystems `nfs` and `tmpfs` of Talos 1.15 have their names in `Mount.filesystem`; before, "8" and "9".
+- The P-384 keys of clusters made with Talos 1.15 are covered by tests; the library needed no change for them. 1.15 has
+  prereleases only and is not supported yet.
 
 0.4.1, notes in [docs/releases/v0.4.1.md](docs/releases/v0.4.1.md), the API unchanged:
 
@@ -457,9 +463,9 @@ Tested:
   nothing in the log, when `TALOS_KMP_IT_TALOSCONFIG` names a talosconfig; reported as skipped otherwise, so the
   build skips it. The workflow `compatibility.yml` runs it against a docker cluster of each of the three newest Talos
   minors, weekly and on changes to `main`; `docs/COMPATIBILITY.md` says where to see the latest result. For 0.2.0
-  (on GitHub) and for 0.4.1 (on a development machine, GitHub Actions not running) every test passed on Talos 1.12, 1.13
-  and 1.14; the result files are in `docs/compatibility/0.2.0/` and `docs/compatibility/0.4.1/`. It also passed on
-  v1.15.0-rc.0, a prerelease: a preview of 1.15, which is not supported yet.
+  (on GitHub) and for 0.4.1 and 0.4.2 (on a development machine, GitHub Actions not running) every test passed on Talos
+  1.12, 1.13 and 1.14; the result files are in `docs/compatibility/<version>/`. Before 0.4.2 it also passed on
+  v1.15.0-rc.0, a prerelease: a preview of 1.15, which is not supported yet (`docs/COMPATIBILITY.md`, note 10).
 - iOS: compiled. There is no iOS transport yet (Wire's gRPC client has no HTTP/2 engine there): `GrpcTalosClient`
   works with a `GrpcClient` the consumer provides.
 
