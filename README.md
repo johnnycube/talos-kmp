@@ -275,13 +275,13 @@ a request nor the client certificate. A SOCKS proxy the selector names is follow
 credentials or refuses the tunnel makes the endpoint `Unavailable`, with nothing sent.
 
 Talos up to 1.14 makes its CA and every certificate with Ed25519, which Android's platform TLS (Conscrypt) does not
-offer: the handshake fails there. Talos 1.15 makes new CAs with ECDSA on P-384, and the certificates follow the CA; a
-cluster that is upgraded keeps its Ed25519 CA. Both work here. A cluster made with `--with-pqc` (ML-DSA, new in 1.15 and
-off by default) does not: its client key is refused as an unsupported algorithm. The JVM transport therefore runs TLS 1.3 through Bouncy Castle's JSSE on every JVM, desktop and Android.
-With a PEM identity Bouncy Castle's provider does the crypto too; with a platform key the platform providers do it
-(they have Ed25519 and X25519 on desktop JDKs and Android 13 and later), so the key's own provider signs.
-Certificates are always parsed by Bouncy Castle: its JSSE matches certificates by the key's algorithm name, and the
-JDK calls Ed25519 keys "EdDSA".
+offer: the handshake fails there. The JVM transport therefore runs TLS 1.3 through Bouncy Castle's JSSE on every JVM,
+desktop and Android. Talos 1.15 makes new CAs with ECDSA on P-384, and the certificates follow the CA; a cluster that
+is upgraded keeps its Ed25519 CA. Both work. The ML-DSA keys of a cluster made with `--with-pqc` (new in 1.15, off by
+default) do not: such a client key is refused as an unsupported algorithm. With a PEM identity Bouncy Castle's
+provider does the crypto too; with a platform key the platform providers do it (they have Ed25519 and X25519 on
+desktop JDKs and Android 13 and later), so the key's own provider signs. Certificates are always parsed by Bouncy
+Castle: its JSSE matches certificates by the key's algorithm name, and the JDK calls Ed25519 keys "EdDSA".
 
 TLS 1.3 is the only version the client offers and accepts, with the three TLS 1.3 cipher suites of Go's TLS, which
 apid uses. A server that does not speak TLS 1.3 (something in front of apid that speaks only TLS 1.2, for example)
@@ -435,18 +435,19 @@ were members of `TalosClient`:
 Tested:
 
 - JVM: config parsing; the client against a local HTTP/2 gRPC server with an Ed25519 CA and required client
-  certificates, and once with the ECDSA P-384 CA of Talos 1.15 (unary and streaming calls, the `node` metadata, failover, deadlines, gRPC errors, a server outside
-  the CA, a client from another CA, a platform-held ECDSA key, an endpoint that is silent in TLS, the connections
-  closed with the client, each with a TLS close_notify and without a warning in the log; TLS 1.3 alone in the
-  ClientHello, a server that speaks only TLS 1.2 refused, Bouncy Castle's and the JDK's; a certificate that does not
-  name the endpoint, for calls, streams and writes; a call through a CONNECT proxy and a refused tunnel); log streams against the same server (chunks cut inside a line and inside a character, an
-  ending, a failing and a breaking stream, cancellation, a stalled collector, a quiet stream beyond the call
-  timeout, the limit of streams, more than that many streams given up one after the other); the resource calls
-  against the same server answering COSI as apid does (each typed resource in the shapes of Talos 1.12 to 1.14, enum
-  values newer than the protocol files, an unknown type, a missing resource, a refused type); the writes against the
-  same server answering them as Talos does by role and in container mode (the request of each, the roles, a timeout,
-  a call that breaks after the request, statuses that leave the outcome unknown, an unreachable endpoint, an
-  upgrade slower than the call timeout).
+  certificates, and once with the ECDSA P-384 CA of Talos 1.15 (unary and streaming calls, the `node` metadata,
+  failover, deadlines, gRPC errors, a server outside the CA, a client from another CA, a platform-held ECDSA key, an
+  endpoint that is silent in TLS, the connections closed with the client, each with a TLS close_notify and without a
+  warning in the log; TLS 1.3 alone in the ClientHello, a server that speaks only TLS 1.2 refused, Bouncy Castle's and
+  the JDK's; a certificate that does not name the endpoint, for calls, streams and writes; a call through a CONNECT
+  proxy and a refused tunnel); log streams against the same server (chunks cut inside a line and inside a character,
+  an ending, a failing and a breaking stream, cancellation, a stalled collector, a quiet stream beyond the call
+  timeout, the limit of streams, more than that many streams given up one after the other); the resource calls against
+  the same server answering COSI as apid does (each typed resource in the shapes of Talos 1.12 to 1.14, enum values
+  newer than the protocol files, an unknown type, a missing resource, a refused type); the writes against the same
+  server answering them as Talos does by role and in container mode (the request of each, the roles, a timeout, a call
+  that breaks after the request, statuses that leave the outcome unknown, an unreachable endpoint, an upgrade slower
+  than the call timeout).
 - Android emulator (API 37), by hand: Bouncy Castle's JSSE completes TLS 1.3 with h2 against a Talos v1.14.7 node, where
   the platform TLS fails.
 - Live: `LiveTalosTest` runs every call against every node of a real cluster, one test per call (a write only

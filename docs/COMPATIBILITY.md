@@ -37,9 +37,10 @@ had, and the rows of 0.3.0, 0.3.1 and 0.4.0, which the table did not have before
 
 The three numbered columns are the three newest Talos minors: the window talos-kmp tests, decided by the owner on 7
 December 2026. A minor that leaves the window keeps its column, closed, so the rows of the versions tested on it keep
-their results (see "Moving the window"). Older versions are outside the tested range; nothing is promised for them. 1.14 is the
-newest minor released (release tags of the upstream repository, 15 December 2026); the vendored protocol files are
-v1.14.7. The workflow warns when a newer minor is released. 1.15 has prereleases only and is a preview, see below.
+their results (see "Moving the window"). Older versions are outside the tested range; nothing is promised for them.
+1.14 is the newest minor released (release tags of the upstream repository, 15 December 2026); the vendored protocol
+files are v1.14.7. The workflow warns when a newer minor is released. 1.15 has prereleases only and is a preview, see
+below.
 
 ### Runs since the last release
 
@@ -331,14 +332,14 @@ What the library asks of a Talos machine. Since when Talos has each call or reso
 
 **The upgrade call.** `machine.MachineService/Upgrade` is the only upgrade call of v1.12. v1.13 added the
 `LifecycleService` (`api/machine/lifecycle.proto`, the same in v1.13.13 and v1.14.7) and marked
-`MachineService/Upgrade` deprecated, with its removal announced for v1.18. Both are in v1.13, v1.14 and v1.15.0-rc.0, and the old
-one works there: its handler is unchanged. The two are not the same operation. `MachineService/Upgrade` does the
-whole upgrade on the node: it pulls and checks the image, checks etcd's health and members on a control plane node
-and takes the upgrade lock in etcd, then cordons and drains the Kubernetes node, installs and reboots.
+`MachineService/Upgrade` deprecated, with its removal announced for v1.18. Both are in v1.13, v1.14 and v1.15.0-rc.0,
+and the old one works there: its handler is unchanged. The two are not the same operation. `MachineService/Upgrade`
+does the whole upgrade on the node: it pulls and checks the image, checks etcd's health and members on a control plane
+node and takes the upgrade lock in etcd, then cordons and drains the Kubernetes node, installs and reboots.
 `LifecycleService/Upgrade` (a server stream of progress messages, `os:admin`) only installs an image that is already
 pulled; `talosctl upgrade` of v1.13 and v1.14 pulls it first (`ImageService/Pull`), drains the node through the
-Kubernetes API itself, and calls `MachineService/Reboot` afterwards, and nothing on that path checks etcd. The
-library uses `MachineService/Upgrade` on every supported minor. Before the window reaches v1.18 it needs the
+Kubernetes API itself, and calls `MachineService/Reboot` afterwards, and nothing on that path checks etcd. The library
+uses `MachineService/Upgrade` on every supported minor. Before the window reaches v1.18 it needs the
 `LifecycleService` path, with the client doing those steps; see `docs/ROADMAP.md`. `ImageList` and `ImagePull` carry
 the same deprecation; the library does not use them.
 

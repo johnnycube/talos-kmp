@@ -19,8 +19,8 @@ The resource specs are vendored at the newest Talos minor and read from every su
 working as long as Talos only adds fields and enum values, which it did between 1.12 and 1.14 for the specs the client
 decodes: `DiskSpec.firmware_version` is new in 1.14, the filesystem types `virtiofs` (1.13) and `btrfs` (1.14) are
 new; every other field the client reads has the same number and type in v1.12.12, v1.13.13, v1.14.7 and v1.15.0-rc.0.
-1.15 also adds the filesystem types `nfs` (8) and `tmpfs` (9): the client names them itself (`ResourceSpecs.kt`) until the
-files here are updated.
+1.15 also adds the filesystem types `nfs` (8) and `tmpfs` (9): the client names them itself (`ResourceSpecs.kt`) until
+the files here are updated.
 
 To update: copy the same files from the new tag, run `./gradlew build`, and review the change of
 `talos-kmp-api/api/` (the generated public API).
