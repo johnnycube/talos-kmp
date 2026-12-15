@@ -22,6 +22,7 @@ DIR/timeline.log has what was seen from outside, with times: QEMU's reset, shutd
 kernel that runs, asked every second with `talosctl`. A reboot by kexec gives a new boot id and no reset.
 DIR holds the machine's keys: it is made for you alone (mode 0700) and deleted by destroy.
 """
+import base64
 import datetime
 import hashlib
 import json
@@ -48,7 +49,11 @@ PINS = {
     "talosctl-linux-amd64": "cb13f4841d9c41763bf5e95a8a069bfac5d5e914bb99d4d0f3d53ce3b63a7ece",
 }
 GUEST = "10.0.2.15"  # the address QEMU's user network gives its one guest
+LINK = "enp0s2"  # its name on the q35 machine with the devices below
 LIFETIME = "4h"
+# No discovery service outside: its endpoint leads nowhere, and the machine is the one member it knows. The address, route
+# and resolver are those of QEMU's user network, whose DHCP server names no gateway once it is cut off; without one Talos
+# is never ready.
 PATCH = """\
 apiVersion: v1alpha1
 kind: HostnameConfig
@@ -62,7 +67,20 @@ enabled: false
 apiVersion: v1alpha1
 kind: DiscoveryServiceConfig
 name: default
-$patch: delete
+endpoint: https://127.0.0.1:1/
+---
+apiVersion: v1alpha1
+kind: LinkConfig
+name: {link}
+addresses:
+  - address: {guest}/24
+routes:
+  - gateway: 10.0.2.2
+---
+apiVersion: v1alpha1
+kind: ResolverConfig
+nameservers:
+  - address: 10.0.2.3
 ---
 apiVersion: v1alpha1
 kind: UnattendedInstallConfig
@@ -149,7 +167,8 @@ class Vm:
             fail("it runs already")
         for name in ("qemu.pid", "qmp.sock"):
             (self.dir / name).unlink(missing_ok=True)
-        net = f"user,id=n0,hostfwd=tcp:127.0.0.1:{self.state['port']}-:50000" + (",restrict=on" if cut_off else "")
+        (self.dir / "run.properties").unlink(missing_ok=True)
+        net = f"user,id=n0,ipv6=off,hostfwd=tcp:127.0.0.1:{self.state['port']}-:50000" + (",restrict=on" if cut_off else "")
         unit = f"{self.state['hostname']}-{secrets.token_hex(3)}"
         command = [
             "systemd-run", "--user", "--scope", "--quiet", "--collect", f"--unit={unit}",
@@ -205,7 +224,7 @@ class Vm:
         subprocess.run(["qemu-img", "convert", "-O", "qcow2", str(raw), str(self.dir / "disk.qcow2")], check=True)
         raw.unlink()
         subprocess.run(["qemu-img", "resize", "-q", str(self.dir / "disk.qcow2"), "12G"], check=True)
-        (self.dir / "patch.yaml").write_text(PATCH.format(hostname=hostname))
+        (self.dir / "patch.yaml").write_text(PATCH.format(hostname=hostname, guest=GUEST, link=LINK))
         made = self.talosctl("gen", "config", hostname, f"https://{GUEST}:6443", "--additional-sans", "127.0.0.1",
                              "--with-docs=false", "--with-examples=false", "--config-patch", f"@{self.dir / 'patch.yaml'}",
                              "--output-types", "controlplane,talosconfig", "-o", str(self.dir / "config"), node=False)
@@ -231,16 +250,12 @@ class Vm:
             made = self.talosctl("config", "new", str(self.dir / role), "--roles", f"os:{role}")
             if made.returncode:
                 fail(f"no {role} talosconfig: {made.stderr.strip()}")
+        self.name_contexts()
         self.write_run()
         print(f"{hostname} runs on 127.0.0.1:{self.state['port']}, see {self.dir / 'run.properties'}")
 
-    def write_run(self):
-        """What the guard compares the machine with: made here, not asked from the machine."""
-        text = (self.dir / "talosconfig").read_text()
-        ca = re.search(r"^\s+ca: (\S+)$", text, re.M).group(1)
-        pem = __import__("base64").b64decode(ca).decode()
-        fingerprint = hashlib.sha256(ssl.PEM_cert_to_DER_cert(pem)).hexdigest()
-        # The contexts name the forwarded port and the machine's own loopback, and nothing else.
+    def name_contexts(self):
+        """The talosconfigs name the forwarded port and the machine's own loopback, and nothing else."""
         for name in ("talosconfig", "reader", "operator"):
             path = self.dir / name
             for what, value in (("endpoint", f"127.0.0.1:{self.state['port']}"), ("node", "127.0.0.1")):
@@ -248,9 +263,14 @@ class Vm:
                 if done.returncode:
                     fail(f"{name}: {done.stderr.strip()}")
             path.chmod(0o600)
+
+    def write_run(self):
+        """What the guard compares the machine with: made here, not asked from the machine. Only while it is cut off."""
+        ca = re.search(r"^\s+ca: (\S+)$", (self.dir / "talosconfig").read_text(), re.M).group(1)
+        fingerprint = hashlib.sha256(ssl.PEM_cert_to_DER_cert(base64.b64decode(ca).decode())).hexdigest()
         part = self.dir / "run.part"
         part.write_text(f"hostname={self.state['hostname']}\nuuid={self.state['uuid']}\ncaSha256={fingerprint}\n"
-                        f"port={self.state['port']}\nguestAddress={GUEST}\ntalos={TALOS}\n")
+                        f"port={self.state['port']}\nguestAddress={GUEST}\ntalos={TALOS}\nrestrict=on\npid={self.pid()}\n")
         part.rename(self.dir / "run.properties")
 
     def machine_status(self):
@@ -260,7 +280,9 @@ class Vm:
     def wait(self, seconds):
         def ready():
             status = self.machine_status()
-            return status and status["stage"] == "running" and status["status"]["ready"]
+            # Talos says ready for some seconds before it knows its static pods, so those are asked as well.
+            pods = self.talosctl("get", "staticpodstatus", timeout=10).stdout.split().count("True")
+            return status and status["stage"] == "running" and status["status"]["ready"] and pods == 3
         self.until("running and ready", seconds, ready)
 
     def pods_run(self):
@@ -354,6 +376,7 @@ def main(arguments):
     vm.need()
     if command == "start":
         vm.boot(cut_off=True)
+        vm.write_run()
     elif command == "wait":
         vm.wait(600)
     elif command == "status":
