@@ -14,12 +14,14 @@ A cell has one of three states:
 
 ## Matrix
 
+<!-- compatibility matrix: begin -->
 | talos-kmp | older | 1.12 | 1.13 | 1.14 |
 | --- | --- | --- | --- | --- |
 | 0.1.0 | not supported | expected (?) | expected (?) | expected (1) |
 | 0.1.1 | not supported | expected (?) | expected (?) | expected (2) |
 | 0.2.0 | not supported | tested (3) | tested (3) | tested (3) |
 | next (`main`) | not supported | expected (?) (4, 5, 6) | expected (?) (4, 5, 6) | expected (4, 5, 6) |
+<!-- compatibility matrix: end -->
 
 The row of 0.2.0 is the first with "tested" cells: a run of the test matrix on GitHub, with its result files
 committed (3). The cells of 0.1.0 and 0.1.1 have no recorded run.

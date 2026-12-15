@@ -151,3 +151,36 @@ val checkCompatibilityDoc = tasks.register<CheckCompatibilityDoc>("checkCompatib
 tasks.named("check") {
     dependsOn(checkCompatibilityDoc)
 }
+
+// The matrix in docs/COMPATIBILITY.md is generated from the result files committed for each release (see the header
+// of compatibility/matrix.py). The check runs the script with --check and the scripts' own tests; both need python3,
+// the standard library only. After a new result file: `python3 compatibility/matrix.py`, then commit the rewrite.
+val checkCompatibilityMatrix = tasks.register<Exec>("checkCompatibilityMatrix") {
+    group = LifecycleBasePlugin.VERIFICATION_GROUP
+    description = "Checks that the matrix of docs/COMPATIBILITY.md is what the committed result files give."
+    inputs.files(
+        "compatibility/matrix.py",
+        "compatibility/rows.json",
+        "compatibility/versions.json",
+        "docs/COMPATIBILITY.md",
+    )
+    inputs.dir("docs/compatibility")
+    outputs.file(layout.buildDirectory.file("reports/compatibility/matrix.txt"))
+    workingDir = rootDir
+    commandLine("python3", "-B", "compatibility/matrix.py", "--check")
+    doLast { layout.buildDirectory.file("reports/compatibility/matrix.txt").get().asFile.writeText("ok\n") }
+}
+
+val testCompatibilityScripts = tasks.register<Exec>("testCompatibilityScripts") {
+    group = LifecycleBasePlugin.VERIFICATION_GROUP
+    description = "Runs the self-test of compatibility/matrix.py and compatibility/results.py."
+    inputs.files(fileTree("compatibility") { include("*.py") })
+    outputs.file(layout.buildDirectory.file("reports/compatibility/scripts.txt"))
+    workingDir = rootDir.resolve("compatibility")
+    commandLine("python3", "-B", "-m", "unittest", "discover", "-s", ".")
+    doLast { layout.buildDirectory.file("reports/compatibility/scripts.txt").get().asFile.writeText("ok\n") }
+}
+
+tasks.named("check") {
+    dependsOn(checkCompatibilityMatrix, testCompatibilityScripts)
+}
