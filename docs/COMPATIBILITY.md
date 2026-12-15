@@ -31,8 +31,8 @@ The table is generated: `python3 compatibility/matrix.py` rewrites it from the r
 `docs/compatibility/<version>/` and `compatibility/rows.json`, and `./gradlew check` runs it with `--check`, so a
 cell cannot say "tested" without a committed file that says so. The rows of 0.2.0 and 0.4.1 have "tested" cells: 0.2.0
 from a run of the test matrix on GitHub (3), 0.4.1 from a run on the development machine (7), each with its result
-files committed. The other released versions have no recorded run: the cells of 0.1.0 and 0.1.1 keep the wording they had, and the rows
-of 0.3.0, 0.3.1 and 0.4.0, which the table did not have before, say "expected (8)".
+files committed. The other released versions have no recorded run: the cells of 0.1.0 and 0.1.1 keep the wording they
+had, and the rows of 0.3.0, 0.3.1 and 0.4.0, which the table did not have before, say "expected (8)".
 
 The three numbered columns are the three newest Talos minors: the window talos-kmp tests, decided by the owner on 7
 December 2026. Older versions are outside the tested range; nothing is promised for them. 1.14 is the newest minor
@@ -40,8 +40,8 @@ this repository has met: the vendored protocol files and `talosctl` on the devel
 December 2026 it is also the newest Talos minor released (release tags of the upstream repository); the workflow
 warns when a newer one appears.
 
-In the rows of 0.1.0 and 0.1.1, 1.12 and 1.13 are "expected (?)" because since when Talos has each call and resource type below was not looked up,
-except for the resource types of the resource calls (4).
+In the rows of 0.1.0 and 0.1.1, 1.12 and 1.13 are "expected (?)" because since when Talos has each call and resource
+type below was not looked up, except for the resource types of the resource calls (4).
 
 1. 0.1.0 on 1.14: `LiveTalosTest` (`talos-kmp-client`, `jvmTest`) ran by hand against a throwaway docker cluster,
    and one call failed: `machineStatus`, fixed in 0.1.1. The test runs every call of the client against every node
@@ -67,45 +67,46 @@ replaces this with a recorded version per run.
    12194ea6d95e07041b31c1526b1360e1012f1ee5 1.12 1.13 1.14` prints the summary from them. The push of the release
    commit to `main` starts the matrix again, on that commit: its green run is the gate for the tag (see "Plan").
 
-4. a commit between 0.2.0 and 0.3.0 (the "next" of its day) on 1.12, 1.13 and 1.14, the resource calls: their resource types and the fields the client decodes were
-   looked up in the Talos sources of v1.12.12, v1.13.13 and v1.14.7 (see "What decides compatibility"), and
-   `LiveTalosTest` with its tests of the resource calls passed by hand, all 19 tests, against a throwaway docker
-   cluster of each (one control plane, one worker, `os:reader`, the `talosctl` and image of the table below; the
-   nodes reported v1.12.12, v1.13.13 and v1.14.7), on 8 December 2026. Not "tested": no result files are committed.
-   A node in docker has no disks, so `disks` returned an empty list on each: a disk is decoded in the unit tests only.
+4. a commit between 0.2.0 and 0.3.0 (the "next" of its day) on 1.12, 1.13 and 1.14, the resource calls: their resource
+   types and the fields the client decodes were looked up in the Talos sources of v1.12.12, v1.13.13 and v1.14.7 (see
+   "What decides compatibility"), and `LiveTalosTest` with its tests of the resource calls passed by hand, all 19
+   tests, against a throwaway docker cluster of each (one control plane, one worker, `os:reader`, the `talosctl` and
+   image of the table below; the nodes reported v1.12.12, v1.13.13 and v1.14.7), on 8 December 2026. Not "tested": no
+   result files are committed. A node in docker has no disks, so `disks` returned an empty list on each: a disk is
+   decoded in the unit tests only.
 
-5. a commit between 0.2.0 and 0.3.0 (the "next" of its day) on 1.12, 1.13 and 1.14, the writes `reboot`, `shutdown` and `upgrade`: the calls, their messages and the
-   roles Talos requires were looked up in the Talos sources of v1.12.12, v1.13.13 and v1.14.7 (see "What decides
-   compatibility"). On 8 December 2026 the three tests of the writes in `LiveTalosTest` passed by hand against a
-   throwaway docker cluster of each minor (one control plane, one worker, the images of the table below; the
-   `talosctl` of the table for 1.12 and 1.13, a Homebrew build of `talosctl` v1.14.7 for 1.14), each with an
-   `os:reader`, an `os:operator` and an `os:admin` talosconfig, and the whole `LiveTalosTest`, 22 tests, with
-   `os:reader`. Every node answered as Talos's rules say: `PERMISSION_DENIED` for `os:reader` on all three and for
-   `os:operator` on `upgrade`; otherwise `FAILED_PRECONDITION` "method is not supported in container mode". So the
-   requests reach the node and pass or fail its role check as expected; **a reboot, shutdown or upgrade that a node
-   carries out has never run against this library**, because Talos does none of them in docker. The answer of an
-   accepted write (`actor_id`, `ack`) is decoded in the unit tests only. Not "tested": no result files are committed.
-   After these runs the test's guard was tightened (writes only to nodes in docker on 1.12 or newer, for every role,
-   where before `os:reader` alone was enough); in docker that sends the same writes. It ran live with the tightened
-   guard on 9 December 2026, with the same answers, see (6).
+5. a commit between 0.2.0 and 0.3.0 (the "next" of its day) on 1.12, 1.13 and 1.14, the writes `reboot`, `shutdown`
+   and `upgrade`: the calls, their messages and the roles Talos requires were looked up in the Talos sources of
+   v1.12.12, v1.13.13 and v1.14.7 (see "What decides compatibility"). On 8 December 2026 the three tests of the writes
+   in `LiveTalosTest` passed by hand against a throwaway docker cluster of each minor (one control plane, one worker,
+   the images of the table below; the `talosctl` of the table for 1.12 and 1.13, a Homebrew build of `talosctl`
+   v1.14.7 for 1.14), each with an `os:reader`, an `os:operator` and an `os:admin` talosconfig, and the whole
+   `LiveTalosTest`, 22 tests, with `os:reader`. Every node answered as Talos's rules say: `PERMISSION_DENIED` for
+   `os:reader` on all three and for `os:operator` on `upgrade`; otherwise `FAILED_PRECONDITION` "method is not
+   supported in container mode". So the requests reach the node and pass or fail its role check as expected; **a
+   reboot, shutdown or upgrade that a node carries out has never run against this library**, because Talos does none
+   of them in docker. The answer of an accepted write (`actor_id`, `ack`) is decoded in the unit tests only. Not
+   "tested": no result files are committed. After these runs the test's guard was tightened (writes only to nodes in
+   docker on 1.12 or newer, for every role, where before `os:reader` alone was enough); in docker that sends the same
+   writes. It ran live with the tightened guard on 9 December 2026, with the same answers, see (6).
 
-6. the commits of 9 December 2026, in 0.3.0, on 1.12, 1.13 and 1.14, the whole `LiveTalosTest` with the tightened guard: on 9 December 2026 all 22 tests
-   passed by hand against a throwaway docker cluster of each minor (one control plane, one worker, the images of the
-   table below; the `talosctl` of the table for 1.12 and 1.13, checked against its sum, a Homebrew build of
-   `talosctl` v1.14.7 for 1.14), each with an `os:reader`, an `os:operator` and an `os:admin` talosconfig. The nodes
-   reported v1.12.12, v1.13.13 and v1.14.7 and the platform `container`. Library commit 8a10f54 on 1.14, 82c037c on
-   1.12 and 1.13; 82c037c changes only the hostname test and the documentation. The writes were sent on each minor
-   and answered as in (5): `os:reader` `PERMISSION_DENIED` for `reboot`, `shutdown` and `upgrade`; `os:operator`
-   `FAILED_PRECONDITION` "method is not supported in container mode" for `reboot` and `shutdown` and
-   `PERMISSION_DENIED` for `upgrade`; `os:admin` `FAILED_PRECONDITION` for all three. The nodes of 1.13 had a hostname
-   with a domain from their start (a `HostnameConfig` with `hostname: <container name>.poctos-live.test`, so the
-   kernel's name, which Talos does not set in docker, is the hostname without the domain, as on a machine). On 1.14 a
-   hostname with a domain was applied to the running nodes for more runs with `os:reader`: `hostnameOfEveryNode`
-   failed on 8a10f54, because it compared the name discovery lists, which has the domain, with the answer of
-   `Hostname`, the kernel's name, which has not (see "What decides compatibility"). With the test of 2707eb6 and
-   `<container name>.poctos-live.test` all 22 tests passed on 1.14, as on 1.13. Not "tested": no result files are
-   committed. `compatibility/results.py record` judged each of these runs "tested", the runs on 8a10f54 with a domain
-   aside.
+6. commits of 8 and 9 December 2026, in 0.3.0, on 1.12, 1.13 and 1.14, the whole `LiveTalosTest` with the tightened
+   guard: on 9 December 2026 all 22 tests passed by hand against a throwaway docker cluster of each minor (one control
+   plane, one worker, the images of the table below; the `talosctl` of the table for 1.12 and 1.13, checked against
+   its sum, a Homebrew build of `talosctl` v1.14.7 for 1.14), each with an `os:reader`, an `os:operator` and an
+   `os:admin` talosconfig. The nodes reported v1.12.12, v1.13.13 and v1.14.7 and the platform `container`. Library
+   commit 8a10f54 on 1.14, 82c037c on 1.12 and 1.13; 82c037c changes only the hostname test and the documentation. The
+   writes were sent on each minor and answered as in (5): `os:reader` `PERMISSION_DENIED` for `reboot`, `shutdown` and
+   `upgrade`; `os:operator` `FAILED_PRECONDITION` "method is not supported in container mode" for `reboot` and
+   `shutdown` and `PERMISSION_DENIED` for `upgrade`; `os:admin` `FAILED_PRECONDITION` for all three. The nodes of 1.13
+   had a hostname with a domain from their start (a `HostnameConfig` with `hostname: <container
+   name>.poctos-live.test`, so the kernel's name, which Talos does not set in docker, is the hostname without the
+   domain, as on a machine). On 1.14 a hostname with a domain was applied to the running nodes for more runs with
+   `os:reader`: `hostnameOfEveryNode` failed on 8a10f54, because it compared the name discovery lists, which has the
+   domain, with the answer of `Hostname`, the kernel's name, which has not (see "What decides compatibility"). With
+   the test of 2707eb6 and `<container name>.poctos-live.test` all 22 tests passed on 1.14, as on 1.13. Not "tested":
+   no result files are committed. `compatibility/results.py record` judged each of these runs "tested", the runs on
+   8a10f54 with a domain aside.
 
 7. 0.4.1 on 1.12, 1.13 and 1.14: **a run on the development machine, not on GitHub.** GitHub Actions does not run
    for this repository at the moment (no minutes left, every run fails within seconds), so the steps of
@@ -119,14 +120,15 @@ replaces this with a recorded version per run.
    sources of the modules are the same in 203b8de and in the tag. The runs used the sources of 203b8de in a worktree
    that also held uncommitted changes to `compatibility/results.py` (the `runner` fact, so all three runs) and, for the
    runs on 1.13 and 1.14, to `build.gradle.kts` (the two new tasks); those changes were committed afterwards, and the
-   run on 1.12 may have started its Gradle build before the second one was written. All 22 tests passed on each minor at the first attempt, none skipped, none repeated; the nodes reported
-   v1.12.12, v1.13.13 and v1.14.7 through `Version`. The result files are `docs/compatibility/0.4.1/1.12.json`,
-   `1.13.json` and `1.14.json`; each says `"runner": "local"`, as `results.py record` writes it outside GitHub
-   Actions. `python3 compatibility/results.py summary --results docs/compatibility/0.4.1 --commit
-   203b8de2b5612af0a20aa897a347f18f69224a1a 1.12 1.13 1.14` prints the summary from them. The earlier runs by hand of
-   (4), (5) and (6) were of older commits. The run on a development machine is weaker evidence than the
-   workflow's: nobody else can reproduce its environment from a log, and the result files are the only record. The
-   first run on GitHub after minutes are available again replaces it as the gate for the next release.
+   run on 1.12 may have started its Gradle build before the second one was written. All 22 tests passed on each minor
+   at the first attempt, none skipped, none repeated; the nodes reported v1.12.12, v1.13.13 and v1.14.7 through
+   `Version`. The result files are `docs/compatibility/0.4.1/1.12.json`, `1.13.json` and `1.14.json`; each says
+   `"runner": "local"`, as `results.py record` writes it outside GitHub Actions. `python3 compatibility/results.py
+   summary --results docs/compatibility/0.4.1 --commit 203b8de2b5612af0a20aa897a347f18f69224a1a 1.12 1.13 1.14` prints
+   the summary from them. The earlier runs by hand of (4), (5) and (6) were of older commits. The run on a development
+   machine is weaker evidence than the workflow's: nobody else can reproduce its environment from a log, and the
+   result files are the only record. The first run on GitHub after minutes are available again replaces it as the gate
+   for the next release.
 8. 0.3.0, 0.3.1 and 0.4.0 on 1.12, 1.13 and 1.14: no recorded run of these tags. The runs by hand of (4), (5) and
    (6) were made on commits between 0.2.0 and 0.3.0 (82c037c, 8a10f54 and 2707eb6 are all in v0.3.0), and are not
    committed. 0.4.1 changes the code of
@@ -324,7 +326,8 @@ Built, see "The test matrix" above: `compatibility.yml` with `talosctl cluster c
   is not set, so `./gradlew build` stays hermetic; in the matrix a skipped test fails the job.
 - **Role:** the matrix runs with an `os:reader` talosconfig, made from the cluster's admin talosconfig with
   `talosctl config new --roles os:reader`. The writes (reboot, shutdown, upgrade) are refused to it for its role,
-  which the test checks. The same tests with `os:operator` and `os:admin` ran by hand (5); the matrix does not run them yet.
+which the test checks. The same tests with `os:operator` and `os:admin` ran by hand (5); the matrix does not run them
+yet.
 - **Fixtures:** none. The cluster is the fixture; the etcd calls run on the control plane node.
 - **The gate before a tag:** talos-kmp has no release workflow; its tags are made by hand, and poctos builds
   against the tag named in its `.github/talos-kmp-ref`. Until the library has a release workflow that calls
