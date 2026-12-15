@@ -435,7 +435,7 @@ were members of `TalosClient`:
 Tested:
 
 - JVM: config parsing; the client against a local HTTP/2 gRPC server with an Ed25519 CA and required client
-  certificates (unary and streaming calls, the `node` metadata, failover, deadlines, gRPC errors, a server outside
+  certificates, and once with the ECDSA P-384 CA of Talos 1.15 (unary and streaming calls, the `node` metadata, failover, deadlines, gRPC errors, a server outside
   the CA, a client from another CA, a platform-held ECDSA key, an endpoint that is silent in TLS, the connections
   closed with the client, each with a TLS close_notify and without a warning in the log; TLS 1.3 alone in the
   ClientHello, a server that speaks only TLS 1.2 refused, Bouncy Castle's and the JDK's; a certificate that does not
@@ -456,7 +456,8 @@ Tested:
   build skips it. The workflow `compatibility.yml` runs it against a docker cluster of each of the three newest Talos
   minors, weekly and on changes to `main`; `docs/COMPATIBILITY.md` says where to see the latest result. For 0.2.0
   (on GitHub) and for 0.4.1 (on a development machine, GitHub Actions not running) every test passed on Talos 1.12, 1.13
-  and 1.14; the result files are in `docs/compatibility/0.2.0/` and `docs/compatibility/0.4.1/`.
+  and 1.14; the result files are in `docs/compatibility/0.2.0/` and `docs/compatibility/0.4.1/`. It also passed on
+  v1.15.0-rc.0, a prerelease: a preview of 1.15, which is not supported yet.
 - iOS: compiled. There is no iOS transport yet (Wire's gRPC client has no HTTP/2 engine there): `GrpcTalosClient`
   works with a `GrpcClient` the consumer provides.
 
