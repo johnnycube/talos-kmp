@@ -4,9 +4,9 @@
 #
 # GATED  returns a type of talos-kmp-writes: only the writer entries. A module without talos-kmp-writes cannot use
 #        what they return, and a writes type in a parameter of anything else fails the test.
-# INERT  from the dump alone: not suspend, no client or channel type (TalosClient, GrpcTalosClient, TalosTransport,
-#        Wire's GrpcClient, OkHttp) as a parameter or receiver. A class all of whose entries are INERT is one line,
-#        but for file facades, objects and companions.
+# INERT  from the dump alone: not suspend, no client or channel type (TalosClient; the transport layer, GrpcTalosClient,
+#        TalosTransport, Wire's GrpcClient and OkHttp, is internal and may not be in the dump at all) as a parameter or
+#        receiver. A class all of whose entries are INERT is one line, but for file facades, objects and companions.
 # READ   everything else. ReadEntriesTest calls each against FakeApid and allows only the read methods of apid.
 #
 # Entries: the class, relative to io/github/johnnycube/taloskmp/client, a dot, and the member and its JVM descriptor.
@@ -17,33 +17,6 @@ INERT  class ClusterMember
 INERT  class Disk
 INERT  class EtcdMember
 INERT  class EtcdMemberStatus
-INERT  GrpcTalosClient.Companion Lio/github/johnnycube/taloskmp/client/GrpcTalosClient$Companion;
-INERT  GrpcTalosClient.DEFAULT_MAX_LOG_STREAMS I
-READ   GrpcTalosClient.<init> (Ljava/util/List;JILkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-READ   GrpcTalosClient.<init> (Ljava/util/List;JILkotlin/jvm/functions/Function0;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
-READ   GrpcTalosClient.<init> (Ljava/util/List;JLkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-READ   GrpcTalosClient.<init> (Ljava/util/List;JLkotlin/jvm/functions/Function0;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
-READ   GrpcTalosClient.close ()V
-READ   GrpcTalosClient.clusterMembers (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-READ   GrpcTalosClient.disks (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-READ   GrpcTalosClient.dmesg (Ljava/lang/String;ZZLio/github/johnnycube/taloskmp/client/LogLimits;)Lkotlinx/coroutines/flow/Flow;
-READ   GrpcTalosClient.etcdMembers (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-READ   GrpcTalosClient.etcdStatus (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-READ   GrpcTalosClient.hostname (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-READ   GrpcTalosClient.loadAverage (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-READ   GrpcTalosClient.logIds (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-READ   GrpcTalosClient.logs (Ljava/lang/String;Ljava/lang/String;ZLjava/lang/Integer;Lio/github/johnnycube/taloskmp/client/LogLimits;)Lkotlinx/coroutines/flow/Flow;
-READ   GrpcTalosClient.machineStatus (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-READ   GrpcTalosClient.memory (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-READ   GrpcTalosClient.mounts (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-READ   GrpcTalosClient.networkAddresses (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-READ   GrpcTalosClient.networkLinks (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-READ   GrpcTalosClient.resource (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-READ   GrpcTalosClient.resources (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-READ   GrpcTalosClient.services (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-READ   GrpcTalosClient.version (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-INERT  GrpcTalosClient$Companion.getDEFAULT_CALL_TIMEOUT-UwyO8pc ()J
-INERT  GrpcTalosClient$Companion.getDEFAULT_UPGRADE_TIMEOUT-UwyO8pc ()J
 INERT  class LinkOperationalState
 INERT  class LoadAverage
 INERT  class LogLimits
@@ -140,12 +113,6 @@ INERT  TalosIdentity$Companion.of (Ljava/security/PrivateKey;Ljava/util/List;)Li
 INERT  class TalosIdentity$KeyManager
 INERT  class TalosIdentity$Pem
 INERT  class TalosResource
-READ   TalosTransport.<init> (Lio/github/johnnycube/taloskmp/client/TalosEndpoint;Lcom/squareup/wire/GrpcClient;Lcom/squareup/wire/GrpcClient;)V
-READ   TalosTransport.<init> (Lio/github/johnnycube/taloskmp/client/TalosEndpoint;Lcom/squareup/wire/GrpcClient;Lcom/squareup/wire/GrpcClient;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-READ   TalosTransport.getCalls ()Lcom/squareup/wire/GrpcClient;
-READ   TalosTransport.getEndpoint ()Lio/github/johnnycube/taloskmp/client/TalosEndpoint;
-READ   TalosTransport.getStreams ()Lcom/squareup/wire/GrpcClient;
-READ   TalosTransport.toString ()Ljava/lang/String;
 INERT  class TalosVersion
 GATED  TalosWriterProvider.writer (Lio/github/johnnycube/taloskmp/writes/SendCheck;)Lio/github/johnnycube/taloskmp/writes/TalosWriter;
 INERT  class UnmetCondition

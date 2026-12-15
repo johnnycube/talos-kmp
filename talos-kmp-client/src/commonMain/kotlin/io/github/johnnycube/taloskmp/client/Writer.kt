@@ -22,8 +22,8 @@ import io.github.johnnycube.taloskmp.writes.TalosWriter
  *
  * Without [check], every attempt is allowed ([SendCheck.Always]), as the writes of talos-kmp 0.2.0 were.
  *
- * @throws IllegalArgumentException for a client that is neither a [GrpcTalosClient] (every client of `TalosClients`
- *   is one) nor a [TalosWriterProvider]: such a client cannot write.
+ * @throws IllegalArgumentException for a client that is neither one of `TalosClients` nor a [TalosWriterProvider]:
+ *   such a client cannot write.
  */
 @TalosWriteApi
 public fun TalosClient.writer(check: SendCheck = SendCheck.Always): TalosWriter = when (this) {

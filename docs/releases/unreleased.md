@@ -3,6 +3,16 @@
   unreleased.md starts.
 -->
 
-# talos-kmp, unreleased
+# talos-kmp, unreleased (0.5.0)
 
-Nothing yet.
+The API that is to be frozen for 1.0. Nothing is published, so nothing is kept for old callers: every row is a change to
+make when moving from 0.4.
+
+## Migration
+
+| Before | 0.5.0 | Why |
+| --- | --- | --- |
+| `GrpcTalosClient(transports, ...)`, `TalosTransport(endpoint, calls, streams)` | gone from the API; `TalosClients.create` or `TalosClients.fromContext` builds every client | They put Wire's types into the API, and a transport of one's own had no guard of the paths it sends, could send a write twice and could not say whether a request left |
+| `GrpcTalosClient.DEFAULT_CALL_TIMEOUT`, `DEFAULT_UPGRADE_TIMEOUT`, `DEFAULT_MAX_LOG_STREAMS` | gone; the defaults are 15 seconds, 5 minutes and 64 | They belonged to the hidden class |
+| `TalosEndpoint.baseUrl` | gone; `toString()` is the address dialled | Only the transport needs it |
+| a client on iOS over a `GrpcClient` of one's own | none | It never ran there; an iOS factory can come later without a break |

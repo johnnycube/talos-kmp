@@ -48,7 +48,7 @@ class WriteTrustTest {
     }
 
     @Test
-    fun overATransportAConsumerBuiltTheTrustIsUnknown() = runBlocking<Unit> {
+    fun overATransportThatDoesNotSayTheTrustIsUnknown() = runBlocking<Unit> {
         val grpc = GrpcClient.Builder().client(okhttp3.OkHttpClient()).baseUrl(apid.endpoint.baseUrl).build()
         val asked = CopyOnWriteArrayList<OutgoingWrite>()
         GrpcTalosClient(listOf(TalosTransport(apid.endpoint, grpc)), 5.seconds).use { talos ->

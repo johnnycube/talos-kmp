@@ -338,11 +338,11 @@ class TalosWriteTest {
 
     @Test
     fun `a write over a transport that cannot tell whether it sent is an unknown outcome on any transport failure`() = runBlocking<Unit> {
-        // A GrpcClient built elsewhere than in TalosClients: as far as the client can tell, even an endpoint that
+        // A GrpcClient without the interceptors of TalosClients: as far as the client can tell, even an endpoint that
         // refused the connection may have got the request.
         val closed = ServerSocket(0).use { TalosEndpoint("127.0.0.1", it.localPort) }
         val grpc = com.squareup.wire.GrpcClient.Builder().client(okhttp3.OkHttpClient()).baseUrl(closed.baseUrl).build()
-        GrpcTalosClient(listOf(closed to grpc)).use { talos ->
+        GrpcTalosClient(listOf(TalosTransport(closed, grpc))).use { talos ->
             assertFailsWith<TalosException.UnknownOutcome> { talos.writer().reboot("n1") }
             // A read moves on as before: it is not one.
             assertFailsWith<TalosException.Unavailable> { talos.version("n1") }

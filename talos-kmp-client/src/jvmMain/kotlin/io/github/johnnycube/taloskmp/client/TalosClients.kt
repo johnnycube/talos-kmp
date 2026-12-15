@@ -24,7 +24,6 @@ public object TalosClients {
      * Its transports send only the methods the client reads with, and the three writes only from its writer: any other
      * request is refused before it leaves, a fault of the library that a call reports as a [TalosFenceRefusedException]
      * (an `IllegalStateException`), with nothing sent. A write's `OutgoingWrite.trust` names [caPem]'s certificates.
-     * A [GrpcTalosClient] over transports a consumer builds has no such guard.
      *
      * Closing the client ends its log streams and its connections: [AutoCloseable.close] returns at once, and every
      * connection is closed within moments, with a TLS close_notify. Bouncy Castle's TLS logs through
@@ -48,7 +47,7 @@ public object TalosClients {
      * @param callTimeout the deadline of every call but a followed log stream, which has none.
      * @param connectTimeout how long connecting to an endpoint and its TLS handshake may each take before the call
      *   moves on to the next endpoint.
-     * @param maxLogStreams how many log streams the client runs at a time, see [GrpcTalosClient]. Each holds one
+     * @param maxLogStreams how many log streams the client runs at a time; a further one waits for a place. Each holds one
      *   thread while it runs. They share the connections of the other calls but not OkHttp's limit of five
      *   concurrent calls per endpoint, so streams never hold up the other calls.
      * @throws IllegalArgumentException when the CA or the identity cannot be read.

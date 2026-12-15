@@ -51,6 +51,18 @@ class ClientWritesApiTest {
         assertEquals(emptyList(), violations(jvm, klib))
     }
 
+    @Test
+    fun theTransportLayerIsNotPartOfTheApi() {
+        // Wire's, OkHttp's and Bouncy Castle's types are how the client works, not what it offers: an update of one of
+        // them must not be a change of this API. The generated protocol types are outside its promise altogether.
+        assertEquals(emptyList(), transportTypes(jvm + klib))
+        assertEquals(1, transportTypes(jvm + "\tpublic final fun raw ()Lcom/squareup/wire/GrpcClient;").size)
+        assertEquals(1, transportTypes(klib + "    final fun status(): cosi.resource/Resource // x|x(){}[0]").size)
+    }
+
+    private fun transportTypes(dump: List<String>): List<String> =
+        dump.filterNot { it.startsWith("//") }.filter { TRANSPORT_TYPES.containsMatchIn(it) }
+
     /** The client's main sources, by file name, and its build file. */
     private val sources: Map<String, String> = File(
         System.getProperty("taloskmp.client.srcDir") ?: fail("taloskmp.client.srcDir is not set"),
@@ -529,6 +541,10 @@ class ClientWritesApiTest {
                 """io\.github\.johnnycube\.taloskmp\.client/(TalosClient|GrpcTalosClient|TalosTransport)\b|""" +
                     """com\.squareup\.wire/GrpcClient\b|okhttp3""",
             )
+
+        /** Types of the transport layer and of the generated protocol, in either dump. */
+        val TRANSPORT_TYPES =
+            Regex("com[/.]squareup|okhttp3|okio[/.]|bouncycastle|cosi[/.]resource|dev[/.]talos[/.]api|GrpcTalosClient|TalosTransport")
         val JVM_CLASS = Regex("""^public .*\bclass (\S+)""")
         val JVM_MEMBER = Regex("""^\t((?:public|protected)(?: \S+)*?) (?:fun|field) (\S+) (.*)$""")
         val KLIB_CLASS = Regex("""\b(?:class|interface|object) (\S+).*\{$""")

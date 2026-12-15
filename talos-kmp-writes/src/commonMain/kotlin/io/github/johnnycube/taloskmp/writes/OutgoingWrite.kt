@@ -32,11 +32,10 @@ public enum class WriteAction {
  *   writer came from: a writer sends only over its client's own transports. For a client of `TalosClients` it is the
  *   address the attempt is dialled at: the server's certificate is checked against this host and the client's CA
  *   alone, and talos-kmp has no TLS server-name override, so it names the server the attempt can reach, its TLS name
- *   included. For a `GrpcTalosClient` over transports a consumer built itself, it is only the label of the
- *   `TalosTransport` the attempt goes to; where that transport's `GrpcClient` connects is the consumer's.
+ *   included.
  * @property trust the TLS trust this attempt goes out with, from the client's TLS setup, never from the caller: for a
  *   client of `TalosClients` [TrustKind.CUSTOM_CA] with the SHA-256 of the DER of each certificate of its CA, in
- *   order; [TrustKind.UNKNOWN] over a transport a consumer built. See [ConnectionTrust] for exactly what is hashed.
+ *   order. See [ConnectionTrust] for exactly what is hashed.
  * @property rebootMode how the node restarts: the mode of a reboot, or the reboot mode of an upgrade; null for a
  *   shutdown.
  * @property force a shutdown without cordoning and draining first, or an upgrade that skips the etcd checks; false

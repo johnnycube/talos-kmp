@@ -38,8 +38,7 @@ package io.github.johnnycube.taloskmp.writes
  *
  * A new connection is needed when none to the endpoint is open, or when the open one already carries as many
  * concurrent streams as the server allows. The JVM client of `TalosClients` runs every write on a dispatcher that
- * queues no call, so a write never waits behind other calls after its check said yes. A `GrpcTalosClient` over
- * transports a consumer built itself sends on that consumer's `GrpcClient`, which may queue as it likes.
+ * queues no call, so a write never waits behind other calls after its check said yes.
  *
  * A check that must hold at the instant the request leaves cannot rely on being asked later than this.
  *

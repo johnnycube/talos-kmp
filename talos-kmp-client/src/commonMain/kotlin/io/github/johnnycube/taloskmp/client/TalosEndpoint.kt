@@ -26,7 +26,7 @@ public class TalosEndpoint private constructor(
     }
 
     /** `https://host:port/`, with brackets around an IPv6 literal. */
-    public val baseUrl: String get() = "https://${if (':' in host) "[$host]" else host}:$port/"
+    internal val baseUrl: String get() = "https://${if (':' in host) "[$host]" else host}:$port/"
 
     override fun equals(other: Any?): Boolean = other is TalosEndpoint && other.host == host && other.port == port
 

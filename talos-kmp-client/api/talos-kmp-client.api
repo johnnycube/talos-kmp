@@ -114,39 +114,6 @@ public final class io/github/johnnycube/taloskmp/client/EtcdMemberStatus {
 	public fun toString ()Ljava/lang/String;
 }
 
-public final class io/github/johnnycube/taloskmp/client/GrpcTalosClient : io/github/johnnycube/taloskmp/client/TalosClient {
-	public static final field Companion Lio/github/johnnycube/taloskmp/client/GrpcTalosClient$Companion;
-	public static final field DEFAULT_MAX_LOG_STREAMS I
-	public synthetic fun <init> (Ljava/util/List;JILkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public synthetic fun <init> (Ljava/util/List;JILkotlin/jvm/functions/Function0;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public synthetic fun <init> (Ljava/util/List;JLkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public synthetic fun <init> (Ljava/util/List;JLkotlin/jvm/functions/Function0;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public fun close ()V
-	public fun clusterMembers (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public fun disks (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public fun dmesg (Ljava/lang/String;ZZLio/github/johnnycube/taloskmp/client/LogLimits;)Lkotlinx/coroutines/flow/Flow;
-	public fun etcdMembers (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public fun etcdStatus (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public fun hostname (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public fun loadAverage (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public fun logIds (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public fun logs (Ljava/lang/String;Ljava/lang/String;ZLjava/lang/Integer;Lio/github/johnnycube/taloskmp/client/LogLimits;)Lkotlinx/coroutines/flow/Flow;
-	public fun machineStatus (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public fun memory (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public fun mounts (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public fun networkAddresses (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public fun networkLinks (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public fun resource (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public fun resources (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public fun services (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public fun version (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-}
-
-public final class io/github/johnnycube/taloskmp/client/GrpcTalosClient$Companion {
-	public final fun getDEFAULT_CALL_TIMEOUT-UwyO8pc ()J
-	public final fun getDEFAULT_UPGRADE_TIMEOUT-UwyO8pc ()J
-}
-
 public final class io/github/johnnycube/taloskmp/client/LinkOperationalState : java/lang/Enum {
 	public static final field DORMANT Lio/github/johnnycube/taloskmp/client/LinkOperationalState;
 	public static final field DOWN Lio/github/johnnycube/taloskmp/client/LinkOperationalState;
@@ -477,7 +444,6 @@ public final class io/github/johnnycube/taloskmp/client/TalosEndpoint {
 	public fun <init> (Ljava/lang/String;I)V
 	public synthetic fun <init> (Ljava/lang/String;IILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun equals (Ljava/lang/Object;)Z
-	public final fun getBaseUrl ()Ljava/lang/String;
 	public final fun getHost ()Ljava/lang/String;
 	public final fun getPort ()I
 	public final fun getWrittenAsUrl ()Z
@@ -586,15 +552,6 @@ public final class io/github/johnnycube/taloskmp/client/TalosResource {
 	public final fun getYamlSpec ()Ljava/lang/String;
 	public fun hashCode ()I
 	public final fun protoSpec ()[B
-	public fun toString ()Ljava/lang/String;
-}
-
-public final class io/github/johnnycube/taloskmp/client/TalosTransport {
-	public fun <init> (Lio/github/johnnycube/taloskmp/client/TalosEndpoint;Lcom/squareup/wire/GrpcClient;Lcom/squareup/wire/GrpcClient;)V
-	public synthetic fun <init> (Lio/github/johnnycube/taloskmp/client/TalosEndpoint;Lcom/squareup/wire/GrpcClient;Lcom/squareup/wire/GrpcClient;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public final fun getCalls ()Lcom/squareup/wire/GrpcClient;
-	public final fun getEndpoint ()Lio/github/johnnycube/taloskmp/client/TalosEndpoint;
-	public final fun getStreams ()Lcom/squareup/wire/GrpcClient;
 	public fun toString ()Ljava/lang/String;
 }
 

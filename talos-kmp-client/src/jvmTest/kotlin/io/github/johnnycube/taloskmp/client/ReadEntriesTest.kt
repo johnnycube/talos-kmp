@@ -1,12 +1,10 @@
 package io.github.johnnycube.taloskmp.client
 
-import com.squareup.wire.GrpcClient
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
-import okhttp3.OkHttpClient
 import java.io.File
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -30,20 +28,13 @@ class ReadEntriesTest {
     @AfterTest
     fun stop() = apid.close()
 
-    private fun client(): GrpcTalosClient {
+    private fun client(): TalosClient {
         val (keys, certificate) = pki.client("os:admin")
         val identity = TalosIdentity.Pem(TestPki.pem(certificate), TestPki.goEd25519KeyPem(keys))
-        return TalosClients.create(listOf(apid.endpoint), TestPki.pem(pki.ca), identity, callTimeout = 5.seconds) as GrpcTalosClient
+        return TalosClients.create(listOf(apid.endpoint), TestPki.pem(pki.ca), identity, callTimeout = 5.seconds)
     }
 
-    /** A Wire client of its own, as a consumer that builds its transports would have; it is never called here. */
-    private fun grpcClient(): GrpcClient = GrpcClient.Builder().client(OkHttpClient()).baseUrl(apid.endpoint.baseUrl).build()
-
-    private class Call(val sends: Boolean, val run: suspend (TalosClient, GrpcTalosClient) -> Unit)
-
-    private fun reads(run: suspend (TalosClient, GrpcTalosClient) -> Unit) = Call(sends = true, run)
-
-    private fun quiet(run: suspend (TalosClient, GrpcTalosClient) -> Unit) = Call(sends = false, run)
+    private fun reads(run: suspend (TalosClient) -> Unit) = run
 
     private suspend fun Flow<*>.drain() {
         toList()
@@ -54,62 +45,25 @@ class ReadEntriesTest {
      * entry of its own. Only a `$default` entry, a DefaultImpls entry and the defaults constructor of a class fold into
      * the entry they call, so a call with defaults covers them.
      */
-    private val calls: Map<String, Call> = mapOf(
-        "TalosClient.version ($S$C)$O" to reads { talos, _ -> talos.version() },
-        "TalosClient.hostname ($S$C)$O" to reads { talos, _ -> talos.hostname() },
-        "TalosClient.machineStatus ($S$C)$O" to reads { talos, _ -> talos.machineStatus() },
-        "TalosClient.services ($S$C)$O" to reads { talos, _ -> talos.services() },
-        "TalosClient.memory ($S$C)$O" to reads { talos, _ -> talos.memory() },
-        "TalosClient.loadAverage ($S$C)$O" to reads { talos, _ -> talos.loadAverage() },
-        "TalosClient.etcdMembers ($S$C)$O" to reads { talos, _ -> talos.etcdMembers() },
-        "TalosClient.etcdStatus ($S$C)$O" to reads { talos, _ -> talos.etcdStatus() },
-        "TalosClient.clusterMembers ($S$C)$O" to reads { talos, _ -> talos.clusterMembers() },
-        "TalosClient.disks ($S$C)$O" to reads { talos, _ -> talos.disks() },
-        "TalosClient.networkLinks ($S$C)$O" to reads { talos, _ -> talos.networkLinks() },
-        "TalosClient.networkAddresses ($S$C)$O" to reads { talos, _ -> talos.networkAddresses() },
-        "TalosClient.mounts ($S$C)$O" to reads { talos, _ -> talos.mounts() },
-        "TalosClient.resource ($S$S$S$S$C)$O" to reads { talos, _ -> talos.resource("runtime", MACHINE_STATUSES, "machine") },
-        "TalosClient.resources ($S$S$S$C)$O" to reads { talos, _ -> talos.resources("runtime", MACHINE_STATUSES) },
-        "TalosClient.logIds ($S$C)$O" to reads { talos, _ -> talos.logIds() },
-        "TalosClient.logs ($S${S}ZLjava/lang/Integer;$LIMITS)$FLOW" to reads { talos, _ -> talos.logs("kubelet").drain() },
-        "TalosClient.dmesg (${S}ZZ$LIMITS)$FLOW" to reads { talos, _ -> talos.dmesg().drain() },
-        "GrpcTalosClient.version ($S$C)$O" to reads { _, grpc -> grpc.version("n1") },
-        "GrpcTalosClient.hostname ($S$C)$O" to reads { _, grpc -> grpc.hostname("n1") },
-        "GrpcTalosClient.machineStatus ($S$C)$O" to reads { _, grpc -> grpc.machineStatus("n1") },
-        "GrpcTalosClient.services ($S$C)$O" to reads { _, grpc -> grpc.services("n1") },
-        "GrpcTalosClient.memory ($S$C)$O" to reads { _, grpc -> grpc.memory("n1") },
-        "GrpcTalosClient.loadAverage ($S$C)$O" to reads { _, grpc -> grpc.loadAverage("n1") },
-        "GrpcTalosClient.etcdMembers ($S$C)$O" to reads { _, grpc -> grpc.etcdMembers("n1") },
-        "GrpcTalosClient.etcdStatus ($S$C)$O" to reads { _, grpc -> grpc.etcdStatus("n1") },
-        "GrpcTalosClient.clusterMembers ($S$C)$O" to reads { _, grpc -> grpc.clusterMembers("n1") },
-        "GrpcTalosClient.disks ($S$C)$O" to reads { _, grpc -> grpc.disks("n1") },
-        "GrpcTalosClient.networkLinks ($S$C)$O" to reads { _, grpc -> grpc.networkLinks("n1") },
-        "GrpcTalosClient.networkAddresses ($S$C)$O" to reads { _, grpc -> grpc.networkAddresses("n1") },
-        "GrpcTalosClient.mounts ($S$C)$O" to reads { _, grpc -> grpc.mounts("n1") },
-        "GrpcTalosClient.resource ($S$S$S$S$C)$O" to reads { _, grpc -> grpc.resource("runtime", MACHINE_STATUSES, "machine", "n1") },
-        "GrpcTalosClient.resources ($S$S$S$C)$O" to reads { _, grpc -> grpc.resources("runtime", MACHINE_STATUSES, "n1") },
-        "GrpcTalosClient.logIds ($S$C)$O" to reads { _, grpc -> grpc.logIds("n1") },
-        "GrpcTalosClient.logs ($S${S}ZLjava/lang/Integer;$LIMITS)$FLOW" to
-            reads { _, grpc -> grpc.logs("kubelet", "n1", follow = false, tailLines = 10, limits = LogLimits.DEFAULT).drain() },
-        "GrpcTalosClient.dmesg (${S}ZZ$LIMITS)$FLOW" to
-            reads { _, grpc -> grpc.dmesg("n1", follow = false, tail = false, limits = LogLimits.DEFAULT).drain() },
-        "GrpcTalosClient.close ()V" to quiet { _, grpc -> grpc.close() },
-        "GrpcTalosClient.<init> (Ljava/util/List;JI${FUNCTION}$MARKER)V" to quiet { _, _ ->
-            GrpcTalosClient(listOf(TalosTransport(apid.endpoint, grpcClient())), 5.seconds, 4) {}.close()
-            GrpcTalosClient(listOf(TalosTransport(apid.endpoint, grpcClient())), 5.seconds).close()
-        },
-        "GrpcTalosClient.<init> (Ljava/util/List;J${FUNCTION}$MARKER)V" to quiet { _, _ ->
-            GrpcTalosClient(listOf(apid.endpoint to grpcClient()), 5.seconds) {}.close()
-            GrpcTalosClient(listOf(apid.endpoint to grpcClient())).close()
-        },
-        "TalosTransport.<init> (L$CLIENT/TalosEndpoint;$GRPC$GRPC)V" to quiet { _, _ ->
-            TalosTransport(apid.endpoint, grpcClient(), grpcClient())
-            TalosTransport(apid.endpoint, grpcClient())
-        },
-        "TalosTransport.getCalls ()$GRPC" to quiet { _, _ -> TalosTransport(apid.endpoint, grpcClient()).calls },
-        "TalosTransport.getStreams ()$GRPC" to quiet { _, _ -> TalosTransport(apid.endpoint, grpcClient()).streams },
-        "TalosTransport.getEndpoint ()L$CLIENT/TalosEndpoint;" to quiet { _, _ -> TalosTransport(apid.endpoint, grpcClient()).endpoint },
-        "TalosTransport.toString ()Ljava/lang/String;" to quiet { _, _ -> TalosTransport(apid.endpoint, grpcClient()).toString() },
+    private val calls: Map<String, suspend (TalosClient) -> Unit> = mapOf(
+        "TalosClient.version ($S$C)$O" to reads { talos -> talos.version() },
+        "TalosClient.hostname ($S$C)$O" to reads { talos -> talos.hostname() },
+        "TalosClient.machineStatus ($S$C)$O" to reads { talos -> talos.machineStatus() },
+        "TalosClient.services ($S$C)$O" to reads { talos -> talos.services() },
+        "TalosClient.memory ($S$C)$O" to reads { talos -> talos.memory() },
+        "TalosClient.loadAverage ($S$C)$O" to reads { talos -> talos.loadAverage() },
+        "TalosClient.etcdMembers ($S$C)$O" to reads { talos -> talos.etcdMembers() },
+        "TalosClient.etcdStatus ($S$C)$O" to reads { talos -> talos.etcdStatus() },
+        "TalosClient.clusterMembers ($S$C)$O" to reads { talos -> talos.clusterMembers() },
+        "TalosClient.disks ($S$C)$O" to reads { talos -> talos.disks() },
+        "TalosClient.networkLinks ($S$C)$O" to reads { talos -> talos.networkLinks() },
+        "TalosClient.networkAddresses ($S$C)$O" to reads { talos -> talos.networkAddresses() },
+        "TalosClient.mounts ($S$C)$O" to reads { talos -> talos.mounts() },
+        "TalosClient.resource ($S$S$S$S$C)$O" to reads { talos -> talos.resource("runtime", MACHINE_STATUSES, "machine") },
+        "TalosClient.resources ($S$S$S$C)$O" to reads { talos -> talos.resources("runtime", MACHINE_STATUSES) },
+        "TalosClient.logIds ($S$C)$O" to reads { talos -> talos.logIds() },
+        "TalosClient.logs ($S${S}ZLjava/lang/Integer;$LIMITS)$FLOW" to reads { talos -> talos.logs("kubelet").drain() },
+        "TalosClient.dmesg (${S}ZZ$LIMITS)$FLOW" to reads { talos -> talos.dmesg().drain() },
     )
 
     private val listed: List<String> =
@@ -125,20 +79,20 @@ class ReadEntriesTest {
     @Test
     fun anOverloadOfAReadIsAnEntryOfItsOwn() {
         // The review's OV: version(node, fresh), which rebooted. Listed as READ, it needs a call of its own here.
-        val overload = "READ   GrpcTalosClient.version (${S}Z$C)$O"
+        val overload = "READ   TalosClient.version (${S}Z$C)$O"
         val entries = readEntries(listed + overload)
-        assertTrue("GrpcTalosClient.version (${S}Z$C)$O" in entries - calls.keys)
+        assertTrue("TalosClient.version (${S}Z$C)$O" in entries - calls.keys)
         // What does fold: the call with defaults and its DefaultImpls twin, and the defaults constructor.
         val folded = readEntries(
             listOf(
                 "READ   TalosClient.version ($S$C)$O",
                 "READ   TalosClient.version\$default (L$CLIENT/TalosClient;$S${C}I$O)$O",
                 "READ   TalosClient\$DefaultImpls.version\$default (L$CLIENT/TalosClient;$S${C}I$O)$O",
-                "READ   TalosTransport.<init> (L$CLIENT/TalosEndpoint;$GRPC$GRPC)V",
-                "READ   TalosTransport.<init> (L$CLIENT/TalosEndpoint;$GRPC${GRPC}I$MARKER)V",
+                "READ   Channel.<init> (L$CLIENT/TalosClient;$S)V",
+                "READ   Channel.<init> (L$CLIENT/TalosClient;${S}I$MARKER)V",
             ),
         )
-        assertEquals(setOf("TalosClient.version ($S$C)$O", "TalosTransport.<init> (L$CLIENT/TalosEndpoint;$GRPC$GRPC)V"), folded)
+        assertEquals(setOf("TalosClient.version ($S$C)$O", "Channel.<init> (L$CLIENT/TalosClient;$S)V"), folded)
     }
 
     /**
@@ -170,7 +124,7 @@ class ReadEntriesTest {
         for ((entry, call) in calls) {
             val paths = record(call)
             assertEquals(emptyList(), offending(paths), "$entry called a method that does not read")
-            if (call.sends) assertTrue(paths.isNotEmpty(), "$entry reached FakeApid") else assertEquals(emptyList(), paths, entry)
+            assertTrue(paths.isNotEmpty(), "$entry reached FakeApid")
             used += paths
         }
         // The allow-list of the transports is this test's list, and holds nothing the reads do not use.
@@ -180,11 +134,11 @@ class ReadEntriesTest {
     @Test
     fun theRuleSeesAWrite() = runBlocking {
         // The review's T17: a read-looking entry that writes. Whatever its name, the method path gives it away.
-        val restartService = reads { talos, _ -> talos.writer().reboot("n1") }
+        val restartService = reads { talos -> talos.writer().reboot("n1") }
         assertEquals(listOf("/machine.MachineService/Reboot"), offending(record(restartService)))
-        val shutdown = reads { talos, _ -> talos.writer().shutdown("n1") }
+        val shutdown = reads { talos -> talos.writer().shutdown("n1") }
         assertEquals(listOf("/machine.MachineService/Shutdown"), offending(record(shutdown)))
-        val upgrade = reads { talos, _ -> talos.writer().upgrade("n1", "installer:v1") }
+        val upgrade = reads { talos -> talos.writer().upgrade("n1", "installer:v1") }
         assertEquals(listOf("/machine.MachineService/Upgrade"), offending(record(upgrade)))
     }
 
@@ -192,19 +146,19 @@ class ReadEntriesTest {
      * The method paths that [call] sent to FakeApid, each with a client of its own, and the one its transport refused
      * to send, if any: what the call tried to send counts, whether the guard let it out or not.
      */
-    private suspend fun record(call: Call): List<String> {
+    private suspend fun record(call: suspend (TalosClient) -> Unit): List<String> {
         apid.requests.clear()
-        val grpc = client()
+        val talos = client()
         var refused: String? = null
         try {
-            withTimeout(20.seconds) { call.run(grpc, grpc) }
+            withTimeout(20.seconds) { call(talos) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             // UNIMPLEMENTED from FakeApid, or what a write makes of it: only what was sent counts here.
             refused = generateSequence<Throwable>(e) { it.cause }.filterIsInstance<PathRefusedException>().firstOrNull()?.path
         } finally {
-            grpc.close()
+            talos.close()
         }
         return apid.requests.map { it.url.encodedPath } + listOfNotNull(refused)
     }
@@ -218,8 +172,6 @@ class ReadEntriesTest {
         const val O = "Ljava/lang/Object;"
         const val FLOW = "Lkotlinx/coroutines/flow/Flow;"
         const val LIMITS = "L$CLIENT/LogLimits;"
-        const val GRPC = "Lcom/squareup/wire/GrpcClient;"
-        const val FUNCTION = "Lkotlin/jvm/functions/Function0;"
         const val MARKER = "Lkotlin/jvm/internal/DefaultConstructorMarker;"
         const val MACHINE_STATUSES = "MachineStatuses.runtime.talos.dev"
     }

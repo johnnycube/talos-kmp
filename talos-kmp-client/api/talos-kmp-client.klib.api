@@ -257,41 +257,6 @@ final class io.github.johnnycube.taloskmp.client/EtcdMemberStatus { // io.github
     final fun toString(): kotlin/String // io.github.johnnycube.taloskmp.client/EtcdMemberStatus.toString|toString(){}[0]
 }
 
-final class io.github.johnnycube.taloskmp.client/GrpcTalosClient : io.github.johnnycube.taloskmp.client/TalosClient { // io.github.johnnycube.taloskmp.client/GrpcTalosClient|null[0]
-    constructor <init>(kotlin.collections/List<io.github.johnnycube.taloskmp.client/TalosTransport>, kotlin.time/Duration = ..., kotlin/Int = ..., kotlin/Function0<kotlin/Unit> = ...) // io.github.johnnycube.taloskmp.client/GrpcTalosClient.<init>|<init>(kotlin.collections.List<io.github.johnnycube.taloskmp.client.TalosTransport>;kotlin.time.Duration;kotlin.Int;kotlin.Function0<kotlin.Unit>){}[0]
-    constructor <init>(kotlin.collections/List<kotlin/Pair<io.github.johnnycube.taloskmp.client/TalosEndpoint, com.squareup.wire/GrpcClient>>, kotlin.time/Duration = ..., kotlin/Function0<kotlin/Unit> = ...) // io.github.johnnycube.taloskmp.client/GrpcTalosClient.<init>|<init>(kotlin.collections.List<kotlin.Pair<io.github.johnnycube.taloskmp.client.TalosEndpoint,com.squareup.wire.GrpcClient>>;kotlin.time.Duration;kotlin.Function0<kotlin.Unit>){}[0]
-
-    final fun close() // io.github.johnnycube.taloskmp.client/GrpcTalosClient.close|close(){}[0]
-    final fun dmesg(kotlin/String?, kotlin/Boolean, kotlin/Boolean, io.github.johnnycube.taloskmp.client/LogLimits): kotlinx.coroutines.flow/Flow<io.github.johnnycube.taloskmp.client/LogLine> // io.github.johnnycube.taloskmp.client/GrpcTalosClient.dmesg|dmesg(kotlin.String?;kotlin.Boolean;kotlin.Boolean;io.github.johnnycube.taloskmp.client.LogLimits){}[0]
-    final fun logs(kotlin/String, kotlin/String?, kotlin/Boolean, kotlin/Int?, io.github.johnnycube.taloskmp.client/LogLimits): kotlinx.coroutines.flow/Flow<io.github.johnnycube.taloskmp.client/LogLine> // io.github.johnnycube.taloskmp.client/GrpcTalosClient.logs|logs(kotlin.String;kotlin.String?;kotlin.Boolean;kotlin.Int?;io.github.johnnycube.taloskmp.client.LogLimits){}[0]
-    final suspend fun clusterMembers(kotlin/String?): kotlin.collections/List<io.github.johnnycube.taloskmp.client/ClusterMember> // io.github.johnnycube.taloskmp.client/GrpcTalosClient.clusterMembers|clusterMembers(kotlin.String?){}[0]
-    final suspend fun disks(kotlin/String?): kotlin.collections/List<io.github.johnnycube.taloskmp.client/Disk> // io.github.johnnycube.taloskmp.client/GrpcTalosClient.disks|disks(kotlin.String?){}[0]
-    final suspend fun etcdMembers(kotlin/String?): kotlin.collections/List<io.github.johnnycube.taloskmp.client/EtcdMember> // io.github.johnnycube.taloskmp.client/GrpcTalosClient.etcdMembers|etcdMembers(kotlin.String?){}[0]
-    final suspend fun etcdStatus(kotlin/String?): io.github.johnnycube.taloskmp.client/EtcdMemberStatus // io.github.johnnycube.taloskmp.client/GrpcTalosClient.etcdStatus|etcdStatus(kotlin.String?){}[0]
-    final suspend fun hostname(kotlin/String?): kotlin/String // io.github.johnnycube.taloskmp.client/GrpcTalosClient.hostname|hostname(kotlin.String?){}[0]
-    final suspend fun loadAverage(kotlin/String?): io.github.johnnycube.taloskmp.client/LoadAverage // io.github.johnnycube.taloskmp.client/GrpcTalosClient.loadAverage|loadAverage(kotlin.String?){}[0]
-    final suspend fun logIds(kotlin/String?): kotlin.collections/List<kotlin/String> // io.github.johnnycube.taloskmp.client/GrpcTalosClient.logIds|logIds(kotlin.String?){}[0]
-    final suspend fun machineStatus(kotlin/String?): io.github.johnnycube.taloskmp.client/MachineStatus // io.github.johnnycube.taloskmp.client/GrpcTalosClient.machineStatus|machineStatus(kotlin.String?){}[0]
-    final suspend fun memory(kotlin/String?): io.github.johnnycube.taloskmp.client/MemoryUsage // io.github.johnnycube.taloskmp.client/GrpcTalosClient.memory|memory(kotlin.String?){}[0]
-    final suspend fun mounts(kotlin/String?): kotlin.collections/List<io.github.johnnycube.taloskmp.client/Mount> // io.github.johnnycube.taloskmp.client/GrpcTalosClient.mounts|mounts(kotlin.String?){}[0]
-    final suspend fun networkAddresses(kotlin/String?): kotlin.collections/List<io.github.johnnycube.taloskmp.client/NetworkAddress> // io.github.johnnycube.taloskmp.client/GrpcTalosClient.networkAddresses|networkAddresses(kotlin.String?){}[0]
-    final suspend fun networkLinks(kotlin/String?): kotlin.collections/List<io.github.johnnycube.taloskmp.client/NetworkLink> // io.github.johnnycube.taloskmp.client/GrpcTalosClient.networkLinks|networkLinks(kotlin.String?){}[0]
-    final suspend fun resource(kotlin/String, kotlin/String, kotlin/String, kotlin/String?): io.github.johnnycube.taloskmp.client/TalosResource // io.github.johnnycube.taloskmp.client/GrpcTalosClient.resource|resource(kotlin.String;kotlin.String;kotlin.String;kotlin.String?){}[0]
-    final suspend fun resources(kotlin/String, kotlin/String, kotlin/String?): kotlin.collections/List<io.github.johnnycube.taloskmp.client/TalosResource> // io.github.johnnycube.taloskmp.client/GrpcTalosClient.resources|resources(kotlin.String;kotlin.String;kotlin.String?){}[0]
-    final suspend fun services(kotlin/String?): kotlin.collections/List<io.github.johnnycube.taloskmp.client/ServiceStatus> // io.github.johnnycube.taloskmp.client/GrpcTalosClient.services|services(kotlin.String?){}[0]
-    final suspend fun version(kotlin/String?): io.github.johnnycube.taloskmp.client/TalosVersion // io.github.johnnycube.taloskmp.client/GrpcTalosClient.version|version(kotlin.String?){}[0]
-
-    final object Companion { // io.github.johnnycube.taloskmp.client/GrpcTalosClient.Companion|null[0]
-        final const val DEFAULT_MAX_LOG_STREAMS // io.github.johnnycube.taloskmp.client/GrpcTalosClient.Companion.DEFAULT_MAX_LOG_STREAMS|{}DEFAULT_MAX_LOG_STREAMS[0]
-            final fun <get-DEFAULT_MAX_LOG_STREAMS>(): kotlin/Int // io.github.johnnycube.taloskmp.client/GrpcTalosClient.Companion.DEFAULT_MAX_LOG_STREAMS.<get-DEFAULT_MAX_LOG_STREAMS>|<get-DEFAULT_MAX_LOG_STREAMS>(){}[0]
-
-        final val DEFAULT_CALL_TIMEOUT // io.github.johnnycube.taloskmp.client/GrpcTalosClient.Companion.DEFAULT_CALL_TIMEOUT|{}DEFAULT_CALL_TIMEOUT[0]
-            final fun <get-DEFAULT_CALL_TIMEOUT>(): kotlin.time/Duration // io.github.johnnycube.taloskmp.client/GrpcTalosClient.Companion.DEFAULT_CALL_TIMEOUT.<get-DEFAULT_CALL_TIMEOUT>|<get-DEFAULT_CALL_TIMEOUT>(){}[0]
-        final val DEFAULT_UPGRADE_TIMEOUT // io.github.johnnycube.taloskmp.client/GrpcTalosClient.Companion.DEFAULT_UPGRADE_TIMEOUT|{}DEFAULT_UPGRADE_TIMEOUT[0]
-            final fun <get-DEFAULT_UPGRADE_TIMEOUT>(): kotlin.time/Duration // io.github.johnnycube.taloskmp.client/GrpcTalosClient.Companion.DEFAULT_UPGRADE_TIMEOUT.<get-DEFAULT_UPGRADE_TIMEOUT>|<get-DEFAULT_UPGRADE_TIMEOUT>(){}[0]
-    }
-}
-
 final class io.github.johnnycube.taloskmp.client/LoadAverage { // io.github.johnnycube.taloskmp.client/LoadAverage|null[0]
     constructor <init>(kotlin/Double, kotlin/Double, kotlin/Double) // io.github.johnnycube.taloskmp.client/LoadAverage.<init>|<init>(kotlin.Double;kotlin.Double;kotlin.Double){}[0]
 
@@ -560,8 +525,6 @@ final class io.github.johnnycube.taloskmp.client/ServiceStatus { // io.github.jo
 final class io.github.johnnycube.taloskmp.client/TalosEndpoint { // io.github.johnnycube.taloskmp.client/TalosEndpoint|null[0]
     constructor <init>(kotlin/String, kotlin/Int = ...) // io.github.johnnycube.taloskmp.client/TalosEndpoint.<init>|<init>(kotlin.String;kotlin.Int){}[0]
 
-    final val baseUrl // io.github.johnnycube.taloskmp.client/TalosEndpoint.baseUrl|{}baseUrl[0]
-        final fun <get-baseUrl>(): kotlin/String // io.github.johnnycube.taloskmp.client/TalosEndpoint.baseUrl.<get-baseUrl>|<get-baseUrl>(){}[0]
     final val host // io.github.johnnycube.taloskmp.client/TalosEndpoint.host|{}host[0]
         final fun <get-host>(): kotlin/String // io.github.johnnycube.taloskmp.client/TalosEndpoint.host.<get-host>|<get-host>(){}[0]
     final val port // io.github.johnnycube.taloskmp.client/TalosEndpoint.port|{}port[0]
@@ -600,19 +563,6 @@ final class io.github.johnnycube.taloskmp.client/TalosResource { // io.github.jo
     final fun hashCode(): kotlin/Int // io.github.johnnycube.taloskmp.client/TalosResource.hashCode|hashCode(){}[0]
     final fun protoSpec(): kotlin/ByteArray // io.github.johnnycube.taloskmp.client/TalosResource.protoSpec|protoSpec(){}[0]
     final fun toString(): kotlin/String // io.github.johnnycube.taloskmp.client/TalosResource.toString|toString(){}[0]
-}
-
-final class io.github.johnnycube.taloskmp.client/TalosTransport { // io.github.johnnycube.taloskmp.client/TalosTransport|null[0]
-    constructor <init>(io.github.johnnycube.taloskmp.client/TalosEndpoint, com.squareup.wire/GrpcClient, com.squareup.wire/GrpcClient = ...) // io.github.johnnycube.taloskmp.client/TalosTransport.<init>|<init>(io.github.johnnycube.taloskmp.client.TalosEndpoint;com.squareup.wire.GrpcClient;com.squareup.wire.GrpcClient){}[0]
-
-    final val calls // io.github.johnnycube.taloskmp.client/TalosTransport.calls|{}calls[0]
-        final fun <get-calls>(): com.squareup.wire/GrpcClient // io.github.johnnycube.taloskmp.client/TalosTransport.calls.<get-calls>|<get-calls>(){}[0]
-    final val endpoint // io.github.johnnycube.taloskmp.client/TalosTransport.endpoint|{}endpoint[0]
-        final fun <get-endpoint>(): io.github.johnnycube.taloskmp.client/TalosEndpoint // io.github.johnnycube.taloskmp.client/TalosTransport.endpoint.<get-endpoint>|<get-endpoint>(){}[0]
-    final val streams // io.github.johnnycube.taloskmp.client/TalosTransport.streams|{}streams[0]
-        final fun <get-streams>(): com.squareup.wire/GrpcClient // io.github.johnnycube.taloskmp.client/TalosTransport.streams.<get-streams>|<get-streams>(){}[0]
-
-    final fun toString(): kotlin/String // io.github.johnnycube.taloskmp.client/TalosTransport.toString|toString(){}[0]
 }
 
 final class io.github.johnnycube.taloskmp.client/TalosVersion { // io.github.johnnycube.taloskmp.client/TalosVersion|null[0]

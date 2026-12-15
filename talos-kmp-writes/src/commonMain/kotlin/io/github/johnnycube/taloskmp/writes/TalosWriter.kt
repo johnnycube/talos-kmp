@@ -48,9 +48,7 @@ import kotlin.time.Duration.Companion.minutes
  * - **At most once.** The library never repeats a write, and the JVM transport of `TalosClients` never sends one
  *   request twice (no redirects, no retries of OkHttp's own). A write moves on to the next endpoint only when the
  *   request certainly did not leave: the endpoint could not be reached or its TLS handshake failed
- *   (`TalosException.Unavailable` when none could). With a `GrpcClient` built elsewhere than in `TalosClients`, the
- *   library cannot tell that, and every transport failure of a write is an unknown outcome; such a client must not
- *   redirect or retry by itself either.
+ *   (`TalosException.Unavailable` when none could).
  * - **Four kinds of result.**
  *   - A [WriteAccepted]: the node took the write.
  *   - `TalosException.NotSent`: the check refused or threw; nothing was sent anywhere.
@@ -127,9 +125,8 @@ public interface TalosWriter {
      * @param force skip the checks of etcd's health and members on a control plane node. Talos warns that this may
      *   lose data.
      * @param rebootMode how the node restarts into the new release.
-     * @param timeout how long the node may take to answer: 5 minutes unless given, the value of
-     *   `GrpcTalosClient.DEFAULT_UPGRADE_TIMEOUT`, since the node answers only after it has pulled the image. When the
-     *   time is up, the call is `TalosException.UnknownOutcome`.
+     * @param timeout how long the node may take to answer: 5 minutes unless given, since the node answers only after it
+     *   has pulled the image. When the time is up, the call is `TalosException.UnknownOutcome`.
      * @throws IllegalArgumentException for an invalid [node], a blank [image] or a [timeout] that is not positive,
      *   before any call and before the check is asked.
      */

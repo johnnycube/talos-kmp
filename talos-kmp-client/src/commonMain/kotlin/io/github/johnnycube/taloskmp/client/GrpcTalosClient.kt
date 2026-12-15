@@ -75,23 +75,23 @@ import dev.talos.api.resource.definitions.enums.MachineType as ProtoMachineType
  *   handed to this client, so this one should not queue a call at all: a write that waited here would leave after
  *   its check said yes, however long the wait. The same connections may serve both.
  */
-public class TalosTransport(
-    public val endpoint: TalosEndpoint,
-    public val calls: GrpcClient,
-    public val streams: GrpcClient = calls,
+internal class TalosTransport(
+    val endpoint: TalosEndpoint,
+    val calls: GrpcClient,
+    val streams: GrpcClient = calls,
 ) {
     /**
      * Whether this transport's clients refuse what is not on the client's allow-list, as those of `TalosClients` do:
      * then a write carries the write gate in its metadata, and the transport takes it off before the request leaves.
-     * A transport a consumer builds is not guarded, and no write gate is sent over it.
+     * Over a transport that does not say so, as a test builds one, no write gate is sent.
      */
-    internal var guarded: Boolean = false
+    var guarded: Boolean = false
 
     /**
      * `OutgoingWrite.trust` of a write over this transport: the trust its clients were built with, which `TalosClients`
-     * describes from its CA; unknown for a transport a consumer builds, whose TLS setup is the consumer's.
+     * describes from its CA; unknown for a transport that does not say.
      */
-    internal var trust: ConnectionTrust = ConnectionTrust(TrustKind.UNKNOWN)
+    var trust: ConnectionTrust = ConnectionTrust(TrustKind.UNKNOWN)
 
     override fun toString(): String = "TalosTransport($endpoint)"
 }
@@ -104,8 +104,9 @@ public class TalosTransport(
  * [TalosException.UnknownOutcome], see "Writes" in [TalosWriter]. The writes are on the client's [writer].
  *
  * The platform factories (`TalosClients` on the JVM) build the [GrpcClient]s with the TLS setup and a guard that lets
- * out only this client's read methods, and its write methods only from its writer; this class is the protocol logic,
- * so it is also usable with a [GrpcClient] a consumer builds itself, which has no such guard.
+ * out only this client's read methods, and its write methods only from its writer; this class is the protocol logic.
+ * Neither it nor [TalosTransport] is public: a transport somebody else builds would have no such guard, might send a
+ * write twice and could not say whether a request left, and Wire's types would be part of the API.
  *
  * Wire sets no maximum size for a gRPC message, and neither does this class: an answer is read into memory whole,
  * whatever its size. The endpoint is trusted by its CA; nothing here protects against one that sends too much in
@@ -118,19 +119,12 @@ public class TalosTransport(
  *   as long as it runs (it does with OkHttp), and a client is not meant to hold hundreds of them.
  * @param onClose called by the first [close] after the log streams were told to end; a further close does nothing.
  */
-public class GrpcTalosClient(
+internal class GrpcTalosClient(
     transports: List<TalosTransport>,
     private val callTimeout: Duration = DEFAULT_CALL_TIMEOUT,
     private val maxLogStreams: Int = DEFAULT_MAX_LOG_STREAMS,
     private val onClose: () -> Unit = {},
 ) : TalosClient {
-    /** A client whose log streams use the [GrpcClient]s of the other calls, see [TalosTransport.streams]. */
-    public constructor(
-        endpoints: List<Pair<TalosEndpoint, GrpcClient>>,
-        callTimeout: Duration = DEFAULT_CALL_TIMEOUT,
-        onClose: () -> Unit = {},
-    ) : this(endpoints.map { TalosTransport(it.first, it.second) }, callTimeout, DEFAULT_MAX_LOG_STREAMS, onClose)
-
     private val transports = transports.toList()
 
     @Volatile
@@ -334,7 +328,7 @@ public class GrpcTalosClient(
         logs(id, node, follow, tailLines, LogNamespace.SYSTEM, limits)
 
     /** [logs] of any [namespace]. */
-    internal fun logs(
+    fun logs(
         id: String,
         node: String?,
         follow: Boolean,
@@ -850,18 +844,17 @@ public class GrpcTalosClient(
 
     private fun metadataFor(node: String?): Map<String, String> = if (node == null) emptyMap() else nodeMetadata(node)
 
-    public companion object {
-        public val DEFAULT_CALL_TIMEOUT: Duration = 15.seconds
+    companion object {
+        val DEFAULT_CALL_TIMEOUT: Duration = 15.seconds
 
         /**
          * How long [TalosWriter.upgrade] waits for the node's answer unless told otherwise: the default of its
-         * `timeout`, which is a literal in talos-kmp-writes; a test holds the two together. Useful to pass a multiple
-         * of it.
+         * `timeout`, which is a literal in talos-kmp-writes; a test holds the two together.
          */
-        public val DEFAULT_UPGRADE_TIMEOUT: Duration = 5.minutes
+        val DEFAULT_UPGRADE_TIMEOUT: Duration = 5.minutes
 
         /** How many log streams one client runs at a time unless told otherwise. */
-        public const val DEFAULT_MAX_LOG_STREAMS: Int = 64
+        const val DEFAULT_MAX_LOG_STREAMS: Int = 64
         private const val KIB = 1024L
         private const val MAX_STREAMED_MESSAGES = 10_000
 

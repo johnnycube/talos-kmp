@@ -9,8 +9,8 @@ public enum class TrustKind {
     CUSTOM_CA,
 
     /**
-     * talos-kmp does not know: the write goes over a `TalosTransport` whose `GrpcClient` a consumer built, and that
-     * client's TLS setup is the consumer's.
+     * Not known. No client of `TalosClients` reports it; a client of another kind, a fake for example, that has no TLS
+     * setup to describe may.
      */
     UNKNOWN,
 }
@@ -32,7 +32,7 @@ public enum class TrustKind {
  * the first one alone does not say what is trusted: a check that binds to a confirmed CA compares the whole list.
  *
  * The constructor is public so that a check can be tested with values of its own. It lowercases the digests and
- * refuses a combination the client never reports: [TrustKind.CUSTOM_CA] without certificates, [TrustKind.UNKNOWN]
+ * refuses a combination no client reports: [TrustKind.CUSTOM_CA] without certificates, [TrustKind.UNKNOWN]
  * with some, a digest that is not 32 bytes of hex. Equal when kind and certificates (in order) are equal.
  */
 public class ConnectionTrust(

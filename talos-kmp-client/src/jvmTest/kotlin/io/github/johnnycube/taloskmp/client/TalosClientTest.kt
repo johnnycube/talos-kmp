@@ -374,7 +374,7 @@ class TalosClientTest {
     fun `a client closed twice closes its transport once`() {
         var closes = 0
         val grpc = com.squareup.wire.GrpcClient.Builder().client(okhttp3.OkHttpClient()).baseUrl("https://127.0.0.1:1").build()
-        val talos = GrpcTalosClient(listOf(TalosEndpoint("127.0.0.1", 1) to grpc)) { closes++ }
+        val talos = GrpcTalosClient(listOf(TalosTransport(TalosEndpoint("127.0.0.1", 1), grpc))) { closes++ }
         talos.close()
         talos.close()
         assertEquals(1, closes)
