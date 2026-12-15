@@ -48,6 +48,12 @@ tasks.test {
     val readme = rootProject.layout.projectDirectory.file("README.md")
     inputs.file(readme).withPathSensitivity(PathSensitivity.NONE).withPropertyName("readme")
     systemProperty("taloskmp.consumer.readme", readme.asFile.absolutePath)
+    // PublicApiTest holds PublicApi.kt to the dumps.
+    inputs.files(rootProject.fileTree(".") { include("talos-kmp-*/api/*.api") })
+        .withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("apiDumps")
+    systemProperty("taloskmp.consumer.root", rootProject.layout.projectDirectory.asFile.absolutePath)
+    // After a dump update in the same build.
+    mustRunAfter(rootProject.subprojects.map { "${it.path}:updateKotlinAbi" }.filter { it != ":consumer-check:updateKotlinAbi" })
     jvmArgumentProviders.add(
         CommandLineArgumentProvider {
             listOf(

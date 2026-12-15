@@ -278,7 +278,9 @@ ends, and `rewrite` plays a client that sends something else than it was asked f
 
 ## What 1.x will keep
 
-The rules the API follows from 1.0 on. Until then any 0.x release may still change it.
+The rules the API follows from 1.0 on. Until then any 0.x release may still change it. Two things hold it: the ABI dumps in
+`api/` for compiled code, and for source code `consumer-check`'s `PublicApi.kt`, which uses every public declaration with
+named arguments and is only added to after 1.0.
 
 1. No public class is a data class. A new property comes last in the constructor and has a default; the old constructor
    stays for compiled code, hidden and with the defaults it had. Do not rely on the text of `toString`. The default of a

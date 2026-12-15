@@ -76,6 +76,23 @@ class ConsumerFenceTest {
         )
     }
 
+    /** Doors of 0.4 that 1.0 does not have, and that a later version must not open by accident. */
+    @Test
+    fun whatLeftTheApiDoesNotCompile() {
+        val uses = mapOf(
+            "fun w(client: TalosClient) = client.writer()" to "NO_VALUE_FOR_PARAMETER",
+            "suspend fun w(writer: TalosWriter) = writer.upgrade(\"n1\", \"image\")" to "UNRESOLVED_REFERENCE",
+            "val action = WriteAction.UPGRADE" to "UNRESOLVED_REFERENCE",
+            "val mode = io.github.johnnycube.taloskmp.client.RebootMode.DEFAULT" to "UNRESOLVED_REFERENCE",
+            "fun c(load: LoadAverage) = load.copy(load1 = 1.0)" to "UNRESOLVED_REFERENCE",
+            "fun c(load: LoadAverage): Double { val (one) = load; return one }" to "COMPONENT_FUNCTION_MISSING",
+            "val type = GrpcTalosClient::class" to "INVISIBLE_REFERENCE",
+            "class Own : TalosException.Unavailable(\"x\")" to "OPT_IN_TO_INHERITANCE_ERROR",
+            "const val MAX = LogLimits.DEFAULT_MAX_LINE_BYTES" to "CONST_VAL_WITH_NON_CONST_INITIALIZER",
+        )
+        for ((use, diagnostic) in uses) assertRefused("$IMPORTS\n$use\n", withWrites, diagnostic, WRITES_OPT_IN)
+    }
+
     private fun assertCompiles(source: String, classpath: String, vararg options: String) {
         val (code, output) = compileAsConsumer(source, classpath, *options)
         assertEquals(ExitCode.OK, code, output)
