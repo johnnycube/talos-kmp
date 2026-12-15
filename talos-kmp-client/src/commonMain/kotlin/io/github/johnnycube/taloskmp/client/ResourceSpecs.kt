@@ -153,6 +153,6 @@ private const val MOUNT_ENCRYPTION_PROVIDER_TAG = 7
 /**
  * Filesystem types of Talos 1.15 (`api/resource/definitions/enums/enums.proto` of v1.15.0-rc.0) that the vendored files
  * of 1.14 do not have. Named here and not in those files, because a new enum constant changes the public API of
- * talos-kmp-api. Remove it when the files are updated.
+ * talos-kmp-protocol. Remove it when the files are updated.
  */
 private val NEWER_FILESYSTEMS = mapOf(8L to "nfs", 9L to "tmpfs")

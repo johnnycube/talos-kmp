@@ -310,7 +310,7 @@ Use the `talosctl` of the minor's release, as the table names it.
 
 What the library asks of a Talos machine. Since when Talos has each call or resource type was not looked up; every
 "since" is to be confirmed by the test matrix (?). The protocol types are generated from the Talos v1.14.7 files in
-`talos-kmp-api/src/commonMain/proto/`.
+`talos-kmp-protocol/src/commonMain/proto/`.
 
 | What | Used by | Notes |
 | --- | --- | --- |

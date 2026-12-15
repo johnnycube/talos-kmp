@@ -22,7 +22,7 @@ kotlin {
             // The writes, implemented here. Not exported: a module that does not declare talos-kmp-writes itself
             // cannot name what writer() returns, so on the JVM it cannot write. The classpath is the fence.
             implementation(project(":talos-kmp-writes"))
-            implementation(project(":talos-kmp-api"))
+            implementation(project(":talos-kmp-protocol"))
             api(libs.kotlinx.coroutines.core)
         }
         commonTest.dependencies {

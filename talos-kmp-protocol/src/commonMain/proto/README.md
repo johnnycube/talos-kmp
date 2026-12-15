@@ -23,4 +23,4 @@ new; every other field the client reads has the same number and type in v1.12.12
 the files here are updated.
 
 To update: copy the same files from the new tag, run `./gradlew build`, and review the change of
-`talos-kmp-api/api/` (the generated public API).
+`talos-kmp-protocol/api/` (the generated public API).

@@ -300,8 +300,8 @@ public class TalosResource(
 
     /**
      * The spec in protobuf, encoded with the message of its type (`DiskSpec` for a disk, ...), a copy; empty when the
-     * node sent none. The messages are in the vendored Talos protocol files (`talos-kmp-api`), as far as this
-     * library reads them.
+     * node sent none. The bytes are Talos's. The messages this library itself decodes are generated in `talos-kmp-protocol`,
+     * which is outside the promise of 1.x: for another type, or for a stable one, generate them from Talos's protocol files.
      */
     public fun protoSpec(): ByteArray = protoSpec.copyOf()
 

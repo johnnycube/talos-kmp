@@ -919,7 +919,7 @@ private val REFUSAL_STATUSES = setOf(
 
 /**
  * The write methods of `machine.MachineService`. They are built here, not generated into `GrpcMachineServiceClient`
- * of talos-kmp-api, so that nothing public sends a write around `GrpcTalosClient.write` and its rules.
+ * of talos-kmp-protocol, so that nothing public sends a write around `GrpcTalosClient.write` and its rules.
  */
 private val REBOOT = GrpcMethod("/machine.MachineService/Reboot", RebootRequest.ADAPTER, RebootResponse.ADAPTER)
 private val SHUTDOWN = GrpcMethod("/machine.MachineService/Shutdown", ShutdownRequest.ADAPTER, ShutdownResponse.ADAPTER)

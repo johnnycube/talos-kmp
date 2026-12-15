@@ -186,7 +186,7 @@ class ClientWritesApiTest {
      *   ones of the main code, also split;
      * - `GrpcMethod` in any form (a type, a type argument, an alias), `newCall`, `newStreamingCall` or `newWebSocket`
      *   anywhere but at their sites today ([TRANSPORT_SITES]): the import, write's parameter and its one `newCall`,
-     *   and the two declarations. The reads go through the generated clients of talos-kmp-api;
+     *   and the two declarations. The reads go through the generated clients of talos-kmp-protocol;
      * - a `typealias` of a Wire type, or a Wire type imported under another name;
      * - `runBlocking`: the main code never blocks, so no function that is not `suspend` runs a call;
      * - the Writer built anywhere but in `newWriter`. The compiler refuses that too, as the Writer carries the marker.

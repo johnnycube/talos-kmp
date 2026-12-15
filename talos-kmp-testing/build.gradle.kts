@@ -34,7 +34,7 @@ kotlin {
             dependencies {
                 implementation(kotlin("test"))
                 implementation(libs.kotlinx.coroutines.test)
-                implementation(project(":talos-kmp-api"))
+                implementation(project(":talos-kmp-protocol"))
                 implementation(libs.okhttp.mockwebserver)
                 implementation(libs.bouncycastle.tls)
                 implementation(libs.bouncycastle.pkix)

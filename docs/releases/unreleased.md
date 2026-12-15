@@ -23,6 +23,7 @@ make when moving from 0.4.
 | `taloskmp.client.RebootMode`, `taloskmp.client.WriteAccepted` | `taloskmp.writes.RebootMode`, `taloskmp.writes.WriteAccepted` | Types of the writes artifact belong to its package |
 | a class of one's own that implements `TalosClient`, `TalosWriter` or `TalosWriterProvider`, with `by` too | `FakeTalosClient` of the new artifact `talos-kmp-testing`, for tests. Anything else needs the opt-in `TalosClientImplementation` or `TalosWriterImplementation` and may break in a minor release | These interfaces get members in 1.x |
 | `client.writer()` | `client.writer(SendCheck.Always)`, or a check | A write without a check is written out, not what a forgotten argument does |
+| the artifact `talos-kmp-api` | `talos-kmp-protocol`, the packages unchanged. It has the generated protocol types and is outside the promise: do not declare it | It was never the API, as its name said |
 | `cosi.resource.Metadata(...)` of the protocol artifact, by position or in compiled code | two parameters more before `unknownFields`, `labels` and `annotations`; name the arguments and compile again | Generated types follow the protocol and are outside the promise |
 | `LogLimits.DEFAULT_MAX_LINE_BYTES`, `LogLimits.DEFAULT_MAX_BUFFERED_BYTES`, `Talosconfig.MAX_SIZE` in an annotation or another `const` | `val`, no longer `const` | A `const` is copied into the code that uses it, which would keep the old value after a change |
 | the constructor of `TalosContext` of 0.3, hidden and only for compiled code | gone; compile against 0.5.0 | Nothing published needs it |
@@ -31,7 +32,7 @@ make when moving from 0.4.
 | `dmesg(node, tail = true)` | `dmesg(node, onlyNew = true)` | `tail` is a number of lines in `logs` and was a switch here |
 | `valueOf(name)` of a library enum, or a `when` without `else` | a `when` with an `else` | An enum may get a constant in a minor release |
 | `TalosEndpoint.baseUrl` | gone; `toString()` is the address dialled | Only the transport needs it |
-| a client on iOS over a `GrpcClient` of one's own | none | It never ran there; an iOS factory can come later without a break |
+| a client on iOS over a `GrpcClient` of one's own | none | It never ran there; an iOS factory can come later without a break. 1.0 publishes no iOS artifact |
 
 ## Added
 
