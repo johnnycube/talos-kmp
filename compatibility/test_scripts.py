@@ -22,7 +22,9 @@ def result(minor, **changes):
     return {**base, **changes}
 
 
-class MatrixTest(unittest.TestCase):
+class MatrixCase(unittest.TestCase):
+    """A versions file, rows, results and a document in a directory of their own."""
+
     def setUp(self):
         self.dir = tempfile.TemporaryDirectory()
         self.root = Path(self.dir.name)
@@ -33,10 +35,10 @@ class MatrixTest(unittest.TestCase):
         self.results.mkdir()
         self.rows = self.root / "rows.json"
         self.doc = self.root / "doc.md"
-        self.doc.write_text(f"head\n{matrix.BEGIN}\nold\n{matrix.END}\ntail\n")
+        self.doc.write_text(f"head\n{matrix.BEGIN}\nold\n{matrix.END}\n{matrix.NEXT_BEGIN}\n{matrix.NEXT_END}\ntail\n")
         self.set_rows([
             {"label": "0.1.0", "cells": {"1.12": "expected (?)", "1.13": "expected (1)"}},
-            {"label": "0.2.0", "version": "0.2.0", "note": "3"},
+            {"label": "0.2.0", "version": "0.2.0", "minors": MINORS, "note": "3"},
         ])
 
     def set_rows(self, rows):
@@ -59,6 +61,8 @@ class MatrixTest(unittest.TestCase):
     def table(self):
         return matrix.table(self.rows, self.versions, self.results)
 
+
+class MatrixTest(MatrixCase):
     def test_rewrites_and_then_checks_clean(self):
         self.put_all()
         self.assertEqual(1, self.run_main("--check"))
@@ -107,8 +111,7 @@ class MatrixTest(unittest.TestCase):
         self.put("0.3.0", "1.12", result("1.12"))
         with self.assertRaisesRegex(matrix.MatrixError, "no row names them"):
             self.table()
-        self.set_rows([{"label": "0.2.0", "version": "0.2.0"}, {"label": "0.3.0", "version": "0.3.0"},
-                       {"label": "0.9.0", "version": "0.9.0"}])
+        self.set_rows([{"label": v, "version": v, "minors": MINORS} for v in ("0.2.0", "0.3.0", "0.9.0")])
         with self.assertRaisesRegex(matrix.MatrixError, "does not exist"):
             self.table()
 
@@ -141,20 +144,20 @@ class MatrixTest(unittest.TestCase):
     def test_a_minor_outside_versions_json(self):
         self.put_all()
         self.put("0.2.0", "1.99", result("1.99"))
-        with self.assertRaisesRegex(matrix.MatrixError, "not in versions.json: 1.99"):
+        with self.assertRaisesRegex(matrix.MatrixError, "the row does not name: 1.99"):
             self.table()
 
     def test_the_server_is_of_the_minor_not_of_a_longer_one(self):
         # "v1.1" is a prefix of "v1.12.3" as text, but 1.12 is another minor than 1.1.
         self.versions.write_text(json.dumps({"talos": [{"minor": "1.1"}]}))
-        self.set_rows([{"label": "0.2.0", "version": "0.2.0"}])
+        self.set_rows([{"label": "0.2.0", "version": "0.2.0", "minors": ["1.1"]}])
         self.put("0.2.0", "1.1", result("1.1", server="v1.12.3"))
         with self.assertRaisesRegex(matrix.MatrixError, "server reported"):
             self.table()
 
     def test_static_row_must_name_every_minor(self):
         self.set_rows([{"label": "0.1.0", "cells": {"1.12": "expected"}}])
-        with self.assertRaisesRegex(matrix.MatrixError, "exactly the minors"):
+        with self.assertRaisesRegex(matrix.MatrixError, "last row .* exactly the supported minors"):
             self.table()
 
     def test_missing_markers_and_broken_file(self):
@@ -163,6 +166,142 @@ class MatrixTest(unittest.TestCase):
         self.assertEqual(2, self.run_main())
         (self.results / "0.2.0" / "1.12.json").write_text("{")
         self.assertEqual(2, self.run_main())
+
+
+class MovedCase(MatrixCase):
+    """A made-up move of the window: 2.1 to 2.3 becomes 2.2 to 2.4, with 2.4 a preview before it."""
+
+    def setUp(self):
+        super().setUp()
+        self.window(["2.1", "2.2", "2.3"], preview=[("2.4", "v2.4.0-rc.0")])
+        self.before = [
+            {"label": "0.1.0", "cells": {"2.1": "expected (?)", "2.2": "expected (?)", "2.3": "expected (1)"}},
+            {"label": "0.2.0", "version": "0.2.0", "minors": ["2.1", "2.2", "2.3"], "note": "3"},
+        ]
+        self.set_rows([*self.before, {"label": "next", "cells": {m: "expected" for m in ("2.1", "2.2", "2.3")}}])
+        for minor in ("2.1", "2.2", "2.3"):
+            self.put("0.2.0", minor, result(minor))
+
+    def window(self, talos, closed=(), preview=()):
+        self.versions.write_text(json.dumps({
+            "talos": [{"minor": m} for m in talos], "closed": list(closed),
+            "preview": [{"minor": m, "version": v} for m, v in preview],
+        }))
+
+    def move(self, *released):
+        """What docs/COMPATIBILITY.md, "Moving the window", asks for: pins, the last row, the new release's row."""
+        self.window(["2.2", "2.3", "2.4"], closed=["2.1"])
+        self.set_rows([*self.before, *released, {"label": "next", "cells": {m: "expected" for m in ("2.2", "2.3", "2.4")}}])
+
+
+class MovedWindowTest(MovedCase):
+    def test_a_preview_is_no_column(self):
+        self.assertIn("| talos-kmp | older | 2.1 | 2.2 | 2.3 |\n", self.table())
+
+    def test_the_results_of_the_closed_minor_stay(self):
+        self.move()
+        table = self.table()
+        self.assertIn("| talos-kmp | older | 2.1 | 2.2 | 2.3 | 2.4 |\n", table)
+        self.assertIn("| 0.1.0 | not supported | expected (?) | expected (?) | expected (1) | not tested |", table)
+        self.assertIn("| 0.2.0 | not supported | tested (3) | tested (3) | tested (3) | not tested |", table)
+        self.assertIn("| next | not supported | not supported | expected | expected | expected |", table)
+
+    def test_a_release_after_the_move(self):
+        self.move({"label": "0.3.0", "version": "0.3.0", "minors": ["2.2", "2.3", "2.4"], "note": "5"})
+        for minor in ("2.2", "2.3", "2.4"):
+            self.put("0.3.0", minor, result(minor))
+        self.assertIn("| 0.3.0 | not supported | not supported | tested (5) | tested (5) | tested (5) |", self.table())
+
+    def test_a_lost_result_of_the_closed_minor_is_not_hidden(self):
+        self.move()
+        (self.results / "0.2.0" / "2.1.json").unlink()
+        self.assertIn("| 0.2.0 | not supported | no result (3) | tested (3) |", self.table())
+
+    def test_a_dropped_minor_must_be_closed(self):
+        self.move()
+        self.window(["2.2", "2.3", "2.4"])
+        with self.assertRaisesRegex(matrix.MatrixError, "2.1 .*closed"):
+            self.table()
+
+    def test_the_last_row_follows_the_window(self):
+        self.window(["2.2", "2.3", "2.4"], closed=["2.1"])
+        with self.assertRaisesRegex(matrix.MatrixError, "last row .* exactly the supported minors"):
+            self.table()
+
+    def test_a_row_without_a_gap(self):
+        self.set_rows([{"label": "0.1.0", "cells": {"2.1": "expected", "2.3": "expected"}}, self.before[1]])
+        with self.assertRaisesRegex(matrix.MatrixError, "without a gap"):
+            self.table()
+
+    def test_a_generated_row_names_its_minors(self):
+        self.set_rows([{"label": "0.2.0", "version": "0.2.0"}])
+        with self.assertRaisesRegex(matrix.MatrixError, "minors"):
+            self.table()
+
+    def test_a_minor_has_one_place_in_versions_json(self):
+        for closed, preview in ((["2.2"], []), (["2.9"], []), ([], [("2.3", "v2.3.0-rc.1")]), ([], [("2.0", "v2.0.0-rc.1")])):
+            with self.subTest(closed=closed, preview=preview):
+                self.window(["2.1", "2.2", "2.3"], closed, preview)
+                with self.assertRaises(matrix.MatrixError):
+                    self.table()
+
+    def test_a_preview_names_a_prerelease(self):
+        self.window(["2.1", "2.2", "2.3"], preview=[("2.4", "v2.4.0")])
+        with self.assertRaisesRegex(matrix.MatrixError, "prerelease"):
+            self.table()
+
+    def test_a_prerelease_never_fills_a_cell(self):
+        self.move({"label": "0.3.0", "version": "0.3.0", "minors": ["2.2", "2.3", "2.4"]})
+        for minor in ("2.2", "2.3"):
+            self.put("0.3.0", minor, result(minor))
+        for changes in ({"server": "v2.4.0-rc.0"}, {"server": "v2.4.0 v2.4.0-rc.0"}, {"verdict": "passed on a prerelease"}):
+            with self.subTest(changes):
+                self.put("0.3.0", "2.4", result("2.4", **{"server": "v2.4.0-rc.0", **changes}))
+                with self.assertRaisesRegex(matrix.MatrixError, "prerelease"):
+                    self.table()
+
+
+class NextRunsTest(MovedCase):
+    """The second table: runs of commits that are in no release, a prerelease's among them."""
+
+    def runs(self):
+        return matrix.next_table(self.versions, self.results)
+
+    def test_none(self):
+        self.assertIn("None since the last release.", self.runs())
+
+    def test_a_prerelease_says_which_and_never_tested(self):
+        self.put("next", "v2.4.0-rc.0-reader", result("2.4", server="v2.4.0-rc.0", role="os:reader", runner="local",
+                                                      commit="0123456789abcdef", verdict="passed on a prerelease"))
+        self.put("next", "v2.3.1-reader", result("2.3", role="os:reader", runner="local", commit="0123456789abcdef"))
+        lines = self.runs().splitlines()
+        self.assertIn("| `v2.3.1` | supported | `os:reader` | `0123456` | local | 1 of 1 | passed |", lines)
+        self.assertIn(
+            "| `v2.4.0-rc.0` | **preview**, a prerelease | `os:reader` | `0123456` | local | 1 of 1 | passed on the prerelease v2.4.0-rc.0 |",
+            lines)
+        self.assertNotIn("tested", self.runs())
+        self.table()  # the directory is no stray release
+
+    def test_a_failed_run_says_so(self):
+        self.put("next", "v2.4.0-rc.0-reader", result("2.4", server="v2.4.0-rc.0", tests=[{"result": "passed"}, {"result": "failed"}]))
+        self.assertIn("| 1 of 2 | failed |", self.runs())
+
+    def test_a_run_of_an_unknown_minor_or_without_its_facts(self):
+        for data in (result("2.9"), result("2.4", server="v2.3.1"), result("2.3", commit=""), result("2.3", server="")):
+            with self.subTest(data):
+                self.put("next", "x", data)
+                with self.assertRaises(matrix.MatrixError):
+                    self.runs()
+
+    def test_both_tables_are_rewritten_and_checked(self):
+        self.doc.write_text(f"{matrix.BEGIN}\n{matrix.END}\nbetween\n{matrix.NEXT_BEGIN}\n{matrix.NEXT_END}\ntail\n")
+        self.put("next", "v2.3.1-reader", result("2.3"))
+        self.assertEqual(1, self.run_main("--check"))
+        self.assertEqual(0, self.run_main())
+        self.assertEqual(0, self.run_main("--check"))
+        self.assertIn("between", self.doc.read_text())
+        self.doc.write_text(self.doc.read_text().replace("1 of 1", "2 of 2"))
+        self.assertEqual(1, self.run_main("--check"))
 
 
 class RunnerFactTest(unittest.TestCase):
@@ -204,6 +343,15 @@ class RunnerFactTest(unittest.TestCase):
                 code, recorded = self.record_with(xml)
                 self.assertEqual(verdict, recorded["verdict"])
                 self.assertEqual(1, code)
+
+    def test_a_prerelease_is_never_recorded_as_tested(self):
+        ok = '<testcase classname="a.LiveTalosTest" name="t" time="1"/>'
+        code, recorded = self.record_with(ok, "--set", "server=v1.12.0-rc.0")
+        self.assertEqual((0, "passed on a prerelease"), (code, recorded["verdict"]))
+        failed = '<testcase classname="a.LiveTalosTest" name="t" time="1"><failure/></testcase>'
+        code, recorded = self.record_with(failed, "--set", "server=v1.12.0-rc.0")
+        self.assertEqual((1, "failed"), (code, recorded["verdict"]))
+        self.assertEqual("tested", self.record_with(ok, "--set", "server=v1.12.3")[1]["verdict"])
 
     def test_runner_is_local_unless_github(self):
         self.assertEqual("local", self.record({})["runner"])

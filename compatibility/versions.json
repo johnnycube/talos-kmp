@@ -14,9 +14,18 @@
     },
     {
       "minor": "1.14",
-      "version": "v1.14.7",
-      "talosctlSha256": "823deb86e20d79f08d000b266e63e4bffc772ee80364ce405bad5659bcacfb18",
-      "image": "ghcr.io/siderolabs/talos:v1.14.7@sha256:cf23135c4dc42f4031f6e68af92e312f2a1540c4071005d47ed82dbd58201cc3"
+      "version": "v1.14.8",
+      "talosctlSha256": "cb13f4841d9c41763bf5e95a8a069bfac5d5e914bb99d4d0f3d53ce3b63a7ece",
+      "image": "ghcr.io/siderolabs/talos:v1.14.8@sha256:3d5d3cc018e576651eeaa7e8175bce485baa96d522d17676510d3ec17b8d87b5"
+    }
+  ],
+  "closed": [],
+  "preview": [
+    {
+      "minor": "1.15",
+      "version": "v1.15.0-rc.0",
+      "talosctlSha256": "efa65cd6be20d8ad0a406285d07163cb182ecf0af333c91e1740cc1dd555d736",
+      "image": "ghcr.io/siderolabs/talos:v1.15.0-rc.0@sha256:363cebb4e49176dfaf8b1c5fc8d7ddf4fef7720910f3859471432851862ae2af"
     }
   ]
 }

@@ -12,7 +12,8 @@ with --set (library commit, tool versions, the server's own version) and every t
 skipped. The fact "runner" says where the run happened: "github-actions" when GITHUB_ACTIONS is set, otherwise "local"
 (a run on a developer's machine, not on GitHub); --set runner=... overrides it, and --set note=... can say why a run
 was repeated. It prints a Markdown table of the tests and exits with 1 unless every expected test class ran and every
-test passed: a skipped test never counts as tested.
+test passed: a skipped test never counts as tested. When the fact "server" is a prerelease (v1.15.0-rc.0), a run that
+passed has the verdict "passed on a prerelease" instead of "tested"; summary counts it as not tested.
 
 summary prints a Markdown table with one row per minor and exits with 1 unless every minor was tested. A rerun of a
 job adds a file of a later attempt; the newest attempt of a minor decides its row, and the row names that attempt.
@@ -32,6 +33,7 @@ from pathlib import Path
 
 
 NO_RESULT = "no result (stopped before the tests)"
+PRERELEASE = "passed on a prerelease"
 
 
 def emit(text: str) -> None:
@@ -64,12 +66,13 @@ def cases(directories: list[str]) -> list[dict]:
     return found
 
 
-def verdict(tests: list[dict], missing: list[str]) -> str:
+def verdict(tests: list[dict], missing: list[str], server: str) -> str:
     if missing or not tests or any(t["result"] == "failed" for t in tests):
         return "failed"
     if any(t["result"] == "skipped" for t in tests):
         return "incomplete"
-    return "tested"
+    # v1.15.0-rc.0: a minor counts as tested only on a release of it.
+    return PRERELEASE if "-" in server else "tested"
 
 
 def attempt_of(result: dict) -> int:
@@ -99,7 +102,7 @@ def record(args: argparse.Namespace) -> int:
         "minor": args.minor,
         "attempt": int(args.attempt),
         **facts,
-        "verdict": verdict(tests, missing),
+        "verdict": verdict(tests, missing, facts.get("server", "")),
         "missingClasses": missing,
         "tests": tests,
     }
@@ -112,7 +115,7 @@ def record(args: argparse.Namespace) -> int:
     lines += ["", "| Test class | Test | Result | Seconds |", "| --- | --- | --- | --- |"]
     lines += [f"| {t['class']} | {t['name']} | {t['result']} | {t['seconds']:.1f} |" for t in tests]
     emit("\n".join(lines))
-    return 0 if result["verdict"] == "tested" else 1
+    return 0 if result["verdict"] in ("tested", PRERELEASE) else 1
 
 
 def summary(args: argparse.Namespace) -> int:

@@ -82,8 +82,9 @@ tasks.named("check") {
 
 /**
  * docs/COMPATIBILITY.md shows the supported Talos minors and the pins of compatibility/versions.json, the file the
- * compatibility workflow builds its matrix from. Fails when they disagree: the minors of the matrix header, or the
- * block between the markers, which the failure prints as it should read.
+ * compatibility workflow builds its matrix from. Fails when they disagree: the minors of the matrix header (the closed
+ * ones, then the supported ones), or the block between the markers, which the failure prints as it should read. The
+ * pins of a preview, a minor that has only prereleases, stand in a table of their own in that block.
  */
 abstract class CheckCompatibilityDoc : DefaultTask() {
     @get:InputFile
@@ -103,13 +104,14 @@ abstract class CheckCompatibilityDoc : DefaultTask() {
         val json = groovy.json.JsonSlurper().parse(versions.get().asFile) as Map<String, Any?>
         val talos = json["talos"] as List<Map<String, String>>
         val minors = talos.map { it.getValue("minor") }
+        val closed = json["closed"] as List<String>? ?: emptyList()
+        val preview = json["preview"] as List<Map<String, String>>? ?: emptyList()
         val expected = buildList {
             add(BEGIN)
-            add("| Talos | talosctl | SHA-256 of `talosctl-linux-amd64` | Talos image |")
-            add("| --- | --- | --- | --- |")
-            talos.forEach {
-                val cells = listOf(it.getValue("version"), it.getValue("talosctlSha256"), it.getValue("image"))
-                add("| ${it.getValue("minor")} | " + cells.joinToString(" | ") { cell -> "`$cell`" } + " |")
+            addAll(pins("Talos", talos))
+            if (preview.isNotEmpty()) {
+                add("")
+                addAll(pins("Preview, not supported", preview))
             }
             add(END)
         }.joinToString("\n")
@@ -125,13 +127,22 @@ abstract class CheckCompatibilityDoc : DefaultTask() {
         }
         val header = text.lineSequence().firstOrNull { it.startsWith("| talos-kmp | older |") }
         val columns = header?.split("|")?.map { it.trim() }?.filter { it.isNotEmpty() }?.drop(2)
-        if (columns != minors) {
-            problems += "The matrix header names $columns, compatibility/versions.json $minors."
+        if (columns != closed + minors) {
+            problems += "The matrix header names $columns, compatibility/versions.json ${closed + minors}."
         }
         if (problems.isNotEmpty()) {
             throw GradleException("docs/COMPATIBILITY.md and compatibility/versions.json disagree.\n" + problems.joinToString("\n"))
         }
         report.get().asFile.writeText("docs/COMPATIBILITY.md matches compatibility/versions.json: $minors\n")
+    }
+
+    private fun pins(title: String, entries: List<Map<String, String>>): List<String> = buildList {
+        add("| $title | talosctl | SHA-256 of `talosctl-linux-amd64` | Talos image |")
+        add("| --- | --- | --- | --- |")
+        entries.forEach {
+            val cells = listOf(it.getValue("version"), it.getValue("talosctlSha256"), it.getValue("image"))
+            add("| ${it.getValue("minor")} | " + cells.joinToString(" | ") { cell -> "`$cell`" } + " |")
+        }
     }
 
     private companion object {
@@ -152,9 +163,9 @@ tasks.named("check") {
     dependsOn(checkCompatibilityDoc)
 }
 
-// The matrix in docs/COMPATIBILITY.md is generated from the result files committed for each release (see the header
-// of compatibility/matrix.py). The check runs the script with --check and the scripts' own tests; both need python3,
-// the standard library only. After a new result file: `python3 compatibility/matrix.py`, then commit the rewrite.
+// The matrix in docs/COMPATIBILITY.md and the table of the runs since the last release are generated from the committed
+// result files (see the header of compatibility/matrix.py). The check runs the script with --check and the scripts' own
+// tests; both need python3, the standard library only. After a new result file: `python3 compatibility/matrix.py`, then commit the rewrite.
 val checkCompatibilityMatrix = tasks.register<Exec>("checkCompatibilityMatrix") {
     group = LifecycleBasePlugin.VERIFICATION_GROUP
     description = "Checks that the matrix of docs/COMPATIBILITY.md is what the committed result files give."
