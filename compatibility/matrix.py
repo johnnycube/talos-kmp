@@ -11,8 +11,9 @@ first, in two kinds:
 
   {"label": "0.2.0", "version": "0.2.0", "note": "3"}
       a row generated from docs/compatibility/<version>/<minor>.json, the files results.py record writes. A cell says
-      "tested" only for a file whose verdict is tested, whose minor is the column's, whose server version is of that
-      minor, and whose commit is the same in every file of the row; "failed", "incomplete" or "no result" otherwise.
+      "tested" only for a file whose verdict is tested, that lists tests of which every one passed, with no missing
+      class, whose minor is the column's, whose server version is of that minor, and whose commit is the same in
+      every file of the row; "failed", "incomplete" or "no result" otherwise. A static cell may not say "tested".
       "note" is the footnote number the cell carries.
   {"label": "0.1.0", "cells": {"1.12": "expected (?)", ...}}
       a row of a version without committed results: its wording stays as written, one cell per minor.
@@ -53,6 +54,17 @@ def load(path: Path) -> dict:
     return result
 
 
+def proven(result: dict) -> bool:
+    """A file proves "tested" only when it lists tests, every one passed, and no expected class is missing."""
+    tests = result.get("tests")
+    return (
+        isinstance(tests, list)
+        and bool(tests)
+        and all(isinstance(t, dict) and t.get("result") == "passed" for t in tests)
+        and not result.get("missingClasses")
+    )
+
+
 def generated_row(row: dict, minors: list[str], results: Path) -> list[str]:
     version = row["version"]
     directory = results / version
@@ -75,6 +87,9 @@ def generated_row(row: dict, minors: list[str], results: Path) -> list[str]:
             raise MatrixError(f"{directory / (minor + '.json')} is of minor {result.get('minor')}")
         elif result.get("verdict") != "tested":
             cells.append(f"{result.get('verdict', 'failed')}{note}")
+        elif not proven(result):
+            # The verdict field alone is not trusted: the tests themselves must show it.
+            cells.append(f"failed{note}")
         elif not str(result.get("server", "")).startswith(f"v{minor}."):
             raise MatrixError(f"{directory / (minor + '.json')}: the server reported {result.get('server')!r}, not {minor}")
         elif not result.get("commit"):
@@ -88,6 +103,9 @@ def static_row(row: dict, minors: list[str]) -> list[str]:
     cells = row.get("cells")
     if not isinstance(cells, dict) or sorted(cells) != sorted(minors):
         raise MatrixError(f"row {row['label']}: its cells must name exactly the minors {minors}")
+    for minor, cell in cells.items():
+        if str(cell).strip().lower().startswith("tested"):
+            raise MatrixError(f"row {row['label']}: the cell of {minor} says tested; only result files may say that")
     return [str(cells[minor]) for minor in minors]
 
 

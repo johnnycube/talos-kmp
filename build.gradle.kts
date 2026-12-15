@@ -166,9 +166,10 @@ val checkCompatibilityMatrix = tasks.register<Exec>("checkCompatibilityMatrix") 
     )
     inputs.dir("docs/compatibility")
     outputs.file(layout.buildDirectory.file("reports/compatibility/matrix.txt"))
+    val report = layout.buildDirectory.file("reports/compatibility/matrix.txt")
     workingDir = rootDir
     commandLine("python3", "-B", "compatibility/matrix.py", "--check")
-    doLast { layout.buildDirectory.file("reports/compatibility/matrix.txt").get().asFile.writeText("ok\n") }
+    doLast { report.get().asFile.writeText("ok\n") }
 }
 
 val testCompatibilityScripts = tasks.register<Exec>("testCompatibilityScripts") {
@@ -176,9 +177,10 @@ val testCompatibilityScripts = tasks.register<Exec>("testCompatibilityScripts") 
     description = "Runs the self-test of compatibility/matrix.py and compatibility/results.py."
     inputs.files(fileTree("compatibility") { include("*.py") })
     outputs.file(layout.buildDirectory.file("reports/compatibility/scripts.txt"))
+    val report = layout.buildDirectory.file("reports/compatibility/scripts.txt")
     workingDir = rootDir.resolve("compatibility")
     commandLine("python3", "-B", "-m", "unittest", "discover", "-s", ".")
-    doLast { layout.buildDirectory.file("reports/compatibility/scripts.txt").get().asFile.writeText("ok\n") }
+    doLast { report.get().asFile.writeText("ok\n") }
 }
 
 tasks.named("check") {

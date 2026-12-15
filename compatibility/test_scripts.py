@@ -17,7 +17,8 @@ MINORS = ["1.12", "1.13"]
 
 def result(minor, **changes):
     base = {"minor": minor, "attempt": 1, "commit": "abc", "server": f"v{minor}.1", "verdict": "tested",
-            "missingClasses": [], "tests": []}
+            "missingClasses": [],
+            "tests": [{"class": "LiveTalosTest", "name": "t", "result": "passed", "seconds": 1.0}]}
     return {**base, **changes}
 
 
@@ -111,6 +112,46 @@ class MatrixTest(unittest.TestCase):
         with self.assertRaisesRegex(matrix.MatrixError, "does not exist"):
             self.table()
 
+    def test_a_file_must_show_what_its_verdict_says(self):
+        broken = {
+            "a failed test": {"tests": [{"result": "passed"}, {"result": "failed"}]},
+            "a skipped test": {"tests": [{"result": "passed"}, {"result": "skipped"}]},
+            "no tests": {"tests": []},
+            "a missing class": {"missingClasses": ["LiveTalosTest"]},
+        }
+        for name, change in broken.items():
+            with self.subTest(name):
+                self.put("0.2.0", "1.12", result("1.12", **change))
+                self.put("0.2.0", "1.13", result("1.13"))
+                self.assertIn("| failed (3) | tested (3) |", self.table())
+
+    def test_a_static_cell_cannot_say_tested(self):
+        for cell in ("tested (8)", "Tested", " tested"):
+            with self.subTest(cell):
+                self.set_rows([{"label": "0.4.0", "cells": {"1.12": "expected", "1.13": cell}}])
+                with self.assertRaisesRegex(matrix.MatrixError, "only result files may say that"):
+                    self.table()
+
+    def test_a_file_names_its_commit(self):
+        self.put("0.2.0", "1.12", result("1.12", commit=""))
+        self.put("0.2.0", "1.13", result("1.13", commit=""))
+        with self.assertRaisesRegex(matrix.MatrixError, "names no library commit"):
+            self.table()
+
+    def test_a_minor_outside_versions_json(self):
+        self.put_all()
+        self.put("0.2.0", "1.99", result("1.99"))
+        with self.assertRaisesRegex(matrix.MatrixError, "not in versions.json: 1.99"):
+            self.table()
+
+    def test_the_server_is_of_the_minor_not_of_a_longer_one(self):
+        # "v1.1" is a prefix of "v1.12.3" as text, but 1.12 is another minor than 1.1.
+        self.versions.write_text(json.dumps({"talos": [{"minor": "1.1"}]}))
+        self.set_rows([{"label": "0.2.0", "version": "0.2.0"}])
+        self.put("0.2.0", "1.1", result("1.1", server="v1.12.3"))
+        with self.assertRaisesRegex(matrix.MatrixError, "server reported"):
+            self.table()
+
     def test_static_row_must_name_every_minor(self):
         self.set_rows([{"label": "0.1.0", "cells": {"1.12": "expected"}}])
         with self.assertRaisesRegex(matrix.MatrixError, "exactly the minors"):
@@ -135,6 +176,34 @@ class RunnerFactTest(unittest.TestCase):
                     contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(0, results.main())
             return json.loads(out.read_text())
+
+    def record_with(self, tests, *extra):
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "TEST-X.xml").write_text(f"<testsuite>{tests}</testsuite>")
+            out = Path(tmp) / "out" / "1.12.json"
+            argv = ["record", "--minor", "1.12", "--out", str(out), "--expect", "LiveTalosTest", *extra, tmp]
+            with mock.patch.dict(os.environ, {}, clear=True), mock.patch("sys.argv", ["results.py", *argv]), \
+                    contextlib.redirect_stdout(io.StringIO()):
+                code = results.main()
+            return code, json.loads(out.read_text())
+
+    def test_runner_can_be_set(self):
+        ok = '<testcase classname="a.LiveTalosTest" name="t" time="1"/>'
+        self.assertEqual("elsewhere", self.record_with(ok, "--set", "runner=elsewhere")[1]["runner"])
+
+    def test_failed_skipped_and_missing_are_not_tested(self):
+        head = '<testcase classname="a.LiveTalosTest" name="t" time="1">'
+        cases = {
+            "failed": (head + "<failure/></testcase>", "failed"),
+            "error": (head + "<error/></testcase>", "failed"),
+            "skipped": (head + "<skipped/></testcase>", "incomplete"),
+            "missing": ('<testcase classname="a.Other" name="t" time="1"/>', "failed"),
+        }
+        for name, (xml, verdict) in cases.items():
+            with self.subTest(name):
+                code, recorded = self.record_with(xml)
+                self.assertEqual(verdict, recorded["verdict"])
+                self.assertEqual(1, code)
 
     def test_runner_is_local_unless_github(self):
         self.assertEqual("local", self.record({})["runner"])
