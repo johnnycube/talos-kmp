@@ -31,7 +31,8 @@ The table is generated: `python3 compatibility/matrix.py` rewrites it from the r
 `docs/compatibility/<version>/` and `compatibility/rows.json`, and `./gradlew check` runs it with `--check`, so a
 cell cannot say "tested" without a committed file that says so. The rows of 0.2.0 and 0.4.1 have "tested" cells: 0.2.0
 from a run of the test matrix on GitHub (3), 0.4.1 from a run on the development machine (7), each with its result
-files committed. The other released versions have no recorded run, and their cells keep the wording they had.
+files committed. The other released versions have no recorded run: the cells of 0.1.0 and 0.1.1 keep the wording they had, and the rows
+of 0.3.0, 0.3.1 and 0.4.0, which the table did not have before, say "expected (8)".
 
 The three numbered columns are the three newest Talos minors: the window talos-kmp tests, decided by the owner on 7
 December 2026. Older versions are outside the tested range; nothing is promised for them. 1.14 is the newest minor
@@ -39,7 +40,7 @@ this repository has met: the vendored protocol files and `talosctl` on the devel
 December 2026 it is also the newest Talos minor released (release tags of the upstream repository); the workflow
 warns when a newer one appears.
 
-1.12 and 1.13 are "expected (?)" because since when Talos has each call and resource type below was not looked up,
+In the rows of 0.1.0 and 0.1.1, 1.12 and 1.13 are "expected (?)" because since when Talos has each call and resource type below was not looked up,
 except for the resource types of the resource calls (4).
 
 1. 0.1.0 on 1.14: `LiveTalosTest` (`talos-kmp-client`, `jvmTest`) ran by hand against a throwaway docker cluster,
@@ -66,14 +67,14 @@ replaces this with a recorded version per run.
    12194ea6d95e07041b31c1526b1360e1012f1ee5 1.12 1.13 1.14` prints the summary from them. The push of the release
    commit to `main` starts the matrix again, on that commit: its green run is the gate for the tag (see "Plan").
 
-4. next on 1.12, 1.13 and 1.14, the resource calls: their resource types and the fields the client decodes were
+4. a commit between 0.2.0 and 0.3.0 (the "next" of its day) on 1.12, 1.13 and 1.14, the resource calls: their resource types and the fields the client decodes were
    looked up in the Talos sources of v1.12.12, v1.13.13 and v1.14.7 (see "What decides compatibility"), and
    `LiveTalosTest` with its tests of the resource calls passed by hand, all 19 tests, against a throwaway docker
    cluster of each (one control plane, one worker, `os:reader`, the `talosctl` and image of the table below; the
    nodes reported v1.12.12, v1.13.13 and v1.14.7), on 8 December 2026. Not "tested": no result files are committed.
    A node in docker has no disks, so `disks` returned an empty list on each: a disk is decoded in the unit tests only.
 
-5. next on 1.12, 1.13 and 1.14, the writes `reboot`, `shutdown` and `upgrade`: the calls, their messages and the
+5. a commit between 0.2.0 and 0.3.0 (the "next" of its day) on 1.12, 1.13 and 1.14, the writes `reboot`, `shutdown` and `upgrade`: the calls, their messages and the
    roles Talos requires were looked up in the Talos sources of v1.12.12, v1.13.13 and v1.14.7 (see "What decides
    compatibility"). On 8 December 2026 the three tests of the writes in `LiveTalosTest` passed by hand against a
    throwaway docker cluster of each minor (one control plane, one worker, the images of the table below; the
@@ -88,7 +89,7 @@ replaces this with a recorded version per run.
    where before `os:reader` alone was enough); in docker that sends the same writes. It ran live with the tightened
    guard on 9 December 2026, with the same answers, see (6).
 
-6. next on 1.12, 1.13 and 1.14, the whole `LiveTalosTest` with the tightened guard: on 9 December 2026 all 22 tests
+6. the commits of 9 December 2026, in 0.3.0, on 1.12, 1.13 and 1.14, the whole `LiveTalosTest` with the tightened guard: on 9 December 2026 all 22 tests
    passed by hand against a throwaway docker cluster of each minor (one control plane, one worker, the images of the
    table below; the `talosctl` of the table for 1.12 and 1.13, checked against its sum, a Homebrew build of
    `talosctl` v1.14.7 for 1.14), each with an `os:reader`, an `os:operator` and an `os:admin` talosconfig. The nodes
@@ -112,18 +113,23 @@ replaces this with a recorded version per run.
    release (checked against the SHA-256 of `compatibility/versions.json`), the Talos image by its digest, `talosctl
    cluster create docker` with one control plane and one worker on 10.5.0.0/24, an `os:reader` talosconfig made with
    `talosctl config new`, then `LiveTalosTest` with the build cache off, and `results.py record`. The cluster was
-   destroyed after each run. The library commit is 203b8de, the last commit with library code; the release commit of
-   0.4.1 changes the version, the documentation, the matrix script and the build's checks, and no code of the
-   library. All 22 tests passed on each minor at the first attempt, none skipped, none repeated; the nodes reported
+   destroyed after each run. The library commit is 203b8de. Its library code is that of 81d3dab, the last commit that
+   changed it; 203b8de only caps the heap of the ktlint JVM. The commits after 203b8de (the matrix script, its
+   self-test, the new build tasks, the results, the version and the documents) change no code of the library: the
+   sources of the modules are the same in 203b8de and in the tag. The runs used the sources of 203b8de in a worktree
+   that also held uncommitted changes to `compatibility/results.py` (the `runner` fact, so all three runs) and, for the
+   runs on 1.13 and 1.14, to `build.gradle.kts` (the two new tasks); those changes were committed afterwards, and the
+   run on 1.12 may have started its Gradle build before the second one was written. All 22 tests passed on each minor at the first attempt, none skipped, none repeated; the nodes reported
    v1.12.12, v1.13.13 and v1.14.7 through `Version`. The result files are `docs/compatibility/0.4.1/1.12.json`,
    `1.13.json` and `1.14.json`; each says `"runner": "local"`, as `results.py record` writes it outside GitHub
    Actions. `python3 compatibility/results.py summary --results docs/compatibility/0.4.1 --commit
    203b8de2b5612af0a20aa897a347f18f69224a1a 1.12 1.13 1.14` prints the summary from them. The earlier runs by hand of
-   (4), (5) and (6) were of commits before this one. The run on a development machine is weaker evidence than the
+   (4), (5) and (6) were of older commits. The run on a development machine is weaker evidence than the
    workflow's: nobody else can reproduce its environment from a log, and the result files are the only record. The
    first run on GitHub after minutes are available again replaces it as the gate for the next release.
 8. 0.3.0, 0.3.1 and 0.4.0 on 1.12, 1.13 and 1.14: no recorded run of these tags. The runs by hand of (4), (5) and
-   (6) were made on commits between 0.2.0 and 0.3.0 and one after it, and are not committed. 0.4.1 changes the code of
+   (6) were made on commits between 0.2.0 and 0.3.0 (82c037c, 8a10f54 and 2707eb6 are all in v0.3.0), and are not
+   committed. 0.4.1 changes the code of
    0.4.0 only in how a TLS version alert after a written request is reported (see its notes), which `LiveTalosTest`
    does not provoke; so the run of 0.4.1 says much, but not "tested", of 0.4.0.
 9. next (`main`) is 0.4.1 plus whatever has been committed since. No run is recorded for those commits.
@@ -165,8 +171,12 @@ component image would reach the matrix unnoticed; the recorded Talos tag still n
 
 `compatibility/versions.json` is the single source: the workflow builds its matrix from it, and the table below
 shows it. `./gradlew build` fails when the two disagree (the task `checkCompatibilityDoc` compares this table and
-the minors of the matrix header above with the file). To move the window, change the file, then this table and the
-matrix header, as the failing check prints them.
+the minors of the matrix header above with the file). To move the window, change the file, then this table, the
+matrix header and the columns of `compatibility/rows.json`, as the failing checks print them. The generated matrix
+then refuses the older results of released rows (`matrix.py` errors on a result file of a minor that left the window
+and on a static row that lacks a new minor, and shows "no result" for a generated row without a file of a new minor):
+before the window first moves, the script must learn closed columns, so that a
+released row keeps the minors it was tested on. That is not built yet.
 
 <!-- compatibility/versions.json: begin -->
 | Talos | talosctl | SHA-256 of `talosctl-linux-amd64` | Talos image |
@@ -319,7 +329,8 @@ Built, see "The test matrix" above: `compatibility.yml` with `talosctl cluster c
 - **The gate before a tag:** talos-kmp has no release workflow; its tags are made by hand, and poctos builds
   against the tag named in its `.github/talos-kmp-ref`. Until the library has a release workflow that calls
   `compatibility.yml`, the gate is a rule: a green run of the workflow for the commit that gets the tag. Nothing
-  enforces it until then.
+  enforces it until then. For 0.4.1 the rule could not be kept as written: GitHub Actions did not run, so the three
+  minors ran locally, by hand, on 203b8de, whose library code the tag has (note 7).
 
 ### 2. The matrix is generated
 
