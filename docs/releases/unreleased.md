@@ -20,9 +20,13 @@ make when moving from 0.4.
 | `copy()` and destructuring of `TalosVersion`, `UnmetCondition`, `MachineStatus`, `ServiceStatus`, `MemoryUsage`, `LoadAverage`, `EtcdMember`, `EtcdMemberStatus`, `ClusterMember`, `Disk`, `NetworkLink`, `NetworkAddress`, `Mount`, `ResourceMetadata`, `LogLine`, `WriteAccepted` | gone: read the properties, or call the constructor. `equals`, `hashCode` and `toString` are as before | They were data classes, whose `copy` and `componentN` make every new property a break. Talos adds fields often |
 | `LogLimits.DEFAULT_MAX_LINE_BYTES`, `LogLimits.DEFAULT_MAX_BUFFERED_BYTES`, `Talosconfig.MAX_SIZE` in an annotation or another `const` | `val`, no longer `const` | A `const` is copied into the code that uses it, which would keep the old value after a change |
 | the constructor of `TalosContext` of 0.3, hidden and only for compiled code | gone; compile against 0.5.0 | Nothing published needs it |
+| `TalosException.Unavailable` for a call of a closed client, or one that `close` cut short | `TalosException.ClientClosed`, a subtype: a `catch` of `Unavailable` still gets it. A write under way stays `UnknownOutcome`, now with `ClientClosed` as its cause | "You closed it" and "the network is down" looked alike |
+| a call that `close` cancelled may end with a `CancellationException`, or with `DeadlineExceeded` | `ClientClosed` | A cancellation that is not the caller's must not look like one |
 | `TalosEndpoint.baseUrl` | gone; `toString()` is the address dialled | Only the transport needs it |
 | a client on iOS over a `GrpcClient` of one's own | none | It never ran there; an iOS factory can come later without a break |
 
 ## Added
 
 - `ResourceMetadata.labels` and `annotations`, for any resource.
+- `TalosException.ClientClosed`. The direct kinds of `TalosException` are fixed from here on: a new failure is a subtype
+  of one of the nine.

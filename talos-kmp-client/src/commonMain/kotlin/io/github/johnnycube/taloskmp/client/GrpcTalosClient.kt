@@ -443,7 +443,7 @@ internal class GrpcTalosClient(
     }
 
     override fun close() {
-        // Once: a second close finds the job complete.
+        // First of all, so that whatever the close breaks finds the client closed and says so. Once: a second close finds the job complete.
         if (closed.complete()) onClose()
     }
 
@@ -583,7 +583,7 @@ internal class GrpcTalosClient(
             }
             if (taken) return null
             return when {
-                closed.isCompleted -> TalosException.Unavailable("the client was closed")
+                closed.isCompleted -> clientClosed()
                 else -> TalosException.DeadlineExceeded("no log stream became free within $wait: $maxLogStreams are running")
             }
         }
@@ -608,8 +608,8 @@ internal class GrpcTalosClient(
             // Whether a message arrived, and whether the endpoint answered at all (a gRPC status is an answer too).
             var delivered = false
             var answered = false
+            if (closed.isCompleted) return clientClosed(unreachable)
             val failure: TalosException? = try {
-                if (closed.isCompleted) throw IOException("the client is closed")
                 readStream(call(transports[index].streams), metadata, request, idleTimeout = if (follow) null else callTimeout) { data ->
                     delivered = true
                     answered = true
@@ -624,7 +624,7 @@ internal class GrpcTalosClient(
             } catch (e: CancellationException) {
                 // The collector left. A cancellation that is not ours is the call's: it must not look like the end.
                 currentCoroutineContext().ensureActive()
-                TalosException.Unavailable("the stream from $endpoint was cancelled")
+                if (closed.isCompleted) clientClosed(unreachable) else TalosException.Unavailable("the stream from $endpoint was cancelled")
             } catch (e: TalosException) {
                 e
             } catch (e: GrpcException) {
@@ -634,7 +634,7 @@ internal class GrpcTalosClient(
                 e.refusedPath()?.let { throw notAllowed(it, e) }
                 val why = e.message ?: e::class.simpleName
                 val unavailable = when {
-                    closed.isCompleted -> TalosException.Unavailable("the client was closed")
+                    closed.isCompleted -> clientClosed(unreachable, e)
                     delivered -> TalosException.Unavailable("the stream from $endpoint broke: $why", e)
                     e.isTlsVersionRefused() -> tlsVersionUnsupported(endpoint, e)
                     e.isServerNameRefused() -> serverNameMismatch(endpoint, e)
@@ -654,7 +654,7 @@ internal class GrpcTalosClient(
             if (answered) preferred = index
             return failure
         }
-        return unreachable.report()
+        return failed(unreachable)
     }
 
     /**
@@ -713,6 +713,7 @@ internal class GrpcTalosClient(
             val index = (start + offset) % transports.size
             val endpoint = transports[index].endpoint
             val client = transports[index].calls
+            if (closed.isCompleted) throw clientClosed(unreachable)
             try {
                 val result = withTimeout(callTimeout) { block(client) }
                 preferred = index
@@ -721,8 +722,12 @@ internal class GrpcTalosClient(
                 // A timeout the caller put around the call cancels this coroutine and arrives as the same exception.
                 // It is the caller's, not a deadline of the call.
                 currentCoroutineContext().ensureActive()
+                if (closed.isCompleted) throw clientClosed(unreachable)
                 throw TalosException.DeadlineExceeded("$endpoint did not answer within $callTimeout")
             } catch (e: CancellationException) {
+                // The caller's, unless the close cancelled the call: that must not look like the caller leaving.
+                currentCoroutineContext().ensureActive()
+                if (closed.isCompleted) throw clientClosed(unreachable)
                 throw e
             } catch (e: TalosException) {
                 throw e
@@ -740,8 +745,12 @@ internal class GrpcTalosClient(
                 throw TalosException.Protocol("unexpected answer from $endpoint: ${e::class.simpleName}", e)
             }
         }
-        throw unreachable.report()
+        throw failed(unreachable)
     }
+
+    /** How a call ends that no endpoint took, each with a failure of its own: the close of the client comes first. */
+    private fun failed(unreachable: List<TalosException.Unavailable>): TalosException.Unavailable =
+        if (closed.isCompleted) clientClosed(unreachable) else unreachable.report()
 
     /**
      * A write: sent at most once. It moves on to the next endpoint only when the transport says that the request did
@@ -778,7 +787,7 @@ internal class GrpcTalosClient(
             val transport = transports[index]
             val endpoint = transport.endpoint
             // A closed client sends nothing, and its writer does not ask the check for it.
-            if (closed.isCompleted) throw closedBeforeAttempt(unreachable)
+            if (closed.isCompleted) throw clientClosed(unreachable)
             // The caller's last word, right before this attempt is handed to the transport; nothing that waits comes
             // between the two. A refusal ends the write: no further endpoint is tried.
             check.ask(write.outgoing(transport, attempt = offset + 1), unreachable)
@@ -792,7 +801,11 @@ internal class GrpcTalosClient(
             } catch (e: TimeoutCancellationException) {
                 // A timeout the caller put around the call is the caller's, as for every call.
                 currentCoroutineContext().ensureActive()
-                throw TalosException.UnknownOutcome(null, "$endpoint did not answer within $timeout; the write may have reached $node")
+                throw TalosException.UnknownOutcome(
+                    null,
+                    "$endpoint did not answer within $timeout; the write may have reached $node",
+                    if (closed.isCompleted) clientClosed(unreachable) else null,
+                )
             } catch (e: CancellationException) {
                 throw e
             } catch (e: GrpcException) {
@@ -818,7 +831,11 @@ internal class GrpcTalosClient(
                     else -> throw TalosException.UnknownOutcome(
                         null,
                         "the call to $endpoint broke after the write to $node may have left: $why",
-                        TalosException.Unavailable("the call to $endpoint broke: $why", e),
+                        if (closed.isCompleted) {
+                            clientClosed(unreachable, e)
+                        } else {
+                            TalosException.Unavailable("the call to $endpoint broke: $why", e)
+                        },
                     )
                 }
                 // Nothing left: the next endpoint may be reachable.
@@ -839,7 +856,7 @@ internal class GrpcTalosClient(
                 throw TalosException.UnknownOutcome(null, "the answer of $node to the write cannot be trusted: ${e.message}", e)
             }
         }
-        throw unreachable.report()
+        throw failed(unreachable)
     }
 
     private fun metadataFor(node: String?): Map<String, String> = if (node == null) emptyMap() else nodeMetadata(node)

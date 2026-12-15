@@ -167,7 +167,7 @@ abstract class TalosWriterContract {
             val check = Recording()
             val writer = s.client.writer(check)
             s.client.close()
-            assertFailsWith<TalosException.Unavailable> { writer.reboot("n1") }
+            assertFailsWith<TalosException.ClientClosed> { writer.reboot("n1") }
             assertEquals(emptyList(), check.asked)
             assertEquals(emptyList(), s.reached())
         }
@@ -177,10 +177,19 @@ abstract class TalosWriterContract {
     fun `a client closed between two attempts stops the write and keeps the failure before`() = runBlocking<Unit> {
         subject(endpoints = 2, unreachable = 1, closeAfterFirstFails = true).use { s ->
             val check = Recording()
-            val e = assertFailsWith<TalosException.Unavailable> { s.client.writer(check).reboot("n1") }
+            val e = assertFailsWith<TalosException.ClientClosed> { s.client.writer(check).reboot("n1") }
             assertEquals("the client was closed", e.message)
             assertIs<TalosException.Unavailable>(e.suppressed.single())
             assertEquals(listOf(1), check.attempts)
+            assertEquals(emptyList(), s.reached())
+        }
+    }
+
+    @Test
+    fun `a client closed while its last endpoint fails says so, and keeps that failure`() = runBlocking<Unit> {
+        subject(endpoints = 1, unreachable = 1, closeAfterFirstFails = true).use { s ->
+            val e = assertFailsWith<TalosException.ClientClosed> { s.client.writer(Recording()).reboot("n1") }
+            assertIs<TalosException.Unavailable>(e.suppressed.single())
             assertEquals(emptyList(), s.reached())
         }
     }

@@ -55,7 +55,7 @@ internal class FakeTalosWriter(
         nodeMetadata(node)
         val failures = mutableListOf<TalosException.Unavailable>()
         for ((index, endpoint) in endpoints.withIndex()) {
-            if (isClosed()) throw closedBeforeAttempt(failures)
+            if (isClosed()) throw clientClosed(failures)
             val outgoing = OutgoingWrite(action, node, endpoint, trust, rebootMode, force, image, stage, attempt = index + 1)
             check.ask(outgoing, failures)
             if (endpoint in unreachable) {
@@ -66,7 +66,7 @@ internal class FakeTalosWriter(
             sent += outgoing
             return WriteAccepted("fake-${sent.size}", if (action == WriteAction.UPGRADE) "Upgrade request received" else "")
         }
-        throw failures.report()
+        throw if (isClosed()) clientClosed(failures) else failures.report()
     }
 }
 

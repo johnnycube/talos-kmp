@@ -24,9 +24,12 @@ internal fun SendCheck.ask(outgoing: OutgoingWrite, unreachable: List<TalosExcep
     if (!allowed) throw TalosException.NotSent(NotSentReason.REFUSED, outgoing.attempt).suppressing(unreachable)
 }
 
-/** The failure of a write whose client was closed before an attempt, after the [unreachable] endpoints before it. */
-internal fun closedBeforeAttempt(unreachable: List<TalosException.Unavailable>): TalosException.Unavailable =
-    TalosException.Unavailable("the client was closed").suppressing(unreachable)
+/** The failure of a call whose client is closed, after the [unreachable] endpoints tried before. */
+internal fun clientClosed(
+    unreachable: List<TalosException.Unavailable> = emptyList(),
+    cause: Throwable? = null,
+): TalosException.ClientClosed =
+    TalosException.ClientClosed("the client was closed", cause).suppressing(unreachable)
 
 private fun <T : Throwable> T.suppressing(unreachable: List<TalosException.Unavailable>): T =
     apply { unreachable.forEach(::addSuppressed) }

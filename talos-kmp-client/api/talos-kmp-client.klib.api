@@ -521,6 +521,10 @@ final class io.github.johnnycube.taloskmp.client/UnmetCondition { // io.github.j
 }
 
 sealed class io.github.johnnycube.taloskmp.client/TalosException : kotlin/Exception { // io.github.johnnycube.taloskmp.client/TalosException|null[0]
+    final class ClientClosed : io.github.johnnycube.taloskmp.client/TalosException.Unavailable { // io.github.johnnycube.taloskmp.client/TalosException.ClientClosed|null[0]
+        constructor <init>(kotlin/String, kotlin/Throwable? = ...) // io.github.johnnycube.taloskmp.client/TalosException.ClientClosed.<init>|<init>(kotlin.String;kotlin.Throwable?){}[0]
+    }
+
     final class DeadlineExceeded : io.github.johnnycube.taloskmp.client/TalosException { // io.github.johnnycube.taloskmp.client/TalosException.DeadlineExceeded|null[0]
         constructor <init>(kotlin/String) // io.github.johnnycube.taloskmp.client/TalosException.DeadlineExceeded.<init>|<init>(kotlin.String){}[0]
     }

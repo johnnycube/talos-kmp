@@ -98,6 +98,7 @@ INERT  TalosClients.fromContext$default (Lio/github/johnnycube/taloskmp/client/T
 INERT  class TalosEndpoint
 INERT  TalosEndpoint$Companion.parse (Ljava/lang/String;)Lio/github/johnnycube/taloskmp/client/TalosEndpoint;
 INERT  class TalosException
+INERT  class TalosException$ClientClosed
 INERT  class TalosException$DeadlineExceeded
 INERT  class TalosException$Failed
 INERT  class TalosException$NotFound

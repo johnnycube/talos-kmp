@@ -88,8 +88,8 @@ The reports go to `docs/reviews/`.
   its own.
 - **A write cut short by `close`.** A client closed while a write is under way ends it with `UnknownOutcome`, also
   when OkHttp refused the call before its request headers left (its executor is shut down); a close during the
-  connect or the TLS handshake is `Unavailable` already. The precise answer: tell a cancellation by `close` before
-  the headers were written from one after, and report the first as `Unavailable` with nothing sent, as a close
+  connect or the TLS handshake is `ClientClosed` already. The precise answer: tell a cancellation by `close` before
+  the headers were written from one after, and report the first as `ClientClosed` with nothing sent, as a close
   before the attempt is. That needs an OkHttp event listener on the write's call.
 - **The test matrix:** built, with the results of 0.4.1 and 0.4.2 committed and the table generated from them; open are a
   run on GitHub (Actions does not run at the moment) and whether the gate before a tag becomes a release workflow.

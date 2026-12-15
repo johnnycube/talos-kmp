@@ -6,6 +6,10 @@ import kotlin.coroutines.cancellation.CancellationException
 /**
  * Why a Talos API call failed. Messages come from this library or the server's status message, never from
  * credentials.
+ *
+ * Its direct kinds are fixed: [Unavailable], [Unauthenticated], [PermissionDenied], [NotFound], [DeadlineExceeded],
+ * [Failed], [Protocol], [UnknownOutcome] and [NotSent]. A `when` over them needs no `else`, and a later version adds a
+ * failure only as a subtype of one of them, as [ClientClosed] is one of [Unavailable].
  */
 public sealed class TalosException(message: String, cause: Throwable? = null) : Exception(message, cause) {
     init {
@@ -15,8 +19,8 @@ public sealed class TalosException(message: String, cause: Throwable? = null) : 
     /**
      * No endpoint could be reached, or TLS failed (for example an untrusted server certificate).
      *
-     * Two cases have their own type, [TlsVersionUnsupported] and [ServerNameMismatch]; test for them before this one.
-     * When every endpoint failed, this is the failure of one of them (the first [TlsVersionUnsupported] if there is
+     * Three cases have their own type, [TlsVersionUnsupported], [ServerNameMismatch] and [ClientClosed]; test for them
+     * before this one. When every endpoint failed, this is the failure of one of them (the first [TlsVersionUnsupported] if there is
      * one, else the first [ServerNameMismatch], otherwise the last), and those of the others are its suppressed
      * exceptions.
      */
@@ -61,6 +65,21 @@ public sealed class TalosException(message: String, cause: Throwable? = null) : 
         cause: Throwable? = null,
     ) : Unavailable(message, cause)
 
+    /**
+     * The client was closed ([TalosClient.close]): the call was refused before it sent anything, or the close cut it
+     * short. Not a failure of the node or the network, so there is nothing to tell the user and nothing to retry.
+     *
+     * - A read or a log stream ends with it whenever it fails after the close, whatever broke first; an answer that had
+     *   arrived is still the answer.
+     * - A write that was refused, or stopped between two endpoint attempts, ends with it: nothing reached a node. A
+     *   write that was under way ends with [UnknownOutcome], and this is its cause.
+     *
+     * The failures of the endpoints tried before are its suppressed exceptions. It is an [Unavailable], so a consumer
+     * that does not know this type treats it as one.
+     */
+    @OptIn(TalosExceptionSubclass::class)
+    public class ClientClosed(message: String, cause: Throwable? = null) : Unavailable(message, cause)
+
     /** The server did not accept the client certificate. */
     public class Unauthenticated(message: String) : TalosException(message)
 
@@ -99,8 +118,10 @@ public sealed class TalosException(message: String, cause: Throwable? = null) : 
      * not: the request may have reached the node, and no answer says what became of it.
      *
      * - A timeout: [status] and [cause] are null.
-     * - A call that broke after its request may have left, or that OkHttp would have sent a second time: [status]
-     *   is null, [cause] the [Unavailable] a read would have reported.
+     * - A client closed while the write was under way: [status] is null, [cause] a [ClientClosed]. It may come although
+     *   the request had not left yet: the client cannot always tell, and does not guess.
+     * - A call that broke after its request may have left, or that the transport would have sent a second time:
+     *   [status] is null, [cause] the [Unavailable] a read would have reported.
      * - A status that is not a refusal given before the node acted (see "Writes" in `TalosWriter`): [status] is its
      *   name, for example `UNAVAILABLE`, `DEADLINE_EXCEEDED` or `INTERNAL`, [cause] the failure a read would have
      *   reported.

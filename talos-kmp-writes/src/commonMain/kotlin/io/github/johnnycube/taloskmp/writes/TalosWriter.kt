@@ -20,7 +20,7 @@ import kotlin.time.Duration.Companion.minutes
  * - it needs no further authentication step, no second connection setup and no other credentials: the session that
  *   reads is the session that writes;
  * - it has no lifecycle of its own, no `close` and no companion: it owns nothing. Once the client is closed, every
- *   write of its writers fails with `TalosException.Unavailable` before the check is asked, also a write whose
+ *   write of its writers fails with `TalosException.ClientClosed` before the check is asked, also a write whose
  *   client is closed between two of its endpoint attempts. A client closed while a write is under way may end that
  *   write with `TalosException.UnknownOutcome` although its request had not left yet: the client cannot always tell
  *   then, and does not guess.
@@ -71,8 +71,8 @@ import kotlin.time.Duration.Companion.minutes
  *
  *   The three ways a write ends without being sent or with an outcome nobody knows, each with a type of its own, as
  *   in kube-kmp: `TalosFenceRefusedException`, nothing sent, a bug of the library; a client closed before an
- *   endpoint attempt, `TalosException.Unavailable`, nothing sent; a client closed while the write is under way,
- *   `TalosException.UnknownOutcome`.
+ *   endpoint attempt, `TalosException.ClientClosed`, nothing sent; a client closed while the write is under way,
+ *   `TalosException.UnknownOutcome`, with a `ClientClosed` as its cause.
  * - **Following it.** Poll the client's `machineStatus`, every few seconds: the stage goes from `RUNNING` to
  *   `REBOOTING`, `SHUTTING_DOWN` or `UPGRADING`, then the node cannot be reached (`TalosException.Unavailable`,
  *   `TalosException.DeadlineExceeded`), then it is `BOOTING` and finally `RUNNING` and ready again. A shut-down node

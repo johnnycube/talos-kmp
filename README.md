@@ -161,7 +161,7 @@ check is asked.
 
 - **One session.** The writer is the client itself: its transports, endpoints and mutual-TLS identity. It takes no
   endpoint, credential or setting, needs no further authentication, and has no `close`; once the client is closed,
-  every write fails with `Unavailable` before the check is asked, also between two endpoint attempts. Closing the
+  every write fails with `ClientClosed` before the check is asked, also between two endpoint attempts. Closing the
   client while a write is under way may end that write with `UnknownOutcome` although its request had not left yet:
   the client cannot always tell, and does not guess.
 - **The check.** `SendCheck.allows` gets the `OutgoingWrite` of each endpoint attempt (action, node, endpoint, TLS
@@ -231,8 +231,8 @@ Another role is `PermissionDenied`, before the node does anything. A node in doc
   client is without this guard: `TalosClients` is the only way to one.
 - **Not sent, or not known.** Three ends of a write each have a type of their own: the guard refused it,
   `TalosFenceRefusedException`, nothing sent, a bug of the library; the client was closed before an endpoint attempt,
-  `TalosException.Unavailable`, nothing sent; the client was closed while the write was under way,
-  `TalosException.UnknownOutcome`, it may have been sent.
+  `TalosException.ClientClosed`, nothing sent; the client was closed while the write was under way,
+  `TalosException.UnknownOutcome` with a `ClientClosed` as its cause, it may have been sent.
 - **Following it.** Poll `machineStatus(node)`: `RUNNING`, then `REBOOTING`, `SHUTTING_DOWN` or `UPGRADING`, then
   unreachable, then `BOOTING` and `RUNNING` and ready again; after an upgrade `version(node)` says which release
   runs. A poll that never saw the node leave `RUNNING` proves nothing: a reboot by kexec can fall between two polls.
@@ -301,7 +301,9 @@ apid uses. A server that does not speak TLS 1.3 (something in front of apid that
 fails the call with `TalosException.TlsVersionUnsupported`, a kind of `Unavailable`: the call moves on to the next
 endpoint, and when none answers, that is the failure.
 
-Closing a client returns at once and closes its connections within moments, each with a TLS close_notify. Bouncy
+Closing a client returns at once, may be done twice, and ends every call: each fails with
+`TalosException.ClientClosed`, a kind of `Unavailable`, so "you closed it" and "the network is down" are told apart.
+The connections close within moments, each with a TLS close_notify. Bouncy
 Castle's JSSE logs through `java.util.logging` (on Android to logcat); on the JVM a client that is closed leaves
 nothing there, and neither does a connection the keepalive gives up. Two cases may still log a warning: a handshake
 that is still running when the client is closed, and a connection that has not closed itself two seconds after the
