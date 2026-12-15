@@ -45,7 +45,8 @@ public object TalosClients {
      * minutes, and its socket is closed with it.
      *
      * @param endpoints the addresses of the cluster's apid, tried in this order from the one that answered last.
-     * @param identity the client certificate to present; null presents none, which Talos refuses.
+     * @param identity the client certificate to present; null presents none, which Talos refuses. It is read here and
+     *   not kept: a [TalosIdentity.Pem] made from bytes may be overwritten once this has returned.
      * @param configure the settings, see [TalosClientConfig]; without it each has its default.
      * @throws IllegalArgumentException when there is no endpoint, a setting is out of its range, or the CA or the
      *   identity cannot be read.

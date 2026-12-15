@@ -30,3 +30,5 @@ make when moving from 0.4.
 - `ResourceMetadata.labels` and `annotations`, for any resource.
 - `TalosException.ClientClosed`. The direct kinds of `TalosException` are fixed from here on: a new failure is a subtype
   of one of the nine.
+- `TalosIdentity.Pem(certificatePem, privateKeyPem: ByteArray)`: the library keeps neither the array nor a text copy of
+  it, and the caller may overwrite the array once `TalosClients.create` has returned.

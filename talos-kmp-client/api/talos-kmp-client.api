@@ -453,6 +453,7 @@ public final class io/github/johnnycube/taloskmp/client/TalosIdentity$KeyManager
 
 public final class io/github/johnnycube/taloskmp/client/TalosIdentity$Pem : io/github/johnnycube/taloskmp/client/TalosIdentity {
 	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
+	public fun <init> (Ljava/lang/String;[B)V
 	public final fun getCertificatePem ()Ljava/lang/String;
 	public fun toString ()Ljava/lang/String;
 }

@@ -259,7 +259,10 @@ Talos authorizes by the role in the client certificate (`os:reader`, `os:operato
 present one:
 
 - `TalosIdentity.Pem`: key and certificate as a talosconfig carries them (Ed25519 from `talosctl` up to 1.14,
-  ECDSA on P-384 since 1.15, or any other ECDSA or RSA key).
+  ECDSA on P-384 since 1.15, or any other ECDSA or RSA key). The key is text, or a `ByteArray` of it: the library keeps
+  neither that array nor a text copy, so the caller may overwrite it once `TalosClients.create` has returned. That is
+  all it promises: the parsed key stays in the client's TLS setup until the closed client is garbage collected, and
+  `Talosconfig.parse` returns the key as a `String`.
 - `TalosIdentity.KeyManager` / `TalosIdentity.of(key, chain)`: a key the platform holds, for example in the Android
   Keystore or on a PKCS#11 token, with a certificate the Talos OS CA signed. The key signs the handshake in its own
   provider and never leaves it.

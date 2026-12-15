@@ -1,5 +1,9 @@
 package io.github.johnnycube.taloskmp.client
 
+import java.io.ByteArrayInputStream
+import java.io.InputStreamReader
+import java.io.Reader
+import java.io.StringReader
 import java.net.Socket
 import java.security.Principal
 import java.security.PrivateKey
@@ -18,7 +22,29 @@ public sealed class TalosIdentity {
      * and RSA keys in PKCS#8 (`PRIVATE KEY`, `ED25519 PRIVATE KEY`), SEC1 (`EC PRIVATE KEY`) or PKCS#1
      * (`RSA PRIVATE KEY`) form.
      */
-    public class Pem(public val certificatePem: String, internal val privateKeyPem: String) : TalosIdentity() {
+    public class Pem private constructor(
+        public val certificatePem: String,
+        private val keyText: String?,
+        private val keyBytes: ByteArray?,
+    ) : TalosIdentity() {
+        /** Key and certificate as text. The identity holds the key as long as it is reachable itself. */
+        public constructor(certificatePem: String, privateKeyPem: String) : this(certificatePem, privateKeyPem, null)
+
+        /**
+         * The key as the bytes of its PEM text (ASCII or UTF-8), for a caller that does not want it in a `String`, which
+         * cannot be overwritten. The array is not copied: overwrite it once [TalosClients.create] has returned, not
+         * before. The client goes on working; neither it nor the library keeps the array or a text of it. An identity
+         * whose array was overwritten builds no further client ([IllegalArgumentException]).
+         *
+         * No more than that is promised. Reading the key leaves pieces of it in memory until they are collected, and the
+         * key itself, parsed, is in the client's TLS setup for as long as the client is reachable, closed or not.
+         */
+        public constructor(certificatePem: String, privateKeyPem: ByteArray) : this(certificatePem, null, privateKeyPem)
+
+        /** The key's PEM text, read from where the caller has it; no copy is made of the whole. */
+        internal fun keyReader(): Reader =
+            keyText?.let(::StringReader) ?: InputStreamReader(ByteArrayInputStream(keyBytes!!), Charsets.UTF_8)
+
         override fun toString(): String = "TalosIdentity.Pem(key=<redacted>)"
     }
 

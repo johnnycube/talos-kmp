@@ -17,6 +17,8 @@ import org.bouncycastle.tls.AlertDescription
 import org.bouncycastle.tls.TlsFatalAlert
 import org.bouncycastle.tls.TlsFatalAlertReceived
 import org.bouncycastle.tls.crypto.impl.jcajce.JcaTlsCryptoProvider
+import org.bouncycastle.util.io.pem.PemObject
+import java.io.Reader
 import java.io.StringReader
 import java.security.KeyStore
 import java.security.MessageDigest
@@ -95,7 +97,7 @@ internal class TalosTls(caPem: String, identity: TalosIdentity?) {
             is TalosIdentity.Pem -> {
                 val chain = parseCertificates(identity.certificatePem)
                 if (chain.isEmpty()) throw IllegalArgumentException("the client certificate PEM has no certificate")
-                arrayOf(SingleKeyManager(parsePrivateKey(identity.privateKeyPem), chain.toTypedArray()))
+                arrayOf(SingleKeyManager(parsePrivateKey(identity.keyReader()), chain.toTypedArray()))
             }
         }
         val context = SSLContext.getInstance("TLSv1.3", jsse)
@@ -123,13 +125,19 @@ internal class TalosTls(caPem: String, identity: TalosIdentity?) {
         return result
     }
 
-    private fun parsePrivateKey(pem: String): PrivateKey {
-        // Go's crypto/x509 writes Ed25519 keys as PKCS#8 under the label "ED25519 PRIVATE KEY", which PEMParser
-        // does not know. The content is plain PKCS#8.
-        val normalized = pem.replace("-----BEGIN ED25519 PRIVATE KEY-----", "-----BEGIN PRIVATE KEY-----")
-            .replace("-----END ED25519 PRIVATE KEY-----", "-----END PRIVATE KEY-----")
+    /**
+     * The first object of a PEM as a private key. Go's crypto/x509 writes Ed25519 keys as PKCS#8 under the label "ED25519
+     * PRIVATE KEY", which PEMParser does not know; the content is plain PKCS#8, so the object gets the label it does.
+     */
+    private class KeyParser(pem: Reader) : PEMParser(pem) {
+        override fun readPemObject(): PemObject? = super.readPemObject()?.let {
+            if (it.type == "ED25519 PRIVATE KEY") PemObject("PRIVATE KEY", it.headers, it.content) else it
+        }
+    }
+
+    private fun parsePrivateKey(pem: Reader): PrivateKey {
         val info: PrivateKeyInfo = try {
-            PEMParser(StringReader(normalized)).use { parser ->
+            KeyParser(pem).use { parser ->
                 when (val item = parser.readObject()) {
                     is PrivateKeyInfo -> item
                     is PEMKeyPair -> item.privateKeyInfo
