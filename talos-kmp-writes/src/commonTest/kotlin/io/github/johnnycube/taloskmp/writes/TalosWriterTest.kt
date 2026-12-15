@@ -3,7 +3,6 @@ package io.github.johnnycube.taloskmp.writes
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.time.Duration
 
 @OptIn(TalosWriteApi::class)
 class TalosWriterTest {
@@ -13,24 +12,12 @@ class TalosWriterTest {
 
         override suspend fun reboot(node: String, mode: RebootMode): WriteAccepted {
             calls += "reboot $node $mode"
-            return WriteAccepted("", "")
+            return WriteAccepted("")
         }
 
         override suspend fun shutdown(node: String, force: Boolean): WriteAccepted {
             calls += "shutdown $node force=$force"
-            return WriteAccepted("", "")
-        }
-
-        override suspend fun upgrade(
-            node: String,
-            image: String,
-            stage: Boolean,
-            force: Boolean,
-            rebootMode: RebootMode,
-            timeout: Duration,
-        ): WriteAccepted {
-            calls += "upgrade $node $image stage=$stage force=$force $rebootMode $timeout"
-            return WriteAccepted("", "Upgrade request received")
+            return WriteAccepted("")
         }
     }
 
@@ -39,9 +26,8 @@ class TalosWriterTest {
         val writer = Recorder()
         writer.reboot("n1")
         writer.shutdown("n1")
-        writer.upgrade("n1", "installer:v1")
         assertEquals(
-            listOf("reboot n1 DEFAULT", "shutdown n1 force=false", "upgrade n1 installer:v1 stage=false force=false DEFAULT 5m"),
+            listOf("reboot n1 DEFAULT", "shutdown n1 force=false"),
             writer.calls,
         )
     }

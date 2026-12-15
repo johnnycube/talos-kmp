@@ -1,11 +1,11 @@
 package io.github.johnnycube.taloskmp.client
 
 /**
- * Whether [LiveTalosTest] may send writes (reboot, shutdown, upgrade) to a cluster: only where Talos refuses every
+ * Whether [LiveTalosTest] may send writes (reboot, shutdown) to a cluster: only where Talos refuses every
  * one of them before it acts, whatever the role of the talosconfig.
  *
- * - Every node runs in docker: its `Version` reports the platform `container`, where Talos refuses reboot, shutdown
- *   and upgrade with `FAILED_PRECONDITION`. The role does not count: Talos 1.6 to 1.11 run apid without RBAC unless it
+ * - Every node runs in docker: its `Version` reports the platform `container`, where Talos refuses reboot
+ *   and shutdown with `FAILED_PRECONDITION`. The role does not count: Talos 1.6 to 1.11 run apid without RBAC unless it
  *   is turned on, and then an `os:reader` certificate may do what `os:admin` may.
  * - Every node reports Talos 1.12 or newer, the versions this library supports and whose rules the test expects.
  */

@@ -91,6 +91,6 @@ class GrpcWriterContractTest : TalosWriterContract() {
     private companion object {
         fun sha256Hex(der: ByteArray): String = MessageDigest.getInstance("SHA-256").digest(der).joinToString("") { "%02x".format(it) }
 
-        val WRITES = setOf(FakeWrites.REBOOT, FakeWrites.SHUTDOWN, FakeWrites.UPGRADE)
+        val WRITES = setOf(FakeWrites.REBOOT, FakeWrites.SHUTDOWN)
     }
 }

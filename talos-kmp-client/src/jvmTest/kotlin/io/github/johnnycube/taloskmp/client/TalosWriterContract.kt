@@ -15,7 +15,6 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
-import kotlin.time.Duration
 
 /**
  * How a writer honours its check, held equally for the client's writer over FakeApid and for [FakeTalosWriter]: a
@@ -58,7 +57,7 @@ abstract class TalosWriterContract {
         val attempts get() = asked.map { it.attempt }.distinct()
         val endpoints get() = asked.map { it.attempt to it.endpoint }.distinct().map { it.second }
         val seen get() = asked.map {
-            listOf(it.action, it.node, it.endpoint, it.rebootMode, it.force, it.image, it.stage, it.attempt)
+            listOf(it.action, it.node, it.endpoint, it.rebootMode, it.force, it.attempt)
         }.distinct()
     }
 
@@ -69,16 +68,14 @@ abstract class TalosWriterContract {
             val writer = s.client.writer(check)
             writer.reboot("n1", RebootMode.POWERCYCLE)
             writer.shutdown("n2", force = true)
-            writer.upgrade("n3", "installer:v1", stage = true, force = true)
 
-            assertEquals(listOf("REBOOT n1", "SHUTDOWN n2", "UPGRADE n3"), s.reached())
+            assertEquals(listOf("REBOOT n1", "SHUTDOWN n2"), s.reached())
             assertEquals(listOf(s.trust), check.asked.map { it.trust }.distinct(), "every attempt names the client's trust")
             val at = s.endpoints.single()
             assertEquals(
                 listOf(
-                    listOf(WriteAction.REBOOT, "n1", at, RebootMode.POWERCYCLE, false, null, false, 1),
-                    listOf(WriteAction.SHUTDOWN, "n2", at, null, true, null, false, 1),
-                    listOf(WriteAction.UPGRADE, "n3", at, RebootMode.DEFAULT, true, "installer:v1", true, 1),
+                    listOf(WriteAction.REBOOT, "n1", at, RebootMode.POWERCYCLE, false, 1),
+                    listOf(WriteAction.SHUTDOWN, "n2", at, null, true, 1),
                 ),
                 check.seen,
             )
@@ -116,10 +113,10 @@ abstract class TalosWriterContract {
     fun `an endpoint that cannot be reached is followed by the next, asked again`() = runBlocking<Unit> {
         subject(endpoints = 2, unreachable = 1).use { s ->
             val check = Recording()
-            s.client.writer(check).upgrade("n1", "installer:v2")
+            s.client.writer(check).shutdown("n1")
             assertEquals(listOf(1, 2), check.attempts)
             assertEquals(s.endpoints, check.endpoints)
-            assertEquals(listOf("UPGRADE n1"), s.reached())
+            assertEquals(listOf("SHUTDOWN n1"), s.reached())
         }
     }
 
@@ -203,8 +200,6 @@ abstract class TalosWriterContract {
             for (node in listOf("", "a,b", "n 1", "nä")) {
                 assertFailsWith<IllegalArgumentException> { writer.reboot(node) }
             }
-            assertFailsWith<IllegalArgumentException> { writer.upgrade("n1", " ") }
-            assertFailsWith<IllegalArgumentException> { writer.upgrade("n1", "installer:v1", timeout = Duration.ZERO) }
             assertEquals(emptyList(), check.asked)
             assertEquals(emptyList(), s.reached())
         }
@@ -224,7 +219,7 @@ abstract class TalosWriterContract {
     }
 
     @Test
-    fun `with the default check every write is sent`() = runBlocking<Unit> {
+    fun `with the check that always allows every write is sent`() = runBlocking<Unit> {
         subject().use { s ->
             s.client.writer(SendCheck.Always).shutdown("n1")
             assertTrue(s.reached() == listOf("SHUTDOWN n1"))

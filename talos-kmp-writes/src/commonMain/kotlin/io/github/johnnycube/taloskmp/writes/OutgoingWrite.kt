@@ -1,15 +1,15 @@
 package io.github.johnnycube.taloskmp.writes
 
-/** Which write of the Talos API an [OutgoingWrite] is. */
+/**
+ * Which write of the Talos API an [OutgoingWrite] is. A later version may add one: a check names the action it allows and
+ * refuses every other, and a `when` over this has an `else`.
+ */
 public enum class WriteAction {
     /** `machine.MachineService/Reboot`, [TalosWriter.reboot]. */
     REBOOT,
 
     /** `machine.MachineService/Shutdown`, [TalosWriter.shutdown]. */
     SHUTDOWN,
-
-    /** `machine.MachineService/Upgrade`, [TalosWriter.upgrade]. */
-    UPGRADE,
 }
 
 /**
@@ -18,8 +18,7 @@ public enum class WriteAction {
  * arguments as they were given.
  *
  * The combination of fields is that of a real request, checked when one is built: a reboot has a [rebootMode] and no
- * [force], [image] or [stage]; a shutdown has none of [rebootMode], [image] and [stage]; an upgrade has an [image]
- * and a [rebootMode].
+ * [force]; a shutdown has no [rebootMode].
  *
  * @property action which write.
  * @property node the node the write goes to, the `node` metadata of the call: an address or a host name, never a
@@ -34,12 +33,8 @@ public enum class WriteAction {
  * @property trust the TLS trust this attempt goes out with, from the client's TLS setup, never from the caller: for a
  *   client of `TalosClients` [TrustKind.CUSTOM_CA] with the SHA-256 of the DER of each certificate of its CA, in
  *   order. See [ConnectionTrust] for exactly what is hashed.
- * @property rebootMode how the node restarts: the mode of a reboot, or the reboot mode of an upgrade; null for a
- *   shutdown.
- * @property force a shutdown without cordoning and draining first, or an upgrade that skips the etcd checks; false
- *   for a reboot.
- * @property image the installer image of an upgrade, exactly as sent; null for the others.
- * @property stage a staged upgrade; false for the others.
+ * @property rebootMode how the node restarts; null for a shutdown.
+ * @property force a shutdown without cordoning and draining first; false for a reboot.
  * @property attempt 1 for the first endpoint tried, 2 for the next one the write moves on to, and so on.
  */
 public class OutgoingWrite(
@@ -49,8 +44,6 @@ public class OutgoingWrite(
     public val trust: ConnectionTrust,
     public val rebootMode: RebootMode?,
     public val force: Boolean,
-    public val image: String?,
-    public val stage: Boolean,
     public val attempt: Int,
 ) {
     public val endpoint: String = endpoint.lowercase()
@@ -60,15 +53,10 @@ public class OutgoingWrite(
         require(endpoint.isNotEmpty()) { "the endpoint must not be empty" }
         require(attempt >= 1) { "the attempt counts from 1" }
         when (action) {
-            WriteAction.REBOOT -> require(rebootMode != null && !force && image == null && !stage) {
-                "a reboot has a reboot mode and no force, image or stage"
+            WriteAction.REBOOT -> require(rebootMode != null && !force) {
+                "a reboot has a reboot mode and no force"
             }
-            WriteAction.SHUTDOWN -> require(rebootMode == null && image == null && !stage) {
-                "a shutdown has no reboot mode, image or stage"
-            }
-            WriteAction.UPGRADE -> require(rebootMode != null && !image.isNullOrBlank()) {
-                "an upgrade has an image and a reboot mode"
-            }
+            WriteAction.SHUTDOWN -> require(rebootMode == null) { "a shutdown has no reboot mode" }
         }
     }
 
@@ -77,8 +65,6 @@ public class OutgoingWrite(
         append(", ").append(trust.kind)
         rebootMode?.let { append(", rebootMode=").append(it) }
         if (force) append(", force")
-        image?.let { append(", image=").append(it) }
-        if (stage) append(", stage")
         append(", attempt ").append(attempt).append(')')
     }
 }

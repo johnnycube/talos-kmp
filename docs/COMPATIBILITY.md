@@ -338,10 +338,10 @@ What the library asks of a Talos machine. Since when Talos has each call or reso
 | Resource type `MountStatuses.block.talos.dev`, namespace `runtime` | `mounts` | Decoded as the block `MountStatusSpec` (`talosctl get mountstatus`). The filesystem types `virtiofs` (v1.13), `btrfs` (v1.14), `nfs` and `tmpfs` (v1.15.0-rc.0) are new; a tmpfs mount was `none` before. `MountStatuses.runtime.talos.dev` (`talosctl get mounts`) is a copy of some of them that Talos keeps for older consumers; the library does not read it |
 | `machine.MachineService/Reboot` | `reboot` | Modes `DEFAULT` and `POWERCYCLE`; Talos also has `FORCE`, which the library does not send. Talos answers at once with an actor id and reboots afterwards. Refused in container mode (docker) with `FAILED_PRECONDITION` |
 | `machine.MachineService/Shutdown` | `shutdown` | With `force`. Answers at once with an actor id. Refused in container mode |
-| `machine.MachineService/Upgrade` | `upgrade` | `image`, `stage`, `force`, `reboot_mode`; `preserve` is never set. Answers after it pulled and checked the image and, on a control plane node, etcd; then drains, installs and reboots. Refused in container mode. Deprecated since v1.13, removal announced for v1.18, see below |
-| Roles in the client certificate | Every call | Talos decides per call which role may make it, in `internal/app/machined/pkg/system/services/machined.go`, the same for these calls in v1.12.12, v1.13.13, v1.14.7 and v1.15.0-rc.0: every read call of the library is allowed to `os:reader` (sensitive resource types aside, see above); `Reboot` and `Shutdown` need `os:operator` or `os:admin`; `Upgrade` needs `os:admin`. A call the role may not make is `PERMISSION_DENIED`, before the handler runs. Confirmed live for the three writes on each minor (5, 6) |
+| Roles in the client certificate | Every call | Talos decides per call which role may make it, in `internal/app/machined/pkg/system/services/machined.go`, the same for these calls in v1.12.12, v1.13.13, v1.14.7 and v1.15.0-rc.0: every read call of the library is allowed to `os:reader` (sensitive resource types aside, see above); `Reboot` and `Shutdown` need `os:operator` or `os:admin`. A call the role may not make is `PERMISSION_DENIED`, before the handler runs. Confirmed live for the writes on each minor (5, 6) |
 
-**The upgrade call.** `machine.MachineService/Upgrade` is the only upgrade call of v1.12. v1.13 added the
+**The upgrade call.** Up to 0.4.2 the library had `upgrade`, which was `machine.MachineService/Upgrade`; 1.0 has none.
+What follows is for its return after 1.0. `machine.MachineService/Upgrade` is the only upgrade call of v1.12. v1.13 added the
 `LifecycleService` (`api/machine/lifecycle.proto`, the same in v1.13.13 and v1.14.7) and marked
 `MachineService/Upgrade` deprecated, with its removal announced for v1.18. Both are in v1.13, v1.14 and v1.15.0-rc.0,
 and the old one works there: its handler is unchanged. The two are not the same operation. `MachineService/Upgrade`
@@ -349,9 +349,9 @@ does the whole upgrade on the node: it pulls and checks the image, checks etcd's
 node and takes the upgrade lock in etcd, then cordons and drains the Kubernetes node, installs and reboots.
 `LifecycleService/Upgrade` (a server stream of progress messages, `os:admin`) only installs an image that is already
 pulled; `talosctl upgrade` of v1.13 and v1.14 pulls it first (`ImageService/Pull`), drains the node through the
-Kubernetes API itself, and calls `MachineService/Reboot` afterwards, and nothing on that path checks etcd. The library
-uses `MachineService/Upgrade` on every supported minor. Before the window reaches v1.18 it needs the
-`LifecycleService` path, with the client doing those steps; see `docs/ROADMAP.md`. `ImageList` and `ImagePull` carry
+Kubernetes API itself, and calls `MachineService/Reboot` afterwards, and nothing on that path checks etcd. An
+upgrade that works on v1.18 therefore takes the `LifecycleService` path, with the client doing those steps; see
+`docs/ROADMAP.md`. `ImageList` and `ImagePull` carry
 the same deprecation; the library does not use them.
 
 Protobuf lets a server add fields and enum values without breaking an older client, so a newer Talos minor is
@@ -395,7 +395,7 @@ Built, see "The test matrix" above: `compatibility.yml` with `talosctl cluster c
 - **The test changed first.** `LiveTalosTest` has one test per call. It still skips when `TALOS_KMP_IT_TALOSCONFIG`
   is not set, so `./gradlew build` stays hermetic; in the matrix a skipped test fails the job.
 - **Role:** the matrix runs with an `os:reader` talosconfig, made from the cluster's admin talosconfig with
-  `talosctl config new --roles os:reader`. The writes (reboot, shutdown, upgrade) are refused to it for its role,
+  `talosctl config new --roles os:reader`. The writes (reboot, shutdown) are refused to it for its role,
 which the test checks. The same tests with `os:operator` and `os:admin` ran by hand (5); the matrix does not run them
 yet.
 - **Fixtures:** none. The cluster is the fixture; the etcd calls run on the control plane node.

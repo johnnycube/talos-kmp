@@ -139,8 +139,6 @@ class ReadEntriesTest {
         assertEquals(listOf("/machine.MachineService/Reboot"), offending(record(restartService)))
         val shutdown = reads { talos -> talos.writer(SendCheck.Always).shutdown("n1") }
         assertEquals(listOf("/machine.MachineService/Shutdown"), offending(record(shutdown)))
-        val upgrade = reads { talos -> talos.writer(SendCheck.Always).upgrade("n1", "installer:v1") }
-        assertEquals(listOf("/machine.MachineService/Upgrade"), offending(record(upgrade)))
     }
 
     /**

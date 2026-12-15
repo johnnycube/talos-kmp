@@ -5,7 +5,7 @@ import io.github.johnnycube.taloskmp.writes.TalosWriteApi
 import io.github.johnnycube.taloskmp.writes.TalosWriter
 
 /**
- * The writes of this client: reboot, shutdown and upgrade, each of which asks [check] right before every endpoint
+ * The writes of this client: reboot and shutdown, each of which asks [check] right before every endpoint
  * attempt leaves (see `SendCheck` and `TalosWriter` in talos-kmp-writes). Needs talos-kmp-writes on the caller's
  * compile classpath and an opt-in to [TalosWriteApi].
  *

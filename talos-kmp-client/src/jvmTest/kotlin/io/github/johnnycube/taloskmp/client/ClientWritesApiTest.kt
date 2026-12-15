@@ -180,13 +180,13 @@ class ClientWritesApiTest {
      * Where the client's main code breaks a source rule:
      * - a suppression other than the allowed ones (each a plain string literal), or any other mention of `Suppress`
      *   (an alias, an import, a qualified name), or `OPT_IN_` anywhere, also split or through a template;
-     * - the write methods (`REBOOT`, `SHUTDOWN`, `UPGRADE`), their request and response types, their method paths and
+     * - the write methods (`REBOOT`, `SHUTDOWN`), their request and response types, their method paths and
      *   the write gate anywhere but in GrpcTalosClient's inner class `Writer`, its `write`, the imports of those types,
-     *   the three method declarations and the gate's own declarations; the method paths of the three are the only
+     *   the two method declarations and the gate's own declarations; the method paths of the two are the only
      *   ones of the main code, also split;
      * - `GrpcMethod` in any form (a type, a type argument, an alias), `newCall`, `newStreamingCall` or `newWebSocket`
      *   anywhere but at their sites today ([TRANSPORT_SITES]): the import, write's parameter and its one `newCall`,
-     *   and the three declarations. The reads go through the generated clients of talos-kmp-api;
+     *   and the two declarations. The reads go through the generated clients of talos-kmp-api;
      * - a `typealias` of a Wire type, or a Wire type imported under another name;
      * - `runBlocking`: the main code never blocks, so no function that is not `suspend` runs a call;
      * - the Writer built anywhere but in `newWriter`. The compiler refuses that too, as the Writer carries the marker.
@@ -215,7 +215,7 @@ class ClientWritesApiTest {
                 if (!allowed) found += "$name: ${joined.substring(maxOf(0, at - 20), minOf(joined.length, match.range.last + 40)).trim()}"
             }
             val paths = WRITE_PATH.findAll(joined).count()
-            if (paths != if (name == "GrpcTalosClient.kt") 3 else 0) found += "$name: $paths write method paths"
+            if (paths != if (name == "GrpcTalosClient.kt") 2 else 0) found += "$name: $paths write method paths"
             val client = name == "GrpcTalosClient.kt"
             val writer = if (client) block(code, "private inner class Writer(") else IntRange.EMPTY
             val write = if (client) block(code, "private suspend fun <S : Any, R : Any> write(") else IntRange.EMPTY
@@ -493,14 +493,14 @@ class ClientWritesApiTest {
         val WRITE_PATH = Regex("""MachineService/(Reboot|Shutdown|Upgrade)\b""")
 
         /**
-         * What may name the write methods or the write gate outside the Writer and write: their imports, the three
+         * What may name the write methods or the write gate outside the Writer and write: their imports, the two
          * method declarations, the declarations of the gate and its one check in `admits`.
          */
         val WRITE_DECLARATIONS = Regex(
-            """import dev\.talos\.api\.machine\.(Reboot|Shutdown|Upgrade)(Request|Response)|""" +
-                """private val (REBOOT|SHUTDOWN|UPGRADE) = GrpcMethod\("/machine\.MachineService/(Reboot|Shutdown|Upgrade)", """ +
-                """(Reboot|Shutdown|Upgrade)Request\.ADAPTER, (Reboot|Shutdown|Upgrade)Response\.ADAPTER\)|""" +
-                """private val WRITE_PATHS = setOf\(REBOOT\.path, SHUTDOWN\.path, UPGRADE\.path\)|""" +
+            """import dev\.talos\.api\.machine\.(Reboot|Shutdown)(Request|Response)|""" +
+                """private val (REBOOT|SHUTDOWN) = GrpcMethod\("/machine\.MachineService/(Reboot|Shutdown)", """ +
+                """(Reboot|Shutdown)Request\.ADAPTER, (Reboot|Shutdown)Response\.ADAPTER\)|""" +
+                """private val WRITE_PATHS = setOf\(REBOOT\.path, SHUTDOWN\.path\)|""" +
                 """private val WRITE_GATE: String = .*|""" +
                 """ +return gate == WRITE_GATE && path in WRITE_PATHS""",
         )
@@ -517,7 +517,6 @@ class ClientWritesApiTest {
             "GrpcTalosClient.kt: import com.squareup.wire.GrpcMethod",
             "GrpcTalosClient.kt: private val REBOOT = GrpcMethod(\"/machine.MachineService/Reboot\", RebootRequest.ADAPTER, RebootResponse.ADAPTER)",
             "GrpcTalosClient.kt: private val SHUTDOWN = GrpcMethod(\"/machine.MachineService/Shutdown\", ShutdownRequest.ADAPTER, ShutdownResponse.ADAPTER)",
-            "GrpcTalosClient.kt: private val UPGRADE = GrpcMethod(\"/machine.MachineService/Upgrade\", UpgradeRequest.ADAPTER, UpgradeResponse.ADAPTER)",
         )
         val WRITER_CONSTRUCTION = Regex("""\bWriter\(""")
         val WRITER_SITES = setOf(

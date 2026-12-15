@@ -27,7 +27,7 @@ public class TalosClientConfig internal constructor() {
      * before the one that answers costs its own time, [connectTimeout] at most for connecting and for the handshake. When it is up the call
      * is [TalosException.DeadlineExceeded], a write [TalosException.UnknownOutcome].
      *
-     * An upgrade has a timeout of its own. A followed log stream has none; one that is not followed may pause for this
+     * A followed log stream has none; one that is not followed may pause for this
      * long, and waits this long for a place ([maxLogStreams]).
      *
      * @throws IllegalArgumentException for less than a millisecond or more than a day.

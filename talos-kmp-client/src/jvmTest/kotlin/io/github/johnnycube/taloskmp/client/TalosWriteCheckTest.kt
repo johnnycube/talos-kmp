@@ -70,18 +70,16 @@ class TalosWriteCheckTest {
             val writer = talos.writer(check)
             writer.reboot("N1", RebootMode.POWERCYCLE)
             writer.shutdown("n2", force = true)
-            writer.upgrade("n3", "installer:v1", stage = true)
         }
 
-        assertEquals(3, writes.received.size)
-        val (reboot, shutdown, upgrade) = check.asked.toList()
+        assertEquals(2, writes.received.size)
+        val (reboot, shutdown) = check.asked.toList()
         val at = apid.endpoint.toString()
         assertEquals(
-            listOf(WriteAction.REBOOT, "N1", at, RebootMode.POWERCYCLE, false, null, false, 1),
+            listOf(WriteAction.REBOOT, "N1", at, RebootMode.POWERCYCLE, false, 1),
             reboot.fields(),
         )
-        assertEquals(listOf(WriteAction.SHUTDOWN, "n2", at, null, true, null, false, 1), shutdown.fields())
-        assertEquals(listOf(WriteAction.UPGRADE, "n3", at, RebootMode.DEFAULT, false, "installer:v1", true, 1), upgrade.fields())
+        assertEquals(listOf(WriteAction.SHUTDOWN, "n2", at, null, true, 1), shutdown.fields())
     }
 
     @Test
@@ -134,7 +132,7 @@ class TalosWriteCheckTest {
         apid.writes(FakeWrites())
         val thrown = IllegalStateException("the ticket was spent")
         val notSent = assertFailsWith<TalosException.NotSent> {
-            client().use { it.writer { throw thrown }.upgrade("n1", "installer:v1") }
+            client().use { it.writer { throw thrown }.shutdown("n1") }
         }
 
         assertEquals(NotSentReason.CHECK_FAILED, notSent.reason)
@@ -165,21 +163,18 @@ class TalosWriteCheckTest {
 
         assertFailsWith<TalosException.Unavailable> { before.reboot("n1") }
         assertFailsWith<TalosException.Unavailable> { talos.writer(check).shutdown("n1") }
-        assertFailsWith<TalosException.Unavailable> { talos.writer(check).upgrade("n1", "installer:v1") }
         assertTrue(check.asked.isEmpty(), "the check was not asked")
         assertTrue(apid.requests.isEmpty())
     }
 
     @Test
-    fun `the node, the image and the timeout are refused before the check is asked`() = runBlocking<Unit> {
+    fun `the node is refused before the check is asked`() = runBlocking<Unit> {
         apid.writes(FakeWrites())
         val check = Recording()
         client().use { talos ->
             val writer = talos.writer(check)
             assertFailsWith<IllegalArgumentException> { writer.reboot("a,b") }
             assertFailsWith<IllegalArgumentException> { writer.shutdown("") }
-            assertFailsWith<IllegalArgumentException> { writer.upgrade("n1", " ") }
-            assertFailsWith<IllegalArgumentException> { writer.upgrade("n1", "installer:v1", timeout = Duration.ZERO) }
         }
         assertTrue(check.asked.isEmpty(), "the check was not asked")
         assertTrue(apid.requests.isEmpty())
@@ -192,18 +187,9 @@ class TalosWriteCheckTest {
             assertFailsWith<IllegalArgumentException> { delegating.writer(SendCheck.Always) }
 
             val fake = object : TalosWriter {
-                override suspend fun reboot(node: String, mode: RebootMode) = WriteAccepted("fake", "")
+                override suspend fun reboot(node: String, mode: RebootMode) = WriteAccepted("fake")
 
-                override suspend fun shutdown(node: String, force: Boolean) = WriteAccepted("fake", "")
-
-                override suspend fun upgrade(
-                    node: String,
-                    image: String,
-                    stage: Boolean,
-                    force: Boolean,
-                    rebootMode: RebootMode,
-                    timeout: Duration,
-                ) = WriteAccepted("fake", "")
+                override suspend fun shutdown(node: String, force: Boolean) = WriteAccepted("fake")
             }
             val provider = object : TalosClient by real, TalosWriterProvider {
                 override fun writer(check: SendCheck): TalosWriter = fake
@@ -251,7 +237,7 @@ class TalosWriteCheckTest {
         assertEquals(1, apid.requests.count { it.url.encodedPath == FakeWrites.REBOOT })
     }
 
-    private fun OutgoingWrite.fields() = listOf(action, node, endpoint, rebootMode, force, image, stage, attempt)
+    private fun OutgoingWrite.fields() = listOf(action, node, endpoint, rebootMode, force, attempt)
 
     private companion object {
         const val VERSION = "/machine.MachineService/Version"

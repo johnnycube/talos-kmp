@@ -22,8 +22,6 @@ import dev.talos.api.machine.RebootRequest
 import dev.talos.api.machine.RebootResponse
 import dev.talos.api.machine.ShutdownRequest
 import dev.talos.api.machine.ShutdownResponse
-import dev.talos.api.machine.UpgradeRequest
-import dev.talos.api.machine.UpgradeResponse
 import dev.talos.api.resource.definitions.block.DiskSpec
 import dev.talos.api.resource.definitions.cluster.MemberSpec
 import dev.talos.api.resource.definitions.enums.RuntimeMachineStage
@@ -60,7 +58,6 @@ import okio.IOException
 import kotlin.concurrent.Volatile
 import kotlin.random.Random
 import kotlin.time.Duration
-import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import dev.talos.api.resource.definitions.block.MountStatusSpec as BlockMountStatusSpec
 import dev.talos.api.resource.definitions.enums.MachineType as ProtoMachineType
@@ -71,8 +68,7 @@ import dev.talos.api.resource.definitions.enums.MachineType as ProtoMachineType
  * @property calls the [GrpcClient] for every read but a log stream.
  * @property streams the [GrpcClient] for the log streams ([TalosClient.logs], [TalosClient.dmesg]) and for every
  *   write of the client's writer. A followed log may be quiet for hours and the node sends the response headers only
- *   with the first message; an upgrade is answered only after the node pulled its image. So this one must not time
- *   out a read or a whole call: the client puts its own deadline around a write. A stream also occupies its
+ *   with the first message. So this one must not time out a read or a whole call: the client puts its own deadline around a write. A stream also occupies its
  *   transport for as long as it runs: it should not share a limit on concurrent calls with [calls], and its own limit
  *   should not be below the client's `maxLogStreams`. A write is asked about by its `SendCheck` right before it is
  *   handed to this client, so this one should not queue a call at all: a write that waited here would leave after
@@ -379,52 +375,16 @@ internal class GrpcTalosClient(
                     RebootMode.POWERCYCLE -> RebootRequest.Mode.POWERCYCLE
                 },
             )
-            val described = Described(WriteAction.REBOOT, node, mode, force = false, image = null, stage = false)
-            return write(described, check, callTimeout, unknownIsRefusal = true, REBOOT, request) { response ->
-                WriteAccepted(only(response.messages, node) { it.metadata }.actor_id, "")
+            val described = Described(WriteAction.REBOOT, node, mode, force = false)
+            return write(described, check, REBOOT, request) { response ->
+                WriteAccepted(only(response.messages, node) { it.metadata }.actor_id)
             }
         }
 
         override suspend fun shutdown(node: String, force: Boolean): WriteAccepted {
-            val described = Described(WriteAction.SHUTDOWN, node, rebootMode = null, force = force, image = null, stage = false)
-            return write(
-                described,
-                check,
-                callTimeout,
-                unknownIsRefusal = true,
-                SHUTDOWN,
-                ShutdownRequest(force = force),
-            ) {
-                WriteAccepted(only(it.messages, node) { m -> m.metadata }.actor_id, "")
-            }
-        }
-
-        override suspend fun upgrade(
-            node: String,
-            image: String,
-            stage: Boolean,
-            force: Boolean,
-            rebootMode: RebootMode,
-            timeout: Duration,
-        ): WriteAccepted {
-            requireUpgrade(image, timeout)
-            val request = UpgradeRequest(
-                image = image,
-                // Talos skips the etcd checks for "preserve" too; it is never set, so only force skips them.
-                preserve = false,
-                stage = stage,
-                force = force,
-                reboot_mode = when (rebootMode) {
-                    RebootMode.DEFAULT -> UpgradeRequest.RebootMode.DEFAULT
-                    RebootMode.POWERCYCLE -> UpgradeRequest.RebootMode.POWERCYCLE
-                },
-            )
-            val described = Described(WriteAction.UPGRADE, node, rebootMode, force, image, stage)
-            // A staged upgrade writes its image to the node's META before it can fail: an UNKNOWN then may have left
-            // that behind, and the next reboot installs it.
-            return write(described, check, timeout, unknownIsRefusal = !stage, UPGRADE, request) { response ->
-                val message = only(response.messages, node) { it.metadata }
-                WriteAccepted(message.actor_id, message.ack)
+            val described = Described(WriteAction.SHUTDOWN, node, rebootMode = null, force = force)
+            return write(described, check, SHUTDOWN, ShutdownRequest(force = force)) { response ->
+                WriteAccepted(only(response.messages, node) { it.metadata }.actor_id)
             }
         }
     }
@@ -435,11 +395,9 @@ internal class GrpcTalosClient(
         val node: String,
         val rebootMode: RebootMode?,
         val force: Boolean,
-        val image: String?,
-        val stage: Boolean,
     ) {
         fun outgoing(transport: TalosTransport, attempt: Int) =
-            OutgoingWrite(action, node, transport.endpoint.toString(), transport.trust, rebootMode, force, image, stage, attempt)
+            OutgoingWrite(action, node, transport.endpoint.toString(), transport.trust, rebootMode, force, attempt)
     }
 
     override fun close() {
@@ -789,23 +747,18 @@ internal class GrpcTalosClient(
      * A write: sent at most once. It moves on to the next endpoint only when the transport says that the request did
      * not leave ([RequestNotSentException], a TLS version refused in the handshake, or a certificate that does not
      * name the host). A status is a refusal only
-     * when it is one of [REFUSAL_STATUSES], or `UNKNOWN` with [unknownIsRefusal]; every other status, every other
+     * when it is one of [REFUSAL_STATUSES]; every other status, every other
      * way the call can fail and an answer that cannot be read are [TalosException.UnknownOutcome].
      *
      * Every write goes over the transport's [TalosTransport.streams], which queues no call behind others: once [check]
      * has allowed an attempt, nothing but the connect and the TLS handshake comes before the request leaves. Over
      * [TalosTransport.calls], whose dispatcher runs five calls per endpoint at a time, a write could wait behind
-     * reads after the check said yes. That client also has no read or call timeout of its own, which an upgrade,
-     * answered only after minutes, needs; [timeout] bounds every write.
-     *
-     * @param unknownIsRefusal whether `UNKNOWN`, the status of a plain error of a Talos handler, means that nothing
-     *   happened: true for a call whose handler fails only before it acts.
+     * reads after the check said yes. That client has no read or call timeout of its own;
+     * the [callTimeout] bounds every write.
      */
     private suspend fun <S : Any, R : Any> write(
         write: Described,
         check: SendCheck,
-        timeout: Duration,
-        unknownIsRefusal: Boolean,
         method: GrpcMethod<S, R>,
         request: S,
         map: (R) -> WriteAccepted,
@@ -825,7 +778,7 @@ internal class GrpcTalosClient(
             // between the two. A refusal ends the write: no further endpoint is tried.
             check.ask(write.outgoing(transport, attempt = offset + 1), unreachable)
             val answer = try {
-                withTimeout(timeout) {
+                withTimeout(callTimeout) {
                     val grpcCall = transport.streams.newCall(method)
                     // The write gate, which only this line attaches: a guarded transport lets no write out without it.
                     grpcCall.requestMetadata = if (transport.guarded) metadata + (WRITE_GATE_HEADER to WRITE_GATE) else metadata
@@ -836,15 +789,14 @@ internal class GrpcTalosClient(
                 currentCoroutineContext().ensureActive()
                 throw TalosException.UnknownOutcome(
                     null,
-                    "$endpoint did not answer within $timeout; the write may have reached $node",
+                    "$endpoint did not answer within $callTimeout; the write may have reached $node",
                     if (closed.isCompleted) clientClosed(unreachable) else null,
                 )
             } catch (e: CancellationException) {
                 throw e
             } catch (e: GrpcException) {
                 val failure = e.toTalosException(endpoint)
-                val refused = e.grpcStatus in REFUSAL_STATUSES || (unknownIsRefusal && e.grpcStatus == GrpcStatus.UNKNOWN)
-                if (!refused) {
+                if (e.grpcStatus !in REFUSAL_STATUSES) {
                     throw TalosException.UnknownOutcome(
                         e.grpcStatus.name,
                         "${e.grpcStatus.name} does not say whether $node acted on the write: ${failure.message}",
@@ -899,12 +851,6 @@ internal class GrpcTalosClient(
     companion object {
         val DEFAULT_CALL_TIMEOUT: Duration = 15.seconds
 
-        /**
-         * How long [TalosWriter.upgrade] waits for the node's answer unless told otherwise: the default of its
-         * `timeout`, which is a literal in talos-kmp-writes; a test holds the two together.
-         */
-        val DEFAULT_UPGRADE_TIMEOUT: Duration = 5.minutes
-
         /** How many log streams one client runs at a time unless told otherwise. */
         const val DEFAULT_MAX_LOG_STREAMS: Int = 64
         private const val KIB = 1024L
@@ -952,12 +898,14 @@ private fun ListResponse.weight(): Long {
 
 /**
  * The statuses that are the node's refusal of a write, given before it acted: the role, the client certificate, a
- * precondition such as container mode, an invalid request, a call or node the server does not have. Every other
- * status leaves the outcome of a write unknown (`UNKNOWN` aside for some calls, see `write`): a deadline, a connection
+ * precondition such as container mode, an invalid request, a call or node the server does not have, and `UNKNOWN`, the
+ * status of a plain error of a Talos handler: those of a reboot and a shutdown fail only before they act. Every other
+ * status leaves the outcome of a write unknown: a deadline, a connection
  * lost between apid and the node, a call cancelled, an error of the transport, and statuses that Talos does not use
  * for these calls (`RESOURCE_EXHAUSTED`, `ABORTED`, ...), whose meaning for them nobody checked.
  */
 private val REFUSAL_STATUSES = setOf(
+    GrpcStatus.UNKNOWN,
     GrpcStatus.PERMISSION_DENIED,
     GrpcStatus.UNAUTHENTICATED,
     GrpcStatus.FAILED_PRECONDITION,
@@ -972,8 +920,7 @@ private val REFUSAL_STATUSES = setOf(
  */
 private val REBOOT = GrpcMethod("/machine.MachineService/Reboot", RebootRequest.ADAPTER, RebootResponse.ADAPTER)
 private val SHUTDOWN = GrpcMethod("/machine.MachineService/Shutdown", ShutdownRequest.ADAPTER, ShutdownResponse.ADAPTER)
-private val UPGRADE = GrpcMethod("/machine.MachineService/Upgrade", UpgradeRequest.ADAPTER, UpgradeResponse.ADAPTER)
-private val WRITE_PATHS = setOf(REBOOT.path, SHUTDOWN.path, UPGRADE.path)
+private val WRITE_PATHS = setOf(REBOOT.path, SHUTDOWN.path)
 
 /**
  * The methods of apid this client reads with, and the only ones a guarded transport lets out without the write gate.
@@ -1006,7 +953,7 @@ private val WRITE_GATE: String = Random.nextBytes(16).joinToString("") { (it.toI
 
 /**
  * Whether a guarded transport lets a request for [path] out: a read method of [READ_PATHS] without a write gate, or
- * one of the three write methods with the write gate [gate] that `write` attached.
+ * one of the two write methods with the write gate [gate] that `write` attached.
  */
 internal fun admits(path: String, gate: String?): Boolean {
     if (gate == null) return path in READ_PATHS

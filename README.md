@@ -1,7 +1,7 @@
 # talos-kmp
 
-A Kotlin Multiplatform client for the [Talos](https://www.talos.dev) API: what `talosctl` reads, and reboot,
-shutdown and upgrade, in pure Kotlin, without the `talosctl` binary.
+A Kotlin Multiplatform client for the [Talos](https://www.talos.dev) API: what `talosctl` reads, and reboot and
+shutdown, in pure Kotlin, without the `talosctl` binary.
 
 ```kotlin
 val context = Talosconfig.parse(File("talosconfig").readText()).context()
@@ -53,9 +53,8 @@ Targets: JVM (also used by Android), iOS (`iosArm64`, `iosSimulatorArm64`, compi
 | `logIds(node)` | the logs a node keeps (what `talosctl logs` completes) |
 | `reboot(node, mode)` | `talosctl reboot`, with `--mode` |
 | `shutdown(node, force)` | `talosctl shutdown`, with `--force` |
-| `upgrade(node, image, stage, force, rebootMode, timeout)` | `talosctl upgrade --legacy` (the call of Talos 1.12); `timeout` is how long the node may take to answer |
 
-Three writes and nothing else, see "Writes". Every call targets one node (the `node` gRPC metadata, like
+Two writes and nothing else, see "Writes". Every call targets one node (the `node` gRPC metadata, like
 `talosctl -n`); null asks the endpoint itself, except for a write, which needs a node. Endpoints are tried in order and the one that answered is remembered; only an unreachable
 endpoint (connection or TLS failure) moves on to the next, a gRPC error is the answer. Wire sets no maximum size for a
 gRPC message: an answer is read into memory whole, for every call.
@@ -126,7 +125,7 @@ The KDoc of `TalosClient` has the details.
 
 ## Writes
 
-`TalosClient` only reads. The writes, `reboot`, `shutdown` and `upgrade`, are on its writer, in the artifact
+`TalosClient` only reads. The writes, `reboot` and `shutdown`, are on its writer, in the artifact
 `talos-kmp-writes`, which only the module that writes declares and opts in to:
 
 ```kotlin
@@ -163,7 +162,7 @@ read-only a JVM or Android module (poctos's read-only modules are), and look for
 bytecode: any public entry of the client that returns a writer is named `writer`, today and in later versions
 (`api/public-api.txt` classifies each as `GATED`), so such a check finds it by that name.
 
-`reboot`, `shutdown` and `upgrade` change a machine; nothing else does. Each needs exactly one node, an address or a
+`reboot` and `shutdown` change a machine; nothing else does. Each needs exactly one node, an address or a
 name in printable ASCII without a comma; anything else is refused before any call (for a read too) and before the
 check is asked.
 
@@ -173,13 +172,13 @@ check is asked.
   client while a write is under way may end that write with `UnknownOutcome` although its request had not left yet:
   the client cannot always tell, and does not guess.
 - **The check.** `SendCheck.allows` gets the `OutgoingWrite` of each endpoint attempt (action, node, endpoint, TLS
-  trust, reboot mode, force, image, stage, attempt) right before the attempt is handed to the transport, and again for
+  trust, reboot mode, force, attempt) right before the attempt is handed to the transport, and again for
   every further endpoint. False, or a check that throws an `Exception`, ends the write with `TalosException.NotSent`
   (`REFUSED`, `CHECK_FAILED`, the attempt); no further endpoint is tried, and the failures of endpoints tried before
   are its suppressed exceptions. An `Error` from the check (an `AssertionError`, a `TODO()`) is not caught: it leaves
   the write unchanged, and nothing is sent either. The writes run on a dispatcher without a limit per endpoint, so a
   write never waits behind other calls after its check said yes. What is left, when the attempt needs a new
-  connection: the DNS lookup of a host name (bounded only by the write's timeout), a connect per resolved address and
+  connection: the DNS lookup of a host name (bounded only by the call timeout), a connect per resolved address and
   the TLS handshake. There is no default: `writer(SendCheck.Always)` allows every attempt, and says so. A check may be
   asked more than once per attempt and from any thread (talos-kmp asks once, kube-kmp twice, and a fake may differ),
   so it must be idempotent, free of side effects and thread-safe; a write is sent only if every asking said yes.
@@ -208,23 +207,22 @@ check is asked.
 | --- | --- | --- |
 | `reboot` | `os:operator` or `os:admin` | Stops pods and services and restarts (`RebootMode.DEFAULT`: kexec when the machine allows it; `POWERCYCLE`: through the firmware). No drain, no check of etcd |
 | `shutdown` | `os:operator` or `os:admin` | Cordons and drains the Kubernetes node (not with `force`), stops everything and powers off |
-| `upgrade` | `os:admin` | Pulls and checks the installer image and, on a control plane node, etcd's health (not with `force`) before it answers; then drains, installs and reboots. With `stage` the image is installed during the next boot, and the node reboots at once |
 
-Another role is `PermissionDenied`, before the node does anything. A node in docker refuses all three with
-`Failed`, status `FAILED_PRECONDITION`: Talos does not reboot, shut down or upgrade in container mode.
+Another role is `PermissionDenied`, before the node does anything. A node in docker refuses both with
+`Failed`, status `FAILED_PRECONDITION`: Talos does not reboot or shut down in container mode.
 
-- **Accepted is not done.** Talos answers when it has started the action: `WriteAccepted` has its actor id (and the
-  ack of an upgrade). The action runs afterwards.
+- **Accepted is not done.** Talos answers when it has started the action: `WriteAccepted` has its actor id. The
+  action runs afterwards.
 - **At most once.** The library never repeats a write, and the JVM transport never sends a request twice: no
   redirects, no retries of OkHttp's own (a 503 with `Retry-After: 0`, a 421, a connection failure), for every call.
   A write moves on to the next endpoint only when the request certainly did not leave (connection or TLS handshake
   failed); `Unavailable` when no endpoint could be reached.
 - **Refused.** Only a status Talos gives before it acts is a refusal, and nothing happened: `PERMISSION_DENIED`,
   `UNAUTHENTICATED`, `FAILED_PRECONDITION`, `INVALID_ARGUMENT`, `UNIMPLEMENTED`, `NOT_FOUND`, and `UNKNOWN` (a plain
-  error of a Talos handler) except for a staged upgrade, which may have recorded its image before it failed.
+  error of a Talos handler).
 - **Unknown outcome.** Everything else is `TalosException.UnknownOutcome`, neither success nor failure: a timeout, a
   call that broke after the request was on its way, any other status (`UNAVAILABLE`, `DEADLINE_EXCEEDED`, `INTERNAL`,
-  `RESOURCE_EXHAUSTED`, ...), `UNKNOWN` for a staged upgrade, an answer that cannot be read. Show it as such and look
+  `RESOURCE_EXHAUSTED`, ...), an answer that cannot be read. Show it as such and look
   at the node before doing anything else. A coroutine cancelled during a write leaves the same uncertainty.
 - **Only through the writer.** `talos-kmp-api` has the messages of the writes but no generated method that sends
   one: `GrpcMachineServiceClient` has none of them, so nothing there goes around these rules. The build holds the
@@ -232,7 +230,7 @@ Another role is `PermissionDenied`, before the node does anything. A node in doc
   one that cannot reach the network, or a read. Every read is called against a fake apid that allows only read
   methods, and source rules keep the write methods and every raw call of a transport in the writer. `consumer-check`
   compiles a write in a module without `talos-kmp-writes` and one without the opt-in, and both must fail. At run
-  time, the transports `TalosClients` builds send only the read methods the client uses, and the three writes only
+  time, the transports `TalosClients` builds send only the read methods the client uses, and the two writes only
   with a gate that the writer alone attaches (and that never leaves the device); anything else is refused before it
   leaves, and the call fails with a `TalosFenceRefusedException` (an `IllegalStateException`, not a
   `TalosException`), a fault of the library, with nothing sent, no further endpoint tried and nothing retried. No
@@ -241,16 +239,11 @@ Another role is `PermissionDenied`, before the node does anything. A node in doc
   `TalosFenceRefusedException`, nothing sent, a bug of the library; the client was closed before an endpoint attempt,
   `TalosException.ClientClosed`, nothing sent; the client was closed while the write was under way,
   `TalosException.UnknownOutcome` with a `ClientClosed` as its cause, it may have been sent.
-- **Following it.** Poll `machineStatus(node)`: `RUNNING`, then `REBOOTING`, `SHUTTING_DOWN` or `UPGRADING`, then
-  unreachable, then `BOOTING` and `RUNNING` and ready again; after an upgrade `version(node)` says which release
-  runs. A poll that never saw the node leave `RUNNING` proves nothing: a reboot by kexec can fall between two polls.
+- **Following it.** Poll `machineStatus(node)`: `RUNNING`, then `REBOOTING` or `SHUTTING_DOWN`, then
+  unreachable, then `BOOTING` and `RUNNING` and ready again. A poll that never saw the node leave `RUNNING` proves nothing: a reboot by kexec can fall between two polls.
   The event stream is not offered.
-- **The upgrade call.** `upgrade` is `machine.MachineService/Upgrade`, which every supported minor has and which does
-  the checks, the drain and the reboot on the node. Talos marks it deprecated since 1.13 and plans to remove it in
-  1.18. Its replacement, the `LifecycleService` of 1.13 and later, only installs the image; talosctl pulls the image,
-  drains through Kubernetes and reboots by itself around it, and nothing there checks etcd. The node answers an
-  upgrade after it has pulled the image: the call waits up to `timeout` (5 minutes unless given), not the call
-  timeout.
+- **No upgrade.** It comes after 1.0, in the way Talos 1.18 wants it (`docs/ROADMAP.md`). Until then the transports
+  refuse Talos's upgrade calls like every other call the client does not make.
 
 ## Threads and cancellation
 
@@ -507,8 +500,7 @@ Tested:
   the same server answering COSI as apid does (each typed resource in the shapes of Talos 1.12 to 1.14, enum values
   newer than the protocol files, an unknown type, a missing resource, a refused type); the writes against the same
   server answering them as Talos does by role and in container mode (the request of each, the roles, a timeout, a call
-  that breaks after the request, statuses that leave the outcome unknown, an unreachable endpoint, an upgrade slower
-  than the call timeout).
+  that breaks after the request, statuses that leave the outcome unknown, an unreachable endpoint).
 - Android emulator (API 37), by hand: Bouncy Castle's JSSE completes TLS 1.3 with h2 against a Talos v1.14.7 node, where
   the platform TLS fails.
 - Live: `LiveTalosTest` runs every call against every node of a real cluster, one test per call (a write only
@@ -524,7 +516,7 @@ Tested:
   build a client there.
 
 Not there yet: signing in other than with a client certificate (Omni's SideroV1 keys, `basic`; Omni after 1.0 or
-never, by the owner's decision), other writes (reset, apply-config, etcd operations; not planned), the `LifecycleService` upgrade, the
+never, by the owner's decision), other writes (reset, apply-config, etcd operations; not planned), upgrades (after 1.0), the
 event stream, watching resources (`talosctl get
 --watch`), resource aliases and default namespaces, the logs of Kubernetes containers and listing them, `nodes`
 fan-out in one call.

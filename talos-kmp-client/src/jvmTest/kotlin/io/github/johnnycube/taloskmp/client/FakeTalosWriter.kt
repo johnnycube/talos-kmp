@@ -10,13 +10,12 @@ import io.github.johnnycube.taloskmp.writes.WriteAccepted
 import io.github.johnnycube.taloskmp.writes.WriteAction
 import java.lang.reflect.Proxy
 import java.util.concurrent.CopyOnWriteArrayList
-import kotlin.time.Duration
 
 /**
  * A writer without nodes for tests of code that writes: it honours the check exactly as the client's writer does and
  * records what it would have sent. It tries [endpoints] in order; one in [unreachable] fails as an endpoint that
  * received nothing, after which [onUnreachable] runs. It validates and asks the check with the client's own code
- * (`nodeMetadata`, `requireUpgrade`, `ask`), so the two cannot differ there; TalosWriterContract holds them to the same
+ * (`nodeMetadata`, `ask`), so the two cannot differ there; TalosWriterContract holds them to the same
  * cases.
  */
 internal class FakeTalosWriter(
@@ -29,36 +28,22 @@ internal class FakeTalosWriter(
     private val onUnreachable: () -> Unit = {},
 ) : TalosWriter {
     override suspend fun reboot(node: String, mode: RebootMode): WriteAccepted =
-        write(WriteAction.REBOOT, node, mode, force = false, image = null, stage = false)
+        write(WriteAction.REBOOT, node, mode, force = false)
 
     override suspend fun shutdown(node: String, force: Boolean): WriteAccepted =
-        write(WriteAction.SHUTDOWN, node, rebootMode = null, force = force, image = null, stage = false)
-
-    override suspend fun upgrade(
-        node: String,
-        image: String,
-        stage: Boolean,
-        force: Boolean,
-        rebootMode: RebootMode,
-        timeout: Duration,
-    ): WriteAccepted {
-        requireUpgrade(image, timeout)
-        return write(WriteAction.UPGRADE, node, rebootMode, force, image, stage)
-    }
+        write(WriteAction.SHUTDOWN, node, rebootMode = null, force = force)
 
     private fun write(
         action: WriteAction,
         node: String,
         rebootMode: RebootMode?,
         force: Boolean,
-        image: String?,
-        stage: Boolean,
     ): WriteAccepted {
         nodeMetadata(node)
         val failures = mutableListOf<TalosException.Unavailable>()
         for ((index, endpoint) in endpoints.withIndex()) {
             if (isClosed()) throw clientClosed(failures)
-            val outgoing = OutgoingWrite(action, node, endpoint, trust, rebootMode, force, image, stage, attempt = index + 1)
+            val outgoing = OutgoingWrite(action, node, endpoint, trust, rebootMode, force, attempt = index + 1)
             check.ask(outgoing, failures)
             if (endpoint in unreachable) {
                 failures += TalosException.Unavailable("cannot reach $endpoint")
@@ -66,7 +51,7 @@ internal class FakeTalosWriter(
                 continue
             }
             sent += outgoing
-            return WriteAccepted("fake-${sent.size}", if (action == WriteAction.UPGRADE) "Upgrade request received" else "")
+            return WriteAccepted("fake-${sent.size}")
         }
         throw if (isClosed()) clientClosed(failures) else failures.report()
     }

@@ -141,6 +141,21 @@ class PathGuardTest {
         assertEquals(emptyList(), apid.requests.map { it.url.encodedPath })
     }
 
+    /** Talos's third write is not in this version: no transport lets it out, not even with the writer's own gate. */
+    @Test
+    fun anUpgradeIsRefusedWithTheWriteGateToo() {
+        val gate = Class.forName("io.github.johnnycube.taloskmp.client.GrpcTalosClientKt").getDeclaredField("WRITE_GATE")
+            .apply { isAccessible = true }.get(null) as String
+        assertTrue(
+            admits("/machine.MachineService/Reboot", gate) && admits("/machine.MachineService/Shutdown", gate),
+            "the gate is the gate",
+        )
+        for (path in listOf("/machine.MachineService/Upgrade", "/machine.LifecycleService/Upgrade", "/machine.MachineService/Reset")) {
+            assertFalse(admits(path, gate), path)
+            assertFalse(admits(path, null), path)
+        }
+    }
+
     @Test
     fun theWriterPassesAndItsGateNeverLeaves() = runBlocking<Unit> {
         client().use { client ->

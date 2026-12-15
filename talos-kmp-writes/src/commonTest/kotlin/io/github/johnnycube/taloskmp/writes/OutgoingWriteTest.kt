@@ -14,12 +14,10 @@ class OutgoingWriteTest {
         action: WriteAction,
         rebootMode: RebootMode? = null,
         force: Boolean = false,
-        image: String? = null,
-        stage: Boolean = false,
         node: String = "10.5.0.2",
         endpoint: String = "10.5.0.2:50000",
         attempt: Int = 1,
-    ) = OutgoingWrite(action, node, endpoint, TRUST, rebootMode, force, image, stage, attempt)
+    ) = OutgoingWrite(action, node, endpoint, TRUST, rebootMode, force, attempt)
 
     @Test
     fun eachWriteHasTheFieldsOfItsRequest() {
@@ -27,8 +25,6 @@ class OutgoingWriteTest {
         write(WriteAction.REBOOT, rebootMode = RebootMode.POWERCYCLE)
         write(WriteAction.SHUTDOWN)
         write(WriteAction.SHUTDOWN, force = true)
-        write(WriteAction.UPGRADE, rebootMode = RebootMode.DEFAULT, image = "ghcr.io/siderolabs/installer:v1.14.7")
-        write(WriteAction.UPGRADE, rebootMode = RebootMode.POWERCYCLE, force = true, image = "installer:v1", stage = true)
     }
 
     @Test
@@ -36,14 +32,7 @@ class OutgoingWriteTest {
         val wrong = listOf(
             { write(WriteAction.REBOOT) },
             { write(WriteAction.REBOOT, rebootMode = RebootMode.DEFAULT, force = true) },
-            { write(WriteAction.REBOOT, rebootMode = RebootMode.DEFAULT, image = "installer:v1") },
-            { write(WriteAction.REBOOT, rebootMode = RebootMode.DEFAULT, stage = true) },
             { write(WriteAction.SHUTDOWN, rebootMode = RebootMode.DEFAULT) },
-            { write(WriteAction.SHUTDOWN, image = "installer:v1") },
-            { write(WriteAction.SHUTDOWN, stage = true) },
-            { write(WriteAction.UPGRADE, rebootMode = RebootMode.DEFAULT) },
-            { write(WriteAction.UPGRADE, rebootMode = RebootMode.DEFAULT, image = " ") },
-            { write(WriteAction.UPGRADE, image = "installer:v1") },
             { write(WriteAction.SHUTDOWN, node = "") },
             { write(WriteAction.SHUTDOWN, endpoint = "") },
             { write(WriteAction.SHUTDOWN, attempt = 0) },
@@ -53,17 +42,15 @@ class OutgoingWriteTest {
 
     @Test
     fun itShowsWhatLeavesAndWhere() {
-        val upgrade = write(
-            WriteAction.UPGRADE,
+        val reboot = write(
+            WriteAction.REBOOT,
             rebootMode = RebootMode.DEFAULT,
-            image = "installer:v1",
-            stage = true,
             endpoint = "[fd00::2]:50000",
             attempt = 2,
         )
         assertEquals(
-            "OutgoingWrite(UPGRADE of 10.5.0.2 at [fd00::2]:50000, CUSTOM_CA, rebootMode=DEFAULT, image=installer:v1, stage, attempt 2)",
-            upgrade.toString(),
+            "OutgoingWrite(REBOOT of 10.5.0.2 at [fd00::2]:50000, CUSTOM_CA, rebootMode=DEFAULT, attempt 2)",
+            reboot.toString(),
         )
         assertEquals(
             "OutgoingWrite(SHUTDOWN of 10.5.0.2 at 10.5.0.2:50000, CUSTOM_CA, force, attempt 1)",
@@ -82,8 +69,7 @@ class OutgoingWriteTest {
     fun alwaysAllowsEveryWrite() {
         val writes = listOf(
             write(WriteAction.REBOOT, rebootMode = RebootMode.POWERCYCLE),
-            write(WriteAction.SHUTDOWN, force = true),
-            write(WriteAction.UPGRADE, rebootMode = RebootMode.DEFAULT, image = "installer:v1", force = true, attempt = 3),
+            write(WriteAction.SHUTDOWN, force = true, attempt = 3),
         )
         assertTrue(writes.all(SendCheck.Always::allows))
     }

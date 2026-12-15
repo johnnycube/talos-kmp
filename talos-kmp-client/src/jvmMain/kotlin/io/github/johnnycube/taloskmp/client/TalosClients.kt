@@ -24,7 +24,7 @@ public object TalosClients {
      * The client speaks TLS 1.3 alone, as apid does: an endpoint that does not fails the call with
      * [TalosException.TlsVersionUnsupported].
      *
-     * Its transports send only the methods the client reads with, and the three writes only from its writer: any other
+     * Its transports send only the methods the client reads with, and the two writes only from its writer: any other
      * request is refused before it leaves, a fault of the library that a call reports as a [TalosFenceRefusedException]
      * (an `IllegalStateException`), with nothing sent. A write's `OutgoingWrite.trust` names [caPem]'s certificates.
      *

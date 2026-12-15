@@ -3,7 +3,6 @@ package io.github.johnnycube.taloskmp.client
 import io.github.johnnycube.taloskmp.writes.OutgoingWrite
 import io.github.johnnycube.taloskmp.writes.SendCheck
 import kotlinx.coroutines.CancellationException
-import kotlin.time.Duration
 
 // What every writer does around its check, the client's and a test's fake alike, so that the two cannot differ.
 
@@ -42,10 +41,4 @@ internal fun nodeMetadata(node: String): Map<String, String> {
     require(node.isNotEmpty() && node.all { it in '!'..'~' && it != ',' }) { "invalid node name" }
     // apid proxies the call to this one node. "nodes" (plural) would fan out and aggregate.
     return mapOf("node" to node)
-}
-
-/** The arguments of an upgrade the node does not get to see when they are wrong. */
-internal fun requireUpgrade(image: String, timeout: Duration) {
-    require(image.isNotBlank()) { "the image must not be blank" }
-    require(timeout.isPositive()) { "the timeout must be positive" }
 }

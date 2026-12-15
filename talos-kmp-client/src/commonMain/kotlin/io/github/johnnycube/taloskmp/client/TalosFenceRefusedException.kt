@@ -4,7 +4,7 @@ package io.github.johnnycube.taloskmp.client
  * The path guard of a `TalosClients` transport refused a request of the client: a fault of the library; nothing was
  * sent; not retried.
  *
- * The transports of `TalosClients` let out only the read methods of the client, and the three writes only with the
+ * The transports of `TalosClients` let out only the read methods of the client, and the two writes only with the
  * write gate that the writer alone attaches. A call whose request the guard refuses ends with this exception: the
  * request never left the device, no further endpoint is tried, and the cause is a bug in talos-kmp, never the
  * network, the node or the caller's check. Nothing tries it again.

@@ -114,7 +114,7 @@ public sealed class TalosException(message: String, cause: Throwable? = null) : 
     public class Protocol(message: String, cause: Throwable? = null) : TalosException(message, cause)
 
     /**
-     * A write of the client's writer ([TalosClient.writer]: reboot, shutdown, upgrade) may have been carried out, or
+     * A write of the client's writer ([TalosClient.writer]: reboot, shutdown) may have been carried out, or
      * not: the request may have reached the node, and no answer says what became of it.
      *
      * - A timeout: [status] and [cause] are null.

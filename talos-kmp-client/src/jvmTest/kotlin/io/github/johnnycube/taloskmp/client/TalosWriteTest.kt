@@ -5,8 +5,7 @@ import dev.talos.api.machine.Reboot
 import dev.talos.api.machine.RebootRequest
 import dev.talos.api.machine.RebootResponse
 import dev.talos.api.machine.ShutdownRequest
-import dev.talos.api.machine.UpgradeRequest
-import dev.talos.api.machine.UpgradeResponse
+import dev.talos.api.machine.ShutdownResponse
 import io.github.johnnycube.taloskmp.writes.RebootMode
 import io.github.johnnycube.taloskmp.writes.SendCheck
 import io.github.johnnycube.taloskmp.writes.WriteAccepted
@@ -68,8 +67,8 @@ class TalosWriteTest {
         assertEquals("192.0.2.111", first.node)
         assertEquals(RebootRequest(mode = RebootRequest.Mode.DEFAULT), first.request)
         assertEquals(RebootRequest(mode = RebootRequest.Mode.POWERCYCLE), second.request)
-        assertEquals(WriteAccepted(first.actorId!!, ""), default)
-        assertEquals(WriteAccepted(second.actorId!!, ""), powercycle)
+        assertEquals(WriteAccepted(first.actorId!!), default)
+        assertEquals(WriteAccepted(second.actorId!!), powercycle)
         assertEquals(2, apid.requests.size)
     }
 
@@ -86,45 +85,18 @@ class TalosWriteTest {
     }
 
     @Test
-    fun `upgrade sends image stage force and reboot mode and returns the ack`() = runBlocking<Unit> {
-        val writes = FakeWrites().also(apid::writes)
-        val image = "ghcr.io/siderolabs/installer:v1.14.7"
-        val accepted = client().use { talos ->
-            talos.writer(SendCheck.Always).upgrade("n1", image)
-            talos.writer(SendCheck.Always).upgrade("n1", image, stage = true, force = true, rebootMode = RebootMode.POWERCYCLE)
-        }
-
-        assertEquals(
-            listOf(
-                UpgradeRequest(image = image),
-                UpgradeRequest(image = image, stage = true, force = true, reboot_mode = UpgradeRequest.RebootMode.POWERCYCLE),
-            ),
-            writes.received.map { it.request },
-        )
-        assertTrue(
-            writes.received.none {
-                (it.request as UpgradeRequest).preserve
-            },
-            "preserve, which skips the etcd checks too, is never set",
-        )
-        assertEquals(WriteAccepted(writes.received.last().actorId!!, "Upgrade request received"), accepted)
-    }
-
-    @Test
     fun `each role may make the writes Talos allows it`() = runBlocking<Unit> {
         apid.writes(FakeWrites())
-        val image = "ghcr.io/siderolabs/installer:v1.14.7"
         suspend fun outcomes(role: String) = client(role = role).use { talos ->
             listOf(
                 runCatching { talos.writer(SendCheck.Always).reboot("n1") },
                 runCatching { talos.writer(SendCheck.Always).shutdown("n1") },
-                runCatching { talos.writer(SendCheck.Always).upgrade("n1", image) },
             ).map { result -> result.exceptionOrNull()?.let { it::class.simpleName } ?: "accepted" }
         }
 
-        assertEquals(List(3) { "PermissionDenied" }, outcomes("os:reader"))
-        assertEquals(listOf("accepted", "accepted", "PermissionDenied"), outcomes("os:operator"))
-        assertEquals(List(3) { "accepted" }, outcomes("os:admin"))
+        assertEquals(List(2) { "PermissionDenied" }, outcomes("os:reader"))
+        assertEquals(List(2) { "accepted" }, outcomes("os:operator"))
+        assertEquals(List(2) { "accepted" }, outcomes("os:admin"))
     }
 
     @Test
@@ -133,7 +105,7 @@ class TalosWriteTest {
         client().use { talos ->
             for (write in listOf<suspend () -> Unit>({
                 talos.writer(SendCheck.Always).reboot("n1")
-            }, { talos.writer(SendCheck.Always).shutdown("n1") }, { talos.writer(SendCheck.Always).upgrade("n1", "x") })) {
+            }, { talos.writer(SendCheck.Always).shutdown("n1") })) {
                 val refused = assertFailsWith<TalosException.Failed> { write() }
                 assertEquals("FAILED_PRECONDITION", refused.status)
                 assertEquals("method is not supported in container mode", refused.message)
@@ -148,10 +120,7 @@ class TalosWriteTest {
             for (node in listOf("", " ", "a,b", "a b", "n1\n", "nöde", "n1\u0000", "n1\u007f", "\u202en1")) {
                 assertFailsWith<IllegalArgumentException> { talos.writer(SendCheck.Always).reboot(node) }
                 assertFailsWith<IllegalArgumentException> { talos.writer(SendCheck.Always).shutdown(node) }
-                assertFailsWith<IllegalArgumentException> { talos.writer(SendCheck.Always).upgrade(node, "img") }
             }
-            assertFailsWith<IllegalArgumentException> { talos.writer(SendCheck.Always).upgrade("n1", " ") }
-            assertFailsWith<IllegalArgumentException> { talos.writer(SendCheck.Always).upgrade("n1", "img", timeout = Duration.ZERO) }
             // The same rule for a read, which names its node the same way.
             assertFailsWith<IllegalArgumentException> { talos.version("nöde") }
         }
@@ -241,12 +210,12 @@ class TalosWriteTest {
         )
         client().use { talos ->
             for ((code, name) in refusals + unknown) {
-                for (method in listOf(FakeWrites.REBOOT, FakeWrites.SHUTDOWN, FakeWrites.UPGRADE)) {
+                for (method in listOf(FakeWrites.REBOOT, FakeWrites.SHUTDOWN)) {
                     apid.on(method) { FakeApid.status(code, "$name from the node") }
                 }
                 for (write in listOf<suspend () -> Unit>({
                     talos.writer(SendCheck.Always).reboot("n1")
-                }, { talos.writer(SendCheck.Always).shutdown("n1") }, { talos.writer(SendCheck.Always).upgrade("n1", "img") })) {
+                }, { talos.writer(SendCheck.Always).shutdown("n1") })) {
                     val failure = assertIs<TalosException>(runCatching { write() }.exceptionOrNull())
                     if ((code to name) in refusals) {
                         assertTrue(failure !is TalosException.UnknownOutcome, "$name is a refusal: $failure")
@@ -260,32 +229,23 @@ class TalosWriteTest {
     }
 
     @Test
-    fun `UNKNOWN is a refusal except for a staged upgrade`() = runBlocking<Unit> {
-        // The status of a plain Go error of a Talos handler. A staged upgrade writes its image to META before it can
-        // fail, and the next reboot would install it.
-        for (method in listOf(FakeWrites.REBOOT, FakeWrites.SHUTDOWN, FakeWrites.UPGRADE)) {
-            apid.on(method) { FakeApid.status(2, "error adding staged upgrade install options tag") }
+    fun `UNKNOWN is a refusal`() = runBlocking<Unit> {
+        // The status of a plain Go error of a Talos handler.
+        for (method in listOf(FakeWrites.REBOOT, FakeWrites.SHUTDOWN)) {
+            apid.on(method) { FakeApid.status(2, "error from the handler") }
         }
         client().use { talos ->
             assertEquals("UNKNOWN", assertFailsWith<TalosException.Failed> { talos.writer(SendCheck.Always).reboot("n1") }.status)
             assertEquals("UNKNOWN", assertFailsWith<TalosException.Failed> { talos.writer(SendCheck.Always).shutdown("n1") }.status)
-            assertEquals("UNKNOWN", assertFailsWith<TalosException.Failed> { talos.writer(SendCheck.Always).upgrade("n1", "img") }.status)
-            assertEquals(
-                "UNKNOWN",
-                assertFailsWith<TalosException.UnknownOutcome> {
-                    talos.writer(SendCheck.Always).upgrade("n1", "img", stage = true)
-                }.status,
-            )
         }
     }
 
     @Test
     fun `any other status is the node's refusal`() = runBlocking<Unit> {
-        // Talos answers a failed check of an upgrade with UNKNOWN, the status of a plain Go error.
-        apid.on(FakeWrites.UPGRADE) { FakeApid.status(2, "error validating installer image \"x\": not found") }
+        apid.on(FakeWrites.SHUTDOWN) { FakeApid.status(2, "error from the handler") }
         apid.on(FakeWrites.REBOOT) { FakeApid.status(16, "unauthenticated") }
         client().use { talos ->
-            val failed = assertFailsWith<TalosException.Failed> { talos.writer(SendCheck.Always).upgrade("n1", "x") }
+            val failed = assertFailsWith<TalosException.Failed> { talos.writer(SendCheck.Always).shutdown("n1") }
             assertEquals("UNKNOWN", failed.status)
             assertFailsWith<TalosException.Unauthenticated> { talos.writer(SendCheck.Always).reboot("n1") }
         }
@@ -295,7 +255,7 @@ class TalosWriteTest {
     fun `an answer that cannot be trusted is an unknown outcome`() = runBlocking<Unit> {
         // A proxy that reports the node's failure in the metadata, and an OK without a message.
         apid.answer(FakeWrites.REBOOT, RebootResponse(listOf(Reboot(metadata = Metadata(hostname = "n1", error = "rpc error: EOF")))))
-        apid.answer(FakeWrites.UPGRADE, UpgradeResponse())
+        apid.answer(FakeWrites.SHUTDOWN, ShutdownResponse())
         client().use { talos ->
             assertIs<TalosException.Failed>(
                 assertFailsWith<TalosException.UnknownOutcome> {
@@ -304,26 +264,10 @@ class TalosWriteTest {
             )
             assertIs<TalosException.Protocol>(
                 assertFailsWith<TalosException.UnknownOutcome> {
-                    talos.writer(SendCheck.Always).upgrade("n1", "x")
+                    talos.writer(SendCheck.Always).shutdown("n1")
                 }.cause,
             )
         }
-    }
-
-    @Test
-    fun `an upgrade may take longer than the call timeout until its own`() = runBlocking<Unit> {
-        apid.on(FakeWrites.UPGRADE) {
-            FakeApid.ok(UpgradeResponse(listOf(dev.talos.api.machine.Upgrade(ack = "Upgrade request received", actor_id = "a"))))
-                .newBuilder().headersDelay(1500, TimeUnit.MILLISECONDS).build()
-        }
-        client(callTimeout = 500.milliseconds).use { talos ->
-            assertEquals(
-                WriteAccepted("a", "Upgrade request received"),
-                talos.writer(SendCheck.Always).upgrade("n1", "x", timeout = 10.seconds),
-            )
-            assertFailsWith<TalosException.UnknownOutcome> { talos.writer(SendCheck.Always).upgrade("n1", "x", timeout = 300.milliseconds) }
-        }
-        assertEquals(2, apid.requests.size)
     }
 
     @Test

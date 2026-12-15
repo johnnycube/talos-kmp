@@ -31,8 +31,7 @@ package io.github.johnnycube.taloskmp.writes
  * leaves with the session the client already has, or not at all.
  *
  * What is left after the check, before the request is on the wire, when the attempt needs a new connection:
- * - the DNS lookup of an endpoint given as a host name, bounded only by the write's own timeout (the call timeout,
- *   or the upgrade's);
+ * - the DNS lookup of an endpoint given as a host name, bounded only by the call timeout;
  * - the TCP connect, once per address the name resolved to until one answers, and the TLS handshake, each bounded by
  *   the connect timeout.
  *
@@ -44,7 +43,7 @@ package io.github.johnnycube.taloskmp.writes
  *
  * A check allows only what it names. It compares [OutgoingWrite.action] first, with the one action that was confirmed,
  * and refuses every other: a check that looks at the node alone allows a shutdown where a reboot was confirmed, and
- * would allow any write a later version adds.
+ * would allow any write a later version adds (an upgrade, for one).
  *
  * The library knows nothing of why a write is allowed: no tickets, windows or confirmations. A caller binds those
  * here, for example by comparing [OutgoingWrite.endpoint], [OutgoingWrite.action] and [OutgoingWrite.node] with what

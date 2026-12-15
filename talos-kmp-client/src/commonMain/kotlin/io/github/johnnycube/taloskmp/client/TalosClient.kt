@@ -102,7 +102,7 @@ import kotlinx.coroutines.flow.Flow
  *
  * ## Writes
  *
- * Reboot, shutdown and upgrade are not members of this interface: they are on its writer,
+ * Reboot and shutdown are not members of this interface: they are on its writer,
  * `client.writer(check)` of talos-kmp-writes ([writer]), which a module that writes declares and opts in to. The
  * writer is this client's own session: the same transports, endpoints and mutual-TLS identity, no further
  * authentication. It asks the caller's `SendCheck` right before each endpoint attempt of a write leaves. The roles

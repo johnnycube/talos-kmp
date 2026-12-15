@@ -44,8 +44,6 @@ wire {
         "machine.RebootResponse",
         "machine.ShutdownRequest",
         "machine.ShutdownResponse",
-        "machine.UpgradeRequest",
-        "machine.UpgradeResponse",
         "cosi.resource.State#Get",
         "cosi.resource.State#List",
         "talos.resource.definitions.runtime.MachineStatusSpec",

@@ -9,15 +9,13 @@ public final class io/github/johnnycube/taloskmp/writes/ConnectionTrust {
 }
 
 public final class io/github/johnnycube/taloskmp/writes/OutgoingWrite {
-	public fun <init> (Lio/github/johnnycube/taloskmp/writes/WriteAction;Ljava/lang/String;Ljava/lang/String;Lio/github/johnnycube/taloskmp/writes/ConnectionTrust;Lio/github/johnnycube/taloskmp/writes/RebootMode;ZLjava/lang/String;ZI)V
+	public fun <init> (Lio/github/johnnycube/taloskmp/writes/WriteAction;Ljava/lang/String;Ljava/lang/String;Lio/github/johnnycube/taloskmp/writes/ConnectionTrust;Lio/github/johnnycube/taloskmp/writes/RebootMode;ZI)V
 	public final fun getAction ()Lio/github/johnnycube/taloskmp/writes/WriteAction;
 	public final fun getAttempt ()I
 	public final fun getEndpoint ()Ljava/lang/String;
 	public final fun getForce ()Z
-	public final fun getImage ()Ljava/lang/String;
 	public final fun getNode ()Ljava/lang/String;
 	public final fun getRebootMode ()Lio/github/johnnycube/taloskmp/writes/RebootMode;
-	public final fun getStage ()Z
 	public final fun getTrust ()Lio/github/johnnycube/taloskmp/writes/ConnectionTrust;
 	public fun toString ()Ljava/lang/String;
 }
@@ -47,14 +45,11 @@ public abstract interface class io/github/johnnycube/taloskmp/writes/TalosWriter
 	public static synthetic fun reboot$default (Lio/github/johnnycube/taloskmp/writes/TalosWriter;Ljava/lang/String;Lio/github/johnnycube/taloskmp/writes/RebootMode;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public abstract fun shutdown (Ljava/lang/String;ZLkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun shutdown$default (Lio/github/johnnycube/taloskmp/writes/TalosWriter;Ljava/lang/String;ZLkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
-	public abstract fun upgrade-x2RqbK4 (Ljava/lang/String;Ljava/lang/String;ZZLio/github/johnnycube/taloskmp/writes/RebootMode;JLkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public static synthetic fun upgrade-x2RqbK4$default (Lio/github/johnnycube/taloskmp/writes/TalosWriter;Ljava/lang/String;Ljava/lang/String;ZZLio/github/johnnycube/taloskmp/writes/RebootMode;JLkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 }
 
 public final class io/github/johnnycube/taloskmp/writes/TalosWriter$DefaultImpls {
 	public static synthetic fun reboot$default (Lio/github/johnnycube/taloskmp/writes/TalosWriter;Ljava/lang/String;Lio/github/johnnycube/taloskmp/writes/RebootMode;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public static synthetic fun shutdown$default (Lio/github/johnnycube/taloskmp/writes/TalosWriter;Ljava/lang/String;ZLkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
-	public static synthetic fun upgrade-x2RqbK4$default (Lio/github/johnnycube/taloskmp/writes/TalosWriter;Ljava/lang/String;Ljava/lang/String;ZZLio/github/johnnycube/taloskmp/writes/RebootMode;JLkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 }
 
 public final class io/github/johnnycube/taloskmp/writes/TrustKind : java/lang/Enum {
@@ -66,9 +61,8 @@ public final class io/github/johnnycube/taloskmp/writes/TrustKind : java/lang/En
 }
 
 public final class io/github/johnnycube/taloskmp/writes/WriteAccepted {
-	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
+	public fun <init> (Ljava/lang/String;)V
 	public fun equals (Ljava/lang/Object;)Z
-	public final fun getAck ()Ljava/lang/String;
 	public final fun getActorId ()Ljava/lang/String;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
@@ -77,7 +71,6 @@ public final class io/github/johnnycube/taloskmp/writes/WriteAccepted {
 public final class io/github/johnnycube/taloskmp/writes/WriteAction : java/lang/Enum {
 	public static final field REBOOT Lio/github/johnnycube/taloskmp/writes/WriteAction;
 	public static final field SHUTDOWN Lio/github/johnnycube/taloskmp/writes/WriteAction;
-	public static final field UPGRADE Lio/github/johnnycube/taloskmp/writes/WriteAction;
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Lio/github/johnnycube/taloskmp/writes/WriteAction;
 	public static fun values ()[Lio/github/johnnycube/taloskmp/writes/WriteAction;

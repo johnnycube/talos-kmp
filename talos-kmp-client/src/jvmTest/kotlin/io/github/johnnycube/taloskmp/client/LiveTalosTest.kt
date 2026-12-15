@@ -29,7 +29,7 @@ import kotlin.time.TimeSource
  * the client, so a run against a Talos minor says which call works there; each runs against every node discovery
  * lists, the etcd calls against every control plane node. One more closes a client while it follows a log, which must
  * leave nothing in the log, and one asks for resources that are not there or not allowed: an unknown type, a missing
- * resource, a secret, a namespace the node does not have. The writes (reboot, shutdown, upgrade) are sent only where
+ * resource, a secret, a namespace the node does not have. The writes (reboot, shutdown) are sent only where
  * Talos refuses them whatever the role, see [LiveWriteGuard]: a cluster in docker on Talos 1.12 or newer. Without the variable
  * the tests are reported as skipped; the compatibility workflow fails a run with a skipped test.
  */
@@ -284,10 +284,10 @@ class LiveTalosTest {
 
     /**
      * A write against every node, where it cannot change anything: only when every node runs in docker ("container"
-     * platform) on Talos 1.12 or newer, see [LiveWriteGuard]; Talos refuses reboot, shutdown and upgrade there before
-     * it does anything. Against any other cluster the test is skipped, whatever the role: it would reboot, shut down
-     * or upgrade real machines. The answer the test expects is Talos's rule for the role (`machined.go` of 1.12 to
-     * 1.14 and of v1.15.0-rc.0): reboot and shutdown for `os:operator` and `os:admin`, upgrade for `os:admin`; with another role
+     * platform) on Talos 1.12 or newer, see [LiveWriteGuard]; Talos refuses reboot and shutdown there before it
+     * does anything. Against any other cluster the test is skipped, whatever the role: it would reboot or shut
+     * down real machines. The answer the test expects is Talos's rule for the role (`machined.go` of 1.12 to
+     * 1.14 and of v1.15.0-rc.0): reboot and shutdown for `os:operator` and `os:admin`; with another role
      * `PERMISSION_DENIED`, otherwise `FAILED_PRECONDITION` for container mode.
      */
     private fun refusedWrite(allowed: Set<String>, write: suspend (talos: TalosClient, node: String) -> WriteAccepted) =
@@ -320,12 +320,6 @@ class LiveTalosTest {
     @Test
     fun shutdownOfEveryNodeIsRefusedWhereItCannotChangeAnything() =
         refusedWrite(setOf("os:admin", "os:operator")) { talos, node -> talos.writer(SendCheck.Always).shutdown(node) }
-
-    @Test
-    fun upgradeOfEveryNodeIsRefusedWhereItCannotChangeAnything() =
-        refusedWrite(setOf("os:admin")) { talos, node ->
-            talos.writer(SendCheck.Always).upgrade(node, "ghcr.io/siderolabs/installer:${talos.version(node).tag}")
-        }
 
     /** Not a call: a client closed while it follows a log, as a lock of the app closes it, must leave nothing in the log. */
     @Test

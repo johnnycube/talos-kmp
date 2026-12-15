@@ -20,7 +20,7 @@ import kotlin.test.fail
  *   a credential, a key, a CA or a client;
  * - nothing here returns a `TalosWriter`, also not wrapped (`List<TalosWriter>`, `TalosWriter?`, a lambda), and the
  *   writer has no companion: a writer comes from a client only;
- * - `TalosWriter` has no supertype, so no `close`: it owns nothing; its members are its three writes;
+ * - `TalosWriter` has no supertype, so no `close`: it owns nothing; its members are its two writes;
  * - `SendCheck.allows` is not `suspend`, and `SendCheck` and its companion have no other member: a check cannot start
  *   a login or ask the user at the last moment;
  * - `OutgoingWrite` holds only strings, flags, numbers, enums and its `ConnectionTrust`, which holds an enum and a
@@ -95,10 +95,10 @@ class WritesArtifactTest {
     fun aWriterOwnsNothingAndOnlyWrites() {
         assertTrue("public abstract interface class $WRITES/TalosWriter {" in jvm, "TalosWriter has no supertype")
         assertEquals(
-            setOf("reboot", "reboot\$default", "shutdown", "shutdown\$default", "upgrade-x2RqbK4", "upgrade-x2RqbK4\$default"),
+            setOf("reboot", "reboot\$default", "shutdown", "shutdown\$default"),
             jvmMembers("$WRITES/TalosWriter"),
         )
-        assertEquals(setOf("reboot", "shutdown", "upgrade"), klibMembers("TalosWriter"))
+        assertEquals(setOf("reboot", "shutdown"), klibMembers("TalosWriter"))
     }
 
     @Test
@@ -126,10 +126,8 @@ class WritesArtifactTest {
                 "getAttempt",
                 "getEndpoint",
                 "getForce",
-                "getImage",
                 "getNode",
                 "getRebootMode",
-                "getStage",
                 "getTrust",
                 "toString",
             ),
@@ -144,7 +142,7 @@ class WritesArtifactTest {
     }
 
     @Test
-    fun theWriterIsExactlyItsThreeWrites() {
+    fun theWriterIsExactlyItsTwoWrites() {
         val committed = javaClass.getResource("/talos-writer-lines.txt")?.readText() ?: fail("talos-writer-lines.txt is missing")
         val expected = committed.lines().filter { it.isNotBlank() && !it.startsWith("#") }
         assertEquals(expected, writerLines(jvm, klib), "the lines of TalosWriter in the dumps")
@@ -154,10 +152,10 @@ class WritesArtifactTest {
     fun theValueTypesHaveTheirMembersOnly() {
         assertEquals(setOf("DEFAULT", "POWERCYCLE", "getEntries", "valueOf", "values"), jvmMembers("$WRITES/RebootMode"))
         assertEquals(
-            setOf("<init>", "equals", "getAck", "getActorId", "hashCode", "toString"),
+            setOf("<init>", "equals", "getActorId", "hashCode", "toString"),
             jvmMembers("$WRITES/WriteAccepted"),
         )
-        assertEquals(setOf("REBOOT", "SHUTDOWN", "UPGRADE", "getEntries", "valueOf", "values"), jvmMembers("$WRITES/WriteAction"))
+        assertEquals(setOf("REBOOT", "SHUTDOWN", "getEntries", "valueOf", "values"), jvmMembers("$WRITES/WriteAction"))
         assertEquals(emptySet(), jvmMembers("$WRITES/TalosWriteApi"))
         assertEquals(
             setOf("DEFAULT", "POWERCYCLE", "entries", "entries.<get-entries>", "valueOf", "values"),
@@ -166,8 +164,6 @@ class WritesArtifactTest {
         assertEquals(
             setOf(
                 "<init>",
-                "ack",
-                "ack.<get-ack>",
                 "actorId",
                 "actorId.<get-actorId>",
                 "equals",
@@ -177,7 +173,7 @@ class WritesArtifactTest {
             klibMembers("WriteAccepted"),
         )
         assertEquals(
-            setOf("REBOOT", "SHUTDOWN", "UPGRADE", "entries", "entries.<get-entries>", "valueOf", "values"),
+            setOf("REBOOT", "SHUTDOWN", "entries", "entries.<get-entries>", "valueOf", "values"),
             klibMembers("WriteAction"),
         )
         assertEquals(setOf("<init>"), klibMembers("TalosWriteApi"))
