@@ -131,13 +131,19 @@ internal class TalosTls(caPem: String, identity: TalosIdentity?) {
      */
     private class KeyParser(pem: Reader) : PEMParser(pem) {
         override fun readPemObject(): PemObject? = super.readPemObject()?.let {
+            content = it.content
             if (it.type == "ED25519 PRIVATE KEY") PemObject("PRIVATE KEY", it.headers, it.content) else it
         }
+
+        /** The bytes of the object read last. */
+        var content: ByteArray? = null
+            private set
     }
 
     private fun parsePrivateKey(pem: Reader): PrivateKey {
+        val parser = KeyParser(pem)
         val info: PrivateKeyInfo = try {
-            KeyParser(pem).use { parser ->
+            parser.use {
                 when (val item = parser.readObject()) {
                     is PrivateKeyInfo -> item
                     is PEMKeyPair -> item.privateKeyInfo
@@ -153,7 +159,13 @@ internal class TalosTls(caPem: String, identity: TalosIdentity?) {
             "1.2.840.113549.1.1.1" -> "RSA"
             else -> throw IllegalArgumentException("unsupported client key algorithm $oid")
         }
-        return helper.createKeyFactory(algorithm).generatePrivate(PKCS8EncodedKeySpec(info.encoded))
+        val encoded = info.encoded
+        try {
+            return helper.createKeyFactory(algorithm).generatePrivate(PKCS8EncodedKeySpec(encoded))
+        } finally {
+            // The copies made here that can be reached. Bouncy Castle's reader and the key specification have their own.
+            listOfNotNull(encoded, info.privateKey.octets, parser.content).forEach { it.fill(0) }
+        }
     }
 
     companion object {
