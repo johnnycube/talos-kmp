@@ -1,6 +1,6 @@
 # Compatibility
 
-Which talos-kmp version can talk to which Talos version. As of 11 December 2026.
+Which talos-kmp version can talk to which Talos version. As of 15 December 2026.
 
 A cell has one of three states:
 
@@ -20,11 +20,18 @@ A cell has one of three states:
 | 0.1.0 | not supported | expected (?) | expected (?) | expected (1) |
 | 0.1.1 | not supported | expected (?) | expected (?) | expected (2) |
 | 0.2.0 | not supported | tested (3) | tested (3) | tested (3) |
-| next (`main`) | not supported | expected (?) (4, 5, 6) | expected (?) (4, 5, 6) | expected (4, 5, 6) |
+| 0.3.0 | not supported | expected (8) | expected (8) | expected (8) |
+| 0.3.1 | not supported | expected (8) | expected (8) | expected (8) |
+| 0.4.0 | not supported | expected (8) | expected (8) | expected (8) |
+| 0.4.1 | not supported | tested (7) | tested (7) | tested (7) |
+| next (`main`) | not supported | expected (9) | expected (9) | expected (9) |
 <!-- compatibility matrix: end -->
 
-The row of 0.2.0 is the first with "tested" cells: a run of the test matrix on GitHub, with its result files
-committed (3). The cells of 0.1.0 and 0.1.1 have no recorded run.
+The table is generated: `python3 compatibility/matrix.py` rewrites it from the result files in
+`docs/compatibility/<version>/` and `compatibility/rows.json`, and `./gradlew check` runs it with `--check`, so a
+cell cannot say "tested" without a committed file that says so. The rows of 0.2.0 and 0.4.1 have "tested" cells: 0.2.0
+from a run of the test matrix on GitHub (3), 0.4.1 from a run on the development machine (7), each with its result
+files committed. The other released versions have no recorded run, and their cells keep the wording they had.
 
 The three numbered columns are the three newest Talos minors: the window talos-kmp tests, decided by the owner on 7
 December 2026. Older versions are outside the tested range; nothing is promised for them. 1.14 is the newest minor
@@ -99,6 +106,28 @@ replaces this with a recorded version per run.
    committed. `compatibility/results.py record` judged each of these runs "tested", the runs on 8a10f54 with a domain
    aside.
 
+7. 0.4.1 on 1.12, 1.13 and 1.14: **a run on the development machine, not on GitHub.** GitHub Actions does not run
+   for this repository at the moment (no minutes left, every run fails within seconds), so the steps of
+   `compatibility.yml` were followed by hand on 15 December 2026, one cluster at a time: the `talosctl` of each minor's
+   release (checked against the SHA-256 of `compatibility/versions.json`), the Talos image by its digest, `talosctl
+   cluster create docker` with one control plane and one worker on 10.5.0.0/24, an `os:reader` talosconfig made with
+   `talosctl config new`, then `LiveTalosTest` with the build cache off, and `results.py record`. The cluster was
+   destroyed after each run. The library commit is 203b8de, the last commit with library code; the release commit of
+   0.4.1 changes the version, the documentation, the matrix script and the build's checks, and no code of the
+   library. All 22 tests passed on each minor at the first attempt, none skipped, none repeated; the nodes reported
+   v1.12.12, v1.13.13 and v1.14.7 through `Version`. The result files are `docs/compatibility/0.4.1/1.12.json`,
+   `1.13.json` and `1.14.json`; each says `"runner": "local"`, as `results.py record` writes it outside GitHub
+   Actions. `python3 compatibility/results.py summary --results docs/compatibility/0.4.1 --commit
+   203b8de2b5612af0a20aa897a347f18f69224a1a 1.12 1.13 1.14` prints the summary from them. The earlier runs by hand of
+   (4), (5) and (6) were of commits before this one. The run on a development machine is weaker evidence than the
+   workflow's: nobody else can reproduce its environment from a log, and the result files are the only record. The
+   first run on GitHub after minutes are available again replaces it as the gate for the next release.
+8. 0.3.0, 0.3.1 and 0.4.0 on 1.12, 1.13 and 1.14: no recorded run of these tags. The runs by hand of (4), (5) and
+   (6) were made on commits between 0.2.0 and 0.3.0 and one after it, and are not committed. 0.4.1 changes the code of
+   0.4.0 only in how a TLS version alert after a written request is reported (see its notes), which `LiveTalosTest`
+   does not provoke; so the run of 0.4.1 says much, but not "tested", of 0.4.0.
+9. next (`main`) is 0.4.1 plus whatever has been committed since. No run is recorded for those commits.
+
 `ci.yml` does not set `TALOS_KMP_IT_TALOSCONFIG`, so the build skips the live test. The workflow
 `compatibility.yml` runs it against every supported minor, see "The test matrix".
 
@@ -169,7 +198,7 @@ attempt `n` and the test reports; GitHub keeps it 90 days. Nothing is committed 
 A result file names the library commit, the `talosctl` version, the image, the role of the talosconfig and the
 Talos tag every node reports through `Version`; the job fails when that minor is not the column's. A green run is
 "tested" for that commit only. The matrix above changes only when results are committed at a release, as for
-0.2.0, see "Plan", part 2.
+0.2.0 and 0.4.1, see "Plan", part 2.
 
 **A rerun.** "Re-run failed jobs" runs the failed minors and the job "Summary" again, as attempt 2 (3, ...) of the
 same run, for the same commit. Each attempt uploads its own artifact, and the summary takes the newest attempt of
@@ -264,8 +293,7 @@ throwaway `HOME`, against nothing but local servers. (?) marks what the sources 
 
 ## Plan
 
-The support policy in part 3 is decided. Part 1 is built. Part 2 is PROPOSED: it is the plan for an implementation
-step and changes with what that step finds.
+The support policy in part 3 is decided. Parts 1 and 2 are built.
 
 ### 1. A version test matrix
 
@@ -295,17 +323,24 @@ Built, see "The test matrix" above: `compatibility.yml` with `talosctl cluster c
 
 ### 2. The matrix is generated
 
-- A script in this repository (`scripts/compatibility-matrix`, name proposed) reads the result files that
-  `compatibility/results.py record` writes in every run and rewrites the table of this file between two markers. With `--check` it fails when the committed table differs; CI runs
-  that.
+Built (0.4.1): `compatibility/matrix.py` reads the result files that `compatibility/results.py record` writes and
+rewrites the table between the markers `<!-- compatibility matrix: begin -->` and `end` of this file. With `--check` it
+fails when the committed table differs; `./gradlew check` (so `build`) runs that as `checkCompatibilityMatrix`, and
+the self-test of both scripts as `testCompatibilityScripts`. Both need `python3`, standard library only.
+
+- The rows are listed in `compatibility/rows.json`, oldest first. A row with a `version` is generated from
+  `docs/compatibility/<version>/<minor>.json`; a cell is "tested" only for a file with the verdict tested, the column's
+  minor, a server version of that minor and a commit that is the same in every file of the row. A row with `cells` is
+  a version without committed results, and its wording stays as written. A directory of results that no row names, or
+  a row whose directory is missing, fails the check.
 - At a release the result files of the run for the release candidate are committed under
-  `docs/compatibility/<version>/`, in the release commit, together with the regenerated table. The files name the
-  commit they tested. Done by hand for 0.2.0: its files are committed and its row written from them, since the
-  script does not exist yet.
-- Rows of released versions are frozen at the release: they are generated from the committed files of that version
-  and never rewritten. The rows of 0.1.0, 0.1.1 and 0.2.0 stay as written above. The row "next" comes from the latest
-  scheduled run on `main`.
-- The notes of every release state the tested range, for example "tested against Talos 1.12 to 1.14".
+  `docs/compatibility/<version>/`, in the release commit, with the new row in `rows.json` and the regenerated table.
+  The files name the commit they tested and, since 0.4.1, where the run happened (`runner`: `github-actions` or
+  `local`). 0.2.0 was done by hand, and its files have no `runner`; 0.4.1 is the first release made with the script.
+- Rows of released versions are frozen at the release and never rewritten. The row "next" is not generated; it says
+  "expected" until a release has results of its own.
+- The notes of every release state the tested range, for example "tested against Talos 1.12 to 1.14", and, while
+  GitHub Actions does not run, that the run was made on a development machine.
 
 ### 3. Support policy
 
@@ -315,5 +350,5 @@ Decided by the owner on 7 December 2026:
 - A Talos version is dropped only in a minor release of the library.
 - The supported range is part of the 1.0 promise.
 
-A cell says "tested" only with results committed at a release (part 2), as for 0.2.0; otherwise it says
+A cell says "tested" only with results committed at a release (part 2), as for 0.2.0 and 0.4.1; otherwise it says
 "expected", and the latest run of `compatibility.yml` says what is tested for the commit it ran on.

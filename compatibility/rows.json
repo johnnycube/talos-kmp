@@ -4,6 +4,10 @@
     {"label": "0.1.0", "cells": {"1.12": "expected (?)", "1.13": "expected (?)", "1.14": "expected (1)"}},
     {"label": "0.1.1", "cells": {"1.12": "expected (?)", "1.13": "expected (?)", "1.14": "expected (2)"}},
     {"label": "0.2.0", "version": "0.2.0", "note": "3"},
-    {"label": "next (`main`)", "cells": {"1.12": "expected (?) (4, 5, 6)", "1.13": "expected (?) (4, 5, 6)", "1.14": "expected (4, 5, 6)"}}
+    {"label": "0.3.0", "cells": {"1.12": "expected (8)", "1.13": "expected (8)", "1.14": "expected (8)"}},
+    {"label": "0.3.1", "cells": {"1.12": "expected (8)", "1.13": "expected (8)", "1.14": "expected (8)"}},
+    {"label": "0.4.0", "cells": {"1.12": "expected (8)", "1.13": "expected (8)", "1.14": "expected (8)"}},
+    {"label": "0.4.1", "version": "0.4.1", "note": "7"},
+    {"label": "next (`main`)", "cells": {"1.12": "expected (9)", "1.13": "expected (9)", "1.14": "expected (9)"}}
   ]
 }
