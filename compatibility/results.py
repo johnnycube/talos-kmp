@@ -9,7 +9,9 @@ Standard library only; the compatibility workflow runs it on the runner's python
 
 record writes one JSON file per minor: the run attempt (--attempt, by default GITHUB_RUN_ATTEMPT), the facts given
 with --set (library commit, tool versions, the server's own version) and every test case with passed, failed or
-skipped. It prints a Markdown table of the tests and exits with 1 unless every expected test class ran and every
+skipped. The fact "runner" says where the run happened: "github-actions" when GITHUB_ACTIONS is set, otherwise "local"
+(a run on a developer's machine, not on GitHub); --set runner=... overrides it, and --set note=... can say why a run
+was repeated. It prints a Markdown table of the tests and exits with 1 unless every expected test class ran and every
 test passed: a skipped test never counts as tested.
 
 summary prints a Markdown table with one row per minor and exits with 1 unless every minor was tested. A rerun of a
@@ -88,6 +90,9 @@ def record(args: argparse.Namespace) -> int:
         print(f"--attempt must be a run attempt from 1, not {args.attempt!r}", file=sys.stderr)
         return 2
     facts = dict(item.split("=", 1) for item in args.set)
+    # Where the run happened is part of the record: a run on GitHub's runners and one on a developer's machine are not
+    # the same evidence. Without --set runner=..., GITHUB_ACTIONS decides.
+    facts.setdefault("runner", "github-actions" if os.environ.get("GITHUB_ACTIONS") == "true" else "local")
     tests = cases(args.directories)
     missing = sorted(set(args.expect) - {t["class"] for t in tests})
     result = {
