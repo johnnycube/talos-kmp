@@ -610,6 +610,8 @@ internal class GrpcTalosClient(
                 e.toTalosException(endpoint)
             } catch (e: IOException) {
                 e.refusedPath()?.let { throw notAllowed(it, e) }
+                // No test can see it: a collector that left gets its cancellation whatever this returns, and the next
+                // round of the loop would stop too. It stays so that no failure is made up for nobody.
                 currentCoroutineContext().ensureActive()
                 val why = e.message ?: e::class.simpleName
                 val unavailable = when {
@@ -633,6 +635,7 @@ internal class GrpcTalosClient(
             if (answered) preferred = index
             return failure
         }
+        // Nor this one, for the same reason: what it returns goes into the buffer of a collector that is gone.
         currentCoroutineContext().ensureActive()
         return if (closed.isCompleted) clientClosed(unreachable) else unreachable.report()
     }

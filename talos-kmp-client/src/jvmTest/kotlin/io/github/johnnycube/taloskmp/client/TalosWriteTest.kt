@@ -11,7 +11,11 @@ import io.github.johnnycube.taloskmp.writes.SendCheck
 import io.github.johnnycube.taloskmp.writes.WriteAccepted
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
@@ -20,7 +24,9 @@ import kotlinx.coroutines.withTimeout
 import mockwebserver3.MockResponse
 import java.net.ServerSocket
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.coroutines.CoroutineContext
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -144,6 +150,34 @@ class TalosWriteTest {
         assertTrue("may have reached n1" in unknown.message!!, unknown.message)
         assertEquals(1, apid.requests.size)
         assertTrue(other.requests.isEmpty(), "no other endpoint was asked")
+    }
+
+    /** The failure is on its way to the caller when the caller is cancelled: it left, so it is told that, not a failure. */
+    @Test
+    fun `a caller that leaves at the moment its write breaks gets its cancellation`() = runBlocking<Unit> {
+        val streams = apid.stream(FakeWrites.REBOOT)
+        val broken = AtomicBoolean()
+        val caller = Job()
+        // All the caller's dispatcher gets once the request has arrived is the failure.
+        val cancelledBeforeItResumes = object : CoroutineDispatcher() {
+            override fun dispatch(context: CoroutineContext, block: Runnable) = Dispatchers.Default.dispatch(context) {
+                if (broken.get()) caller.cancel()
+                block.run()
+            }
+        }
+        var outcome: Result<WriteAccepted>? = null
+        client().use { talos ->
+            val reboot = CoroutineScope(caller + cancelledBeforeItResumes).launch {
+                outcome = runCatching { talos.writer(SendCheck.Always).reboot("n1") }
+            }
+            val stream = streams.next()
+            broken.set(true)
+            stream.breakOff()
+            reboot.join()
+        }
+        assertTrue(caller.isCancelled)
+        assertIs<CancellationException>(outcome!!.exceptionOrNull(), "$outcome")
+        assertEquals(1, apid.requests.size)
     }
 
     @Test
