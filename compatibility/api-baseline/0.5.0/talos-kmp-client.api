@@ -1,0 +1,502 @@
+public final class io/github/johnnycube/taloskmp/client/AddressFamily : java/lang/Enum {
+	public static final field IPV4 Lio/github/johnnycube/taloskmp/client/AddressFamily;
+	public static final field IPV6 Lio/github/johnnycube/taloskmp/client/AddressFamily;
+	public static final field UNKNOWN Lio/github/johnnycube/taloskmp/client/AddressFamily;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/johnnycube/taloskmp/client/AddressFamily;
+	public static fun values ()[Lio/github/johnnycube/taloskmp/client/AddressFamily;
+}
+
+public final class io/github/johnnycube/taloskmp/client/AddressScope : java/lang/Enum {
+	public static final field GLOBAL Lio/github/johnnycube/taloskmp/client/AddressScope;
+	public static final field HOST Lio/github/johnnycube/taloskmp/client/AddressScope;
+	public static final field LINK Lio/github/johnnycube/taloskmp/client/AddressScope;
+	public static final field NOWHERE Lio/github/johnnycube/taloskmp/client/AddressScope;
+	public static final field SITE Lio/github/johnnycube/taloskmp/client/AddressScope;
+	public static final field UNKNOWN Lio/github/johnnycube/taloskmp/client/AddressScope;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/johnnycube/taloskmp/client/AddressScope;
+	public static fun values ()[Lio/github/johnnycube/taloskmp/client/AddressScope;
+}
+
+public final class io/github/johnnycube/taloskmp/client/ClusterMember {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Lio/github/johnnycube/taloskmp/client/MachineType;Ljava/util/List;Ljava/lang/String;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAddresses ()Ljava/util/List;
+	public final fun getHostname ()Ljava/lang/String;
+	public final fun getId ()Ljava/lang/String;
+	public final fun getMachineType ()Lio/github/johnnycube/taloskmp/client/MachineType;
+	public final fun getOperatingSystem ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/johnnycube/taloskmp/client/Disk {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;JLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZZZLjava/lang/String;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCdrom ()Z
+	public final fun getDevPath ()Ljava/lang/String;
+	public final fun getFirmwareVersion ()Ljava/lang/String;
+	public final fun getId ()Ljava/lang/String;
+	public final fun getModel ()Ljava/lang/String;
+	public final fun getReadOnly ()Z
+	public final fun getRotational ()Z
+	public final fun getSerial ()Ljava/lang/String;
+	public final fun getSizeBytes ()J
+	public final fun getTransport ()Ljava/lang/String;
+	public final fun getWwid ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/johnnycube/taloskmp/client/EtcdMember {
+	public synthetic fun <init> (JLjava/lang/String;ZLjava/util/List;Ljava/util/List;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getClientUrls ()Ljava/util/List;
+	public final fun getHostname ()Ljava/lang/String;
+	public final fun getId-s-VKNKU ()J
+	public final fun getPeerUrls ()Ljava/util/List;
+	public fun hashCode ()I
+	public final fun isLearner ()Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/johnnycube/taloskmp/client/EtcdMemberStatus {
+	public synthetic fun <init> (JJJJJJZLjava/util/List;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDbSizeBytes ()J
+	public final fun getDbSizeInUseBytes ()J
+	public final fun getErrors ()Ljava/util/List;
+	public final fun getLeaderId-s-VKNKU ()J
+	public final fun getMemberId-s-VKNKU ()J
+	public final fun getRaftIndex ()J
+	public final fun getRaftTerm ()J
+	public fun hashCode ()I
+	public final fun isLeader ()Z
+	public final fun isLearner ()Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/johnnycube/taloskmp/client/LinkOperationalState : java/lang/Enum {
+	public static final field DORMANT Lio/github/johnnycube/taloskmp/client/LinkOperationalState;
+	public static final field DOWN Lio/github/johnnycube/taloskmp/client/LinkOperationalState;
+	public static final field LOWER_LAYER_DOWN Lio/github/johnnycube/taloskmp/client/LinkOperationalState;
+	public static final field NOT_PRESENT Lio/github/johnnycube/taloskmp/client/LinkOperationalState;
+	public static final field TESTING Lio/github/johnnycube/taloskmp/client/LinkOperationalState;
+	public static final field UNKNOWN Lio/github/johnnycube/taloskmp/client/LinkOperationalState;
+	public static final field UP Lio/github/johnnycube/taloskmp/client/LinkOperationalState;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/johnnycube/taloskmp/client/LinkOperationalState;
+	public static fun values ()[Lio/github/johnnycube/taloskmp/client/LinkOperationalState;
+}
+
+public final class io/github/johnnycube/taloskmp/client/LoadAverage {
+	public fun <init> (DDD)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getLoad1 ()D
+	public final fun getLoad15 ()D
+	public final fun getLoad5 ()D
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/johnnycube/taloskmp/client/LogLimits {
+	public static final field Companion Lio/github/johnnycube/taloskmp/client/LogLimits$Companion;
+	public fun <init> ()V
+	public fun <init> (II)V
+	public synthetic fun <init> (IIILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getMaxBufferedBytes ()I
+	public final fun getMaxLineBytes ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/johnnycube/taloskmp/client/LogLimits$Companion {
+	public final fun getDEFAULT ()Lio/github/johnnycube/taloskmp/client/LogLimits;
+	public final fun getDEFAULT_MAX_BUFFERED_BYTES ()I
+	public final fun getDEFAULT_MAX_LINE_BYTES ()I
+}
+
+public final class io/github/johnnycube/taloskmp/client/LogLine {
+	public fun <init> (Ljava/lang/String;ZI)V
+	public synthetic fun <init> (Ljava/lang/String;ZIILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getSkippedBefore ()I
+	public final fun getText ()Ljava/lang/String;
+	public final fun getTruncated ()Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/johnnycube/taloskmp/client/MachineStage : java/lang/Enum {
+	public static final field BOOTING Lio/github/johnnycube/taloskmp/client/MachineStage;
+	public static final field INSTALLING Lio/github/johnnycube/taloskmp/client/MachineStage;
+	public static final field MAINTENANCE Lio/github/johnnycube/taloskmp/client/MachineStage;
+	public static final field REBOOTING Lio/github/johnnycube/taloskmp/client/MachineStage;
+	public static final field RESETTING Lio/github/johnnycube/taloskmp/client/MachineStage;
+	public static final field RUNNING Lio/github/johnnycube/taloskmp/client/MachineStage;
+	public static final field SHUTTING_DOWN Lio/github/johnnycube/taloskmp/client/MachineStage;
+	public static final field UNKNOWN Lio/github/johnnycube/taloskmp/client/MachineStage;
+	public static final field UPGRADING Lio/github/johnnycube/taloskmp/client/MachineStage;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/johnnycube/taloskmp/client/MachineStage;
+	public static fun values ()[Lio/github/johnnycube/taloskmp/client/MachineStage;
+}
+
+public final class io/github/johnnycube/taloskmp/client/MachineStatus {
+	public fun <init> (Lio/github/johnnycube/taloskmp/client/MachineStage;ZLjava/util/List;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getReady ()Z
+	public final fun getStage ()Lio/github/johnnycube/taloskmp/client/MachineStage;
+	public final fun getUnmetConditions ()Ljava/util/List;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/johnnycube/taloskmp/client/MachineType : java/lang/Enum {
+	public static final field CONTROL_PLANE Lio/github/johnnycube/taloskmp/client/MachineType;
+	public static final field INIT Lio/github/johnnycube/taloskmp/client/MachineType;
+	public static final field UNKNOWN Lio/github/johnnycube/taloskmp/client/MachineType;
+	public static final field WORKER Lio/github/johnnycube/taloskmp/client/MachineType;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/johnnycube/taloskmp/client/MachineType;
+	public static fun values ()[Lio/github/johnnycube/taloskmp/client/MachineType;
+}
+
+public final class io/github/johnnycube/taloskmp/client/MemoryUsage {
+	public fun <init> (JJJ)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAvailableBytes ()J
+	public final fun getFreeBytes ()J
+	public final fun getTotalBytes ()J
+	public final fun getUsedFraction ()D
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/johnnycube/taloskmp/client/Mount {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZZ)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getEncrypted ()Z
+	public final fun getFilesystem ()Ljava/lang/String;
+	public final fun getId ()Ljava/lang/String;
+	public final fun getReadOnly ()Z
+	public final fun getSource ()Ljava/lang/String;
+	public final fun getTarget ()Ljava/lang/String;
+	public final fun getVolumeId ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/johnnycube/taloskmp/client/NetworkAddress {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILio/github/johnnycube/taloskmp/client/AddressFamily;Lio/github/johnnycube/taloskmp/client/AddressScope;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAddress ()Ljava/lang/String;
+	public final fun getFamily ()Lio/github/johnnycube/taloskmp/client/AddressFamily;
+	public final fun getId ()Ljava/lang/String;
+	public final fun getLinkIndex ()I
+	public final fun getLinkName ()Ljava/lang/String;
+	public final fun getScope ()Lio/github/johnnycube/taloskmp/client/AddressScope;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/johnnycube/taloskmp/client/NetworkLink {
+	public fun <init> (Ljava/lang/String;ILjava/lang/String;ILjava/lang/String;Ljava/lang/String;ILio/github/johnnycube/taloskmp/client/LinkOperationalState;ZLjava/lang/Long;Ljava/lang/Integer;Ljava/lang/String;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAlias ()Ljava/lang/String;
+	public final fun getCarrier ()Z
+	public final fun getDriver ()Ljava/lang/String;
+	public final fun getHardwareAddress ()Ljava/lang/String;
+	public final fun getHardwareType ()I
+	public final fun getId ()Ljava/lang/String;
+	public final fun getIndex ()I
+	public final fun getKind ()Ljava/lang/String;
+	public final fun getMasterIndex ()Ljava/lang/Integer;
+	public final fun getMtu ()I
+	public final fun getOperationalState ()Lio/github/johnnycube/taloskmp/client/LinkOperationalState;
+	public final fun getSpeedMegabits ()Ljava/lang/Long;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/johnnycube/taloskmp/client/NotSentReason : java/lang/Enum {
+	public static final field CHECK_FAILED Lio/github/johnnycube/taloskmp/client/NotSentReason;
+	public static final field REFUSED Lio/github/johnnycube/taloskmp/client/NotSentReason;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/johnnycube/taloskmp/client/NotSentReason;
+	public static fun values ()[Lio/github/johnnycube/taloskmp/client/NotSentReason;
+}
+
+public final class io/github/johnnycube/taloskmp/client/ResourceMetadata {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/time/Instant;Lkotlin/time/Instant;Ljava/util/Map;Ljava/util/Map;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/time/Instant;Lkotlin/time/Instant;Ljava/util/Map;Ljava/util/Map;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAnnotations ()Ljava/util/Map;
+	public final fun getCreated ()Lkotlin/time/Instant;
+	public final fun getId ()Ljava/lang/String;
+	public final fun getLabels ()Ljava/util/Map;
+	public final fun getNamespace ()Ljava/lang/String;
+	public final fun getOwner ()Ljava/lang/String;
+	public final fun getPhase ()Ljava/lang/String;
+	public final fun getType ()Ljava/lang/String;
+	public final fun getUpdated ()Lkotlin/time/Instant;
+	public final fun getVersion ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/johnnycube/taloskmp/client/ServiceHealth : java/lang/Enum {
+	public static final field HEALTHY Lio/github/johnnycube/taloskmp/client/ServiceHealth;
+	public static final field UNHEALTHY Lio/github/johnnycube/taloskmp/client/ServiceHealth;
+	public static final field UNKNOWN Lio/github/johnnycube/taloskmp/client/ServiceHealth;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/johnnycube/taloskmp/client/ServiceHealth;
+	public static fun values ()[Lio/github/johnnycube/taloskmp/client/ServiceHealth;
+}
+
+public final class io/github/johnnycube/taloskmp/client/ServiceStatus {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Lio/github/johnnycube/taloskmp/client/ServiceHealth;Ljava/lang/String;Lkotlin/time/Instant;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getHealth ()Lio/github/johnnycube/taloskmp/client/ServiceHealth;
+	public final fun getHealthMessage ()Ljava/lang/String;
+	public final fun getId ()Ljava/lang/String;
+	public final fun getLastHealthChange ()Lkotlin/time/Instant;
+	public final fun getState ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class io/github/johnnycube/taloskmp/client/TalosClient : java/lang/AutoCloseable {
+	public abstract fun clusterMembers (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun clusterMembers$default (Lio/github/johnnycube/taloskmp/client/TalosClient;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public abstract fun disks (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun disks$default (Lio/github/johnnycube/taloskmp/client/TalosClient;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public abstract fun dmesg (Ljava/lang/String;ZZLio/github/johnnycube/taloskmp/client/LogLimits;)Lkotlinx/coroutines/flow/Flow;
+	public static synthetic fun dmesg$default (Lio/github/johnnycube/taloskmp/client/TalosClient;Ljava/lang/String;ZZLio/github/johnnycube/taloskmp/client/LogLimits;ILjava/lang/Object;)Lkotlinx/coroutines/flow/Flow;
+	public abstract fun etcdMembers (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun etcdMembers$default (Lio/github/johnnycube/taloskmp/client/TalosClient;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public abstract fun etcdStatus (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun etcdStatus$default (Lio/github/johnnycube/taloskmp/client/TalosClient;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public abstract fun hostname (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun hostname$default (Lio/github/johnnycube/taloskmp/client/TalosClient;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public abstract fun loadAverage (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun loadAverage$default (Lio/github/johnnycube/taloskmp/client/TalosClient;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public abstract fun logIds (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun logIds$default (Lio/github/johnnycube/taloskmp/client/TalosClient;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public abstract fun logs (Ljava/lang/String;Ljava/lang/String;ZLjava/lang/Integer;Lio/github/johnnycube/taloskmp/client/LogLimits;)Lkotlinx/coroutines/flow/Flow;
+	public static synthetic fun logs$default (Lio/github/johnnycube/taloskmp/client/TalosClient;Ljava/lang/String;Ljava/lang/String;ZLjava/lang/Integer;Lio/github/johnnycube/taloskmp/client/LogLimits;ILjava/lang/Object;)Lkotlinx/coroutines/flow/Flow;
+	public abstract fun machineStatus (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun machineStatus$default (Lio/github/johnnycube/taloskmp/client/TalosClient;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public abstract fun memory (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun memory$default (Lio/github/johnnycube/taloskmp/client/TalosClient;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public abstract fun mounts (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun mounts$default (Lio/github/johnnycube/taloskmp/client/TalosClient;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public abstract fun networkAddresses (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun networkAddresses$default (Lio/github/johnnycube/taloskmp/client/TalosClient;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public abstract fun networkLinks (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun networkLinks$default (Lio/github/johnnycube/taloskmp/client/TalosClient;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public abstract fun resource (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun resource$default (Lio/github/johnnycube/taloskmp/client/TalosClient;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public abstract fun resources (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun resources$default (Lio/github/johnnycube/taloskmp/client/TalosClient;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public abstract fun services (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun services$default (Lio/github/johnnycube/taloskmp/client/TalosClient;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public abstract fun version (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun version$default (Lio/github/johnnycube/taloskmp/client/TalosClient;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+}
+
+public final class io/github/johnnycube/taloskmp/client/TalosClient$DefaultImpls {
+	public static synthetic fun clusterMembers$default (Lio/github/johnnycube/taloskmp/client/TalosClient;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public static synthetic fun disks$default (Lio/github/johnnycube/taloskmp/client/TalosClient;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public static synthetic fun dmesg$default (Lio/github/johnnycube/taloskmp/client/TalosClient;Ljava/lang/String;ZZLio/github/johnnycube/taloskmp/client/LogLimits;ILjava/lang/Object;)Lkotlinx/coroutines/flow/Flow;
+	public static synthetic fun etcdMembers$default (Lio/github/johnnycube/taloskmp/client/TalosClient;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public static synthetic fun etcdStatus$default (Lio/github/johnnycube/taloskmp/client/TalosClient;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public static synthetic fun hostname$default (Lio/github/johnnycube/taloskmp/client/TalosClient;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public static synthetic fun loadAverage$default (Lio/github/johnnycube/taloskmp/client/TalosClient;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public static synthetic fun logIds$default (Lio/github/johnnycube/taloskmp/client/TalosClient;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public static synthetic fun logs$default (Lio/github/johnnycube/taloskmp/client/TalosClient;Ljava/lang/String;Ljava/lang/String;ZLjava/lang/Integer;Lio/github/johnnycube/taloskmp/client/LogLimits;ILjava/lang/Object;)Lkotlinx/coroutines/flow/Flow;
+	public static synthetic fun machineStatus$default (Lio/github/johnnycube/taloskmp/client/TalosClient;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public static synthetic fun memory$default (Lio/github/johnnycube/taloskmp/client/TalosClient;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public static synthetic fun mounts$default (Lio/github/johnnycube/taloskmp/client/TalosClient;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public static synthetic fun networkAddresses$default (Lio/github/johnnycube/taloskmp/client/TalosClient;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public static synthetic fun networkLinks$default (Lio/github/johnnycube/taloskmp/client/TalosClient;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public static synthetic fun resource$default (Lio/github/johnnycube/taloskmp/client/TalosClient;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public static synthetic fun resources$default (Lio/github/johnnycube/taloskmp/client/TalosClient;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public static synthetic fun services$default (Lio/github/johnnycube/taloskmp/client/TalosClient;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public static synthetic fun version$default (Lio/github/johnnycube/taloskmp/client/TalosClient;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+}
+
+public final class io/github/johnnycube/taloskmp/client/TalosClientConfig {
+	public final fun getCallTimeout-UwyO8pc ()J
+	public final fun getConnectTimeout-UwyO8pc ()J
+	public final fun getMaxLogStreams ()I
+	public final fun setCallTimeout-LRDsOJo (J)V
+	public final fun setConnectTimeout-LRDsOJo (J)V
+	public final fun setMaxLogStreams (I)V
+}
+
+public abstract interface annotation class io/github/johnnycube/taloskmp/client/TalosClientImplementation : java/lang/annotation/Annotation {
+}
+
+public final class io/github/johnnycube/taloskmp/client/TalosClients {
+	public static final field INSTANCE Lio/github/johnnycube/taloskmp/client/TalosClients;
+	public final fun create (Ljava/util/List;Ljava/lang/String;Lio/github/johnnycube/taloskmp/client/TalosIdentity;Lkotlin/jvm/functions/Function1;)Lio/github/johnnycube/taloskmp/client/TalosClient;
+	public static synthetic fun create$default (Lio/github/johnnycube/taloskmp/client/TalosClients;Ljava/util/List;Ljava/lang/String;Lio/github/johnnycube/taloskmp/client/TalosIdentity;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lio/github/johnnycube/taloskmp/client/TalosClient;
+	public final fun fromContext (Lio/github/johnnycube/taloskmp/config/TalosContext;Lkotlin/jvm/functions/Function1;)Lio/github/johnnycube/taloskmp/client/TalosClient;
+	public static synthetic fun fromContext$default (Lio/github/johnnycube/taloskmp/client/TalosClients;Lio/github/johnnycube/taloskmp/config/TalosContext;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lio/github/johnnycube/taloskmp/client/TalosClient;
+}
+
+public final class io/github/johnnycube/taloskmp/client/TalosEndpoint {
+	public static final field Companion Lio/github/johnnycube/taloskmp/client/TalosEndpoint$Companion;
+	public static final field DEFAULT_PORT I
+	public fun <init> (Ljava/lang/String;I)V
+	public synthetic fun <init> (Ljava/lang/String;IILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getHost ()Ljava/lang/String;
+	public final fun getPort ()I
+	public final fun getWrittenAsUrl ()Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/johnnycube/taloskmp/client/TalosEndpoint$Companion {
+	public final fun parse (Ljava/lang/String;)Lio/github/johnnycube/taloskmp/client/TalosEndpoint;
+}
+
+public abstract class io/github/johnnycube/taloskmp/client/TalosException : java/lang/Exception {
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/Throwable;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+}
+
+public final class io/github/johnnycube/taloskmp/client/TalosException$ClientClosed : io/github/johnnycube/taloskmp/client/TalosException$Unavailable {
+	public fun <init> (Ljava/lang/String;Ljava/lang/Throwable;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+}
+
+public final class io/github/johnnycube/taloskmp/client/TalosException$DeadlineExceeded : io/github/johnnycube/taloskmp/client/TalosException {
+	public fun <init> (Ljava/lang/String;)V
+}
+
+public final class io/github/johnnycube/taloskmp/client/TalosException$Failed : io/github/johnnycube/taloskmp/client/TalosException {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
+	public final fun getStatus ()Ljava/lang/String;
+}
+
+public class io/github/johnnycube/taloskmp/client/TalosException$NotFound : io/github/johnnycube/taloskmp/client/TalosException {
+	public fun <init> (Ljava/lang/String;)V
+}
+
+public final class io/github/johnnycube/taloskmp/client/TalosException$NotSent : io/github/johnnycube/taloskmp/client/TalosException {
+	public fun <init> (Lio/github/johnnycube/taloskmp/client/NotSentReason;ILjava/lang/Throwable;)V
+	public synthetic fun <init> (Lio/github/johnnycube/taloskmp/client/NotSentReason;ILjava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getAttempt ()I
+	public final fun getReason ()Lio/github/johnnycube/taloskmp/client/NotSentReason;
+}
+
+public final class io/github/johnnycube/taloskmp/client/TalosException$PermissionDenied : io/github/johnnycube/taloskmp/client/TalosException {
+	public fun <init> (Ljava/lang/String;)V
+}
+
+public final class io/github/johnnycube/taloskmp/client/TalosException$Protocol : io/github/johnnycube/taloskmp/client/TalosException {
+	public fun <init> (Ljava/lang/String;Ljava/lang/Throwable;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+}
+
+public final class io/github/johnnycube/taloskmp/client/TalosException$ServerNameMismatch : io/github/johnnycube/taloskmp/client/TalosException$Unavailable {
+	public fun <init> (Lio/github/johnnycube/taloskmp/client/TalosEndpoint;Ljava/util/List;Ljava/lang/String;Ljava/lang/Throwable;)V
+	public synthetic fun <init> (Lio/github/johnnycube/taloskmp/client/TalosEndpoint;Ljava/util/List;Ljava/lang/String;Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getCertificateNames ()Ljava/util/List;
+	public final fun getEndpoint ()Lio/github/johnnycube/taloskmp/client/TalosEndpoint;
+}
+
+public final class io/github/johnnycube/taloskmp/client/TalosException$TlsVersionUnsupported : io/github/johnnycube/taloskmp/client/TalosException$Unavailable {
+	public fun <init> (Ljava/lang/String;Ljava/lang/Throwable;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+}
+
+public final class io/github/johnnycube/taloskmp/client/TalosException$Unauthenticated : io/github/johnnycube/taloskmp/client/TalosException {
+	public fun <init> (Ljava/lang/String;)V
+}
+
+public class io/github/johnnycube/taloskmp/client/TalosException$Unavailable : io/github/johnnycube/taloskmp/client/TalosException {
+	public fun <init> (Ljava/lang/String;Ljava/lang/Throwable;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+}
+
+public final class io/github/johnnycube/taloskmp/client/TalosException$UnknownOutcome : io/github/johnnycube/taloskmp/client/TalosException {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getStatus ()Ljava/lang/String;
+}
+
+public final class io/github/johnnycube/taloskmp/client/TalosException$UnknownResourceType : io/github/johnnycube/taloskmp/client/TalosException$NotFound {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
+	public final fun getType ()Ljava/lang/String;
+}
+
+public final class io/github/johnnycube/taloskmp/client/TalosFenceRefusedException : java/lang/IllegalStateException {
+	public fun <init> (Ljava/lang/String;Ljava/lang/Throwable;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getPath ()Ljava/lang/String;
+}
+
+public abstract class io/github/johnnycube/taloskmp/client/TalosIdentity {
+	public static final field Companion Lio/github/johnnycube/taloskmp/client/TalosIdentity$Companion;
+}
+
+public final class io/github/johnnycube/taloskmp/client/TalosIdentity$Companion {
+	public final fun of (Ljava/security/PrivateKey;Ljava/util/List;)Lio/github/johnnycube/taloskmp/client/TalosIdentity$KeyManager;
+}
+
+public final class io/github/johnnycube/taloskmp/client/TalosIdentity$KeyManager : io/github/johnnycube/taloskmp/client/TalosIdentity {
+	public fun <init> (Ljavax/net/ssl/X509KeyManager;)V
+	public final fun getKeyManager ()Ljavax/net/ssl/X509KeyManager;
+}
+
+public final class io/github/johnnycube/taloskmp/client/TalosIdentity$Pem : io/github/johnnycube/taloskmp/client/TalosIdentity {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
+	public fun <init> (Ljava/lang/String;[B)V
+	public final fun getCertificatePem ()Ljava/lang/String;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/johnnycube/taloskmp/client/TalosResource {
+	public fun <init> (Lio/github/johnnycube/taloskmp/client/ResourceMetadata;[BLjava/lang/String;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getMetadata ()Lio/github/johnnycube/taloskmp/client/ResourceMetadata;
+	public final fun getYamlSpec ()Ljava/lang/String;
+	public fun hashCode ()I
+	public final fun protoSpec ()[B
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/johnnycube/taloskmp/client/TalosVersion {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getArch ()Ljava/lang/String;
+	public final fun getOs ()Ljava/lang/String;
+	public final fun getPlatform ()Ljava/lang/String;
+	public final fun getSha ()Ljava/lang/String;
+	public final fun getTag ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class io/github/johnnycube/taloskmp/client/TalosWriterProvider {
+	public abstract fun writer (Lio/github/johnnycube/taloskmp/writes/SendCheck;)Lio/github/johnnycube/taloskmp/writes/TalosWriter;
+}
+
+public final class io/github/johnnycube/taloskmp/client/UnmetCondition {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getName ()Ljava/lang/String;
+	public final fun getReason ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/johnnycube/taloskmp/client/WriterKt {
+	public static final fun writer (Lio/github/johnnycube/taloskmp/client/TalosClient;Lio/github/johnnycube/taloskmp/writes/SendCheck;)Lio/github/johnnycube/taloskmp/writes/TalosWriter;
+}
+

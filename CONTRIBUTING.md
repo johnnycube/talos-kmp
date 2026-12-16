@@ -35,6 +35,7 @@ Linux compiler only.
 ./gradlew updateKotlinAbi            # after a deliberate change of the public API, see "The public API"
 ./gradlew :consumer-check:test       # compiles a write without talos-kmp-writes and without the opt-in: both must fail;
                                      # the README's Kotlin examples and PublicApi.kt, which must compile
+./gradlew checkApiBaseline           # the API still has what the release in compatibility/api-baseline/ has
 ./gradlew checkCompatibilityDoc      # docs/COMPATIBILITY.md shows compatibility/versions.json
 ./gradlew checkCompatibilityMatrix testCompatibilityScripts   # the generated matrix, and the scripts' own tests
 ```
@@ -137,6 +138,16 @@ The rules a user can rely on are in the README, ["What 1.x will keep"](README.md
   position what has neighbouring parameters of one type. Add new declarations there; `PublicApiTest` finds one that either
   misses. From 1.0 on a line of them is never changed or removed. The opt-in to the writes stands on a class or a function
   there, never on the file.
+- `checkApiBaseline` holds the dumps of the four modules the promise covers to those of the last releases, in
+  `compatibility/api-baseline/<version>/`; `updateKotlinAbi` does not touch them. The header of
+  `compatibility/api_baseline.py` says which change is a break under each rule. It sees no default, constant value,
+  parameter name or nullability.
+- Before 1.0 a deliberate break is let through with `python3 compatibility/api_baseline.py take 0.6.0` (the version that will
+  have it). From 1.0.0 on every x.y.0 adds its baseline with the same command, and none is ever written again. For 1.0.0:
+  set the version, run `./gradlew build` up to the complaint about the missing baseline, then
+  `python3 compatibility/api_baseline.py take 1.0.0`.
+- A new opt-in marker that means "experimental" goes into `MARKERS` of the script, and what it marks into
+  `compatibility/api-baseline/experimental.txt`, before a baseline is taken: that leaves it out.
 - Every change that breaks a caller gets a row in the migration table of `docs/releases/unreleased.md`.
 - No public data class: a model is a plain class with `equals`, `hashCode` and `toString`. A new property goes last, with a
   default, and into all three (`PublicModelsTest`).

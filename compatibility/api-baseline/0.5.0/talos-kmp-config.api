@@ -1,0 +1,43 @@
+public final class io/github/johnnycube/taloskmp/config/TalosContext {
+	public fun <init> (Ljava/lang/String;Ljava/util/List;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lio/github/johnnycube/taloskmp/config/TalosSignIn;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/util/List;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lio/github/johnnycube/taloskmp/config/TalosSignIn;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getCaPem ()Ljava/lang/String;
+	public final fun getCertificatePem ()Ljava/lang/String;
+	public final fun getCluster ()Ljava/lang/String;
+	public final fun getEndpoints ()Ljava/util/List;
+	public final fun getName ()Ljava/lang/String;
+	public final fun getNodes ()Ljava/util/List;
+	public final fun getPrivateKeyPem ()Ljava/lang/String;
+	public final fun getSignIn ()Lio/github/johnnycube/taloskmp/config/TalosSignIn;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/johnnycube/taloskmp/config/TalosSignIn : java/lang/Enum {
+	public static final field BASIC Lio/github/johnnycube/taloskmp/config/TalosSignIn;
+	public static final field NONE Lio/github/johnnycube/taloskmp/config/TalosSignIn;
+	public static final field OTHER Lio/github/johnnycube/taloskmp/config/TalosSignIn;
+	public static final field SIDERO_V1 Lio/github/johnnycube/taloskmp/config/TalosSignIn;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/johnnycube/taloskmp/config/TalosSignIn;
+	public static fun values ()[Lio/github/johnnycube/taloskmp/config/TalosSignIn;
+}
+
+public final class io/github/johnnycube/taloskmp/config/Talosconfig {
+	public static final field Companion Lio/github/johnnycube/taloskmp/config/Talosconfig$Companion;
+	public fun <init> (Ljava/lang/String;Ljava/util/Map;)V
+	public final fun context (Ljava/lang/String;)Lio/github/johnnycube/taloskmp/config/TalosContext;
+	public static synthetic fun context$default (Lio/github/johnnycube/taloskmp/config/Talosconfig;Ljava/lang/String;ILjava/lang/Object;)Lio/github/johnnycube/taloskmp/config/TalosContext;
+	public final fun getContexts ()Ljava/util/Map;
+	public final fun getCurrentContext ()Ljava/lang/String;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/johnnycube/taloskmp/config/Talosconfig$Companion {
+	public final fun getMAX_SIZE ()I
+	public final fun parse (Ljava/lang/String;)Lio/github/johnnycube/taloskmp/config/Talosconfig;
+}
+
+public final class io/github/johnnycube/taloskmp/config/TalosconfigException : java/lang/Exception {
+	public fun <init> (Ljava/lang/String;)V
+}
+

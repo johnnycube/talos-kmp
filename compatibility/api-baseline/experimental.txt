@@ -1,0 +1,9 @@
+# Public declarations that an opt-in marker calls experimental: outside the promise of 1.x (rule 6 of the README).
+# `api_baseline.py take` leaves them out of the baseline it writes, so a line added here later frees nothing that an
+# earlier baseline of 1.x holds. One per line, as the dumps have it: a class (with what is nested in it), or a class, a
+# dot, and the member and its JVM descriptor, the `$default` twin too:
+#
+#   io/github/johnnycube/taloskmp/client/Example
+#   io/github/johnnycube/taloskmp/client/TalosClient.example (Ljava/lang/String;)V
+#
+# There are none today.

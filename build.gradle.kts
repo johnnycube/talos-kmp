@@ -194,6 +194,25 @@ val testCompatibilityScripts = tasks.register<Exec>("testCompatibilityScripts") 
     doLast { report.get().asFile.writeText("ok\n") }
 }
 
+// checkKotlinAbi ties the dumps in api/ to the code, but passes after any change once updateKotlinAbi has run. This holds
+// them to the dumps of a release (see the header of compatibility/api_baseline.py).
+val checkApiBaseline = tasks.register<Exec>("checkApiBaseline") {
+    group = LifecycleBasePlugin.VERIFICATION_GROUP
+    description = "Checks that the public API still has what the baseline of the last releases has."
+    inputs.files("compatibility/api_baseline.py", "build.gradle.kts").withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.dir("compatibility/api-baseline").withPathSensitivity(PathSensitivity.RELATIVE)
+    // The dumps, and the sources for their opt-in markers.
+    inputs.files(fileTree(rootDir) { include("talos-kmp-*/api/*.api", "talos-kmp-*/src/*Main/**/*.kt") })
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+    outputs.file(layout.buildDirectory.file("reports/compatibility/api-baseline.txt"))
+    val report = layout.buildDirectory.file("reports/compatibility/api-baseline.txt")
+    workingDir = rootDir
+    commandLine("python3", "-B", "compatibility/api_baseline.py", "check")
+    doLast { report.get().asFile.writeText("ok\n") }
+    // After a dump update in the same build.
+    mustRunAfter(subprojects.filter { it.name != "consumer-check" }.map { "${it.path}:updateKotlinAbi" })
+}
+
 tasks.named("check") {
-    dependsOn(checkCompatibilityMatrix, testCompatibilityScripts)
+    dependsOn(checkCompatibilityMatrix, testCompatibilityScripts, checkApiBaseline)
 }

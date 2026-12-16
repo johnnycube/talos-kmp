@@ -288,9 +288,10 @@ promise (rule 6).
 
 ## What 1.x will keep
 
-The rules the API follows from 1.0 on. Until then any 0.x release may still change it. Two things hold it: the ABI dumps in
-`api/` for compiled code, and for source code `consumer-check`'s `PublicApi.kt`, which uses every public declaration with
-named arguments, and `PositionalCallsTest.kt`, which holds the order of the parameters. Both are only added to after 1.0.
+The rules the API follows from 1.0 on. Until then any 0.x release may still change it. Two things hold it. For compiled
+code, the ABI dumps of every x.y.0 release stay in `compatibility/api-baseline/`, and the build fails when today's API lacks
+something of them. For source code, `consumer-check`'s `PublicApi.kt` uses every public declaration with named arguments, and
+`PositionalCallsTest.kt` holds the order of the parameters. All of them are only added to after 1.0.
 
 1. No public class is a data class. A new property comes last in the constructor and has a default; the old constructor
    stays for compiled code, hidden and with the defaults it had. Do not rely on the text of `toString`. The default of a
