@@ -66,6 +66,10 @@ tasks.named<Test>("jvmTest") {
         .withPropertyName("clientBuildFile")
     systemProperty("taloskmp.client.apiDir", api.asFile.absolutePath)
     systemProperty("taloskmp.client.srcDir", sources.asFile.absolutePath)
+    // LiveWriteSourceTest scans the sources of every module.
+    inputs.files(rootProject.fileTree(rootDir) { include("*/src/**/*.kt", "*/src/**/*.java") })
+        .withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("everySource")
+    systemProperty("taloskmp.rootDir", rootDir.absolutePath)
     systemProperty("taloskmp.client.buildDir", layout.buildDirectory.dir("public-api").get().asFile.absolutePath)
     mustRunAfter("updateKotlinAbi")
 }

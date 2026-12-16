@@ -10,7 +10,6 @@ import io.github.johnnycube.taloskmp.writes.TrustKind
 import io.github.johnnycube.taloskmp.writes.WriteAccepted
 import io.github.johnnycube.taloskmp.writes.WriteAction
 import kotlinx.coroutines.test.runTest
-import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -23,11 +22,12 @@ class VmWriteGuardTest {
     private val ca = "a".repeat(64)
     private val uuid = "1aeb7f35-4eb7-4fcb-9768-b2b3bb2234f6"
     private val name = "w1-0f532ee00d31"
-    private val runText =
-        "hostname=$name\nuuid=$uuid\ncaSha256=$ca\nport=36059\nguestAddress=10.0.2.15\ntalos=v1.14.8\nrestrict=on\npid=4242\n"
-    private val run = VmRun.parse(runText)
     private val network = "user,id=n0,ipv6=off,hostfwd=tcp:127.0.0.1:36059-:50000,restrict=on"
     private val qemu = listOf("qemu-system-x86_64", "-name", name, "-smbios", "type=1,uuid=$uuid", "-netdev", network)
+    private val runText =
+        "hostname=$name\nuuid=$uuid\ncaSha256=$ca\nport=36059\nguestAddress=10.0.2.15\ntalos=v1.14.8\nrestrict=on\npid=4242\n" +
+            "command=${qemu.joinToString("\t")}\n"
+    private val run = VmRun.parse(runText)
     private val machine = ClusterMember(name, name, MachineType.CONTROL_PLANE, listOf("10.0.2.15"), "Talos (v1.14.8)")
     private val etcd = EtcdMember(1u, name, false, listOf("https://10.0.2.15:2380"), listOf("https://10.0.2.15:2379"))
     private val elsewhere = EtcdMember(1u, name, false, listOf("https://192.168.10.10:2380"), etcd.clientUrls)
@@ -46,8 +46,6 @@ class VmWriteGuardTest {
     private fun member(hostname: String = name, addresses: List<String>) =
         ClusterMember(hostname, hostname, MachineType.CONTROL_PLANE, addresses, "Talos (v1.14.8)")
 
-    private fun network(changed: String) = good.copy(process = qemu.dropLast(1) + changed)
-
     @Test
     fun `the machine made for the run may be written to`() {
         assertEquals(emptyList(), VmWriteGuard.refusals(run, good))
@@ -64,6 +62,8 @@ class VmWriteGuardTest {
             "the guest's own address as the endpoint" to ("endpoint" to good.copy(endpoints = listOf("10.0.2.15:50000"))),
             "no endpoint" to ("endpoint" to good.copy(endpoints = emptyList())),
             "a LAN node in the talosconfig" to ("nodes" to good.copy(nodes = listOf("127.0.0.1", "192.168.10.10"))),
+            "a talosconfig that names no node" to ("nodes" to good.copy(nodes = emptyList())),
+            "the node twice" to ("nodes" to good.copy(nodes = listOf("127.0.0.1", "127.0.0.1"))),
             "the CA of another cluster" to ("CA" to good.copy(caSha256 = listOf("b".repeat(64)))),
             "a second CA beside the run's" to ("CA" to good.copy(caSha256 = listOf(ca, "b".repeat(64)))),
             "no CA" to ("CA" to good.copy(caSha256 = emptyList())),
@@ -92,18 +92,38 @@ class VmWriteGuardTest {
             "another program under the process id" to ("process" to good.copy(process = listOf("sleep", "1000"))),
             "QEMU with another machine" to
                 ("process" to good.copy(process = qemu.map { it.replace(uuid, "1aeb7f35-4eb7-4fcb-9768-b2b3bb2234f7") })),
-            "another port forwarded" to ("process" to network(network.replace("36059", "36060"))),
-            "a port open to the LAN" to ("process" to network(network.replace("127.0.0.1", "0.0.0.0"))),
-            "a second port forwarded" to ("process" to network("$network,hostfwd=tcp::2222-:22")),
-            "a way out beside the cut-off" to ("process" to network("$network,guestfwd=tcp:10.0.2.100:80-tcp:192.168.10.10:80")),
-            "a bridge" to ("process" to network(network.replace("user,", "bridge,"))),
-            "a second network" to ("process" to good.copy(process = qemu + listOf("-nic", "bridge,br=br0"))),
-            "a machine that is not cut off" to ("restrict" to network(network.removeSuffix(",restrict=on"))),
-            "a machine that says it is not cut off" to ("restrict" to network(network.replace("restrict=on", "restrict=off"))),
+            "QEMU with one option more" to ("process" to good.copy(process = qemu + "-snapshot")),
+            "QEMU with an option missing" to ("process" to good.copy(process = qemu - "-name" - name)),
+            "QEMU from another place" to ("process" to good.copy(process = listOf("/tmp/qemu-system-x86_64") + qemu.drop(1))),
+            "QEMU not cut off" to ("process" to good.copy(process = qemu.map { it.removeSuffix(",restrict=on") })),
         )
         for ((plant, expected) in plants) {
             val (reason, facts) = expected
             val refusals = VmWriteGuard.refusals(run, facts)
+            assertEquals(listOf(reason), refusals.map { it.substringBefore(':') }, "$plant: $refusals")
+        }
+    }
+
+    /** A script that recorded what it started is not enough: it must have started the one cut-off network. */
+    @Test
+    fun `a machine that runs as recorded is refused when the record itself lets it out`() {
+        fun network(changed: String) = qemu.dropLast(1) + changed
+        val plants = mapOf(
+            "another machine" to ("machine" to qemu.map { it.replace(uuid, "1aeb7f35-4eb7-4fcb-9768-b2b3bb2234f7") }),
+            "another port forwarded" to ("network" to network(network.replace("36059", "36060"))),
+            "a port open to the LAN" to ("network" to network(network.replace("127.0.0.1", "0.0.0.0"))),
+            "a second port forwarded" to ("network" to network("$network,hostfwd=tcp::2222-:22")),
+            "the proxy of the setup" to ("network" to network("$network,guestfwd=tcp:10.0.2.100:3128-cmd:python3 proxy")),
+            "a bridge" to ("network" to network("bridge,id=n0,br=br0")),
+            "a second network" to ("network" to qemu + listOf("-nic", "bridge,br=br0")),
+            "no network" to ("network" to qemu.dropLast(2)),
+            "a machine that is not cut off" to ("network" to network(network.removeSuffix(",restrict=on"))),
+            "a machine that says it is not cut off" to ("network" to network(network.replace("restrict=on", "restrict=off"))),
+        )
+        for ((plant, expected) in plants) {
+            val (reason, command) = expected
+            val recorded = VmRun.parse(runText.replace(qemu.joinToString("\t"), command.joinToString("\t")))
+            val refusals = VmWriteGuard.refusals(recorded, good.copy(process = command))
             assertEquals(listOf(reason), refusals.map { it.substringBefore(':') }, "$plant: $refusals")
         }
     }
@@ -118,7 +138,9 @@ class VmWriteGuardTest {
             assertFailsWith<IllegalArgumentException>("$key empty") { VmRun.parse((lines - line + "$key=").joinToString("\n")) }
         }
         for (wrong in listOf(
-            runText.replace("restrict=on", "restrict=off"),
+            runText.replace("restrict=on\n", "restrict=off\n"),
+            runText.replace("command=qemu", "command=sleep\tqemu"),
+            runText.replace("\t-netdev", "\t\t-netdev"),
             runText.replace("guestAddress=10.0.2.15", "guestAddress=192.168.10.10"),
             runText.replace("guestAddress=10.0.2.15", "guestAddress=10.0.2.15,192.168.10.10"),
             runText.replace("hostname=$name", "hostname=talos-cp-1"),
@@ -196,6 +218,8 @@ class VmWriteGuardTest {
             "another action" to shutdown,
         )
         for ((plant, attempt) in plants) assertEquals(emptyList(), sent(listOf(attempt)), plant)
+        val forced = OutgoingWrite(WriteAction.SHUTDOWN, "127.0.0.1", "127.0.0.1:36059", trust, null, force = true, attempt = 1)
+        assertEquals(emptyList(), sent(listOf(forced)) { shutdown() }, "a shutdown without its drain")
     }
 
     @Test
@@ -223,20 +247,5 @@ class VmWriteGuardTest {
             assertFailsWith<VmRefused> { writer.shutdown() }
             assertEquals(false, asked)
         }
-    }
-
-    /** In the tests that take a talosconfig from the environment, a writer comes from one of the two guarded places only. */
-    @Test
-    fun `no live test gets a writer past its guard`() {
-        val tests = File(System.getProperty("taloskmp.client.srcDir")).resolve("jvmTest").walkTopDown().filter { it.extension == "kt" }
-            .filter { it.name != "VmWriteGuardTest.kt" }.associate { it.name to it.readText() }
-        val live = tests.filterValues { "getenv" in it }
-        assertEquals(setOf("LiveTalosTest.kt", "LiveVmWriteTest.kt"), live.keys)
-        val vm = live.getValue("LiveVmWriteTest.kt")
-        assertEquals(1, Regex("""\.writer\(""").findAll(vm).count())
-        val guarded = """VmWriter\(\s*runFile = [^,]+,\s*facts = \{ VmFacts\.read\(talos, context, endpoints, it\.pid\) },\s*""" +
-            """process = VmFacts::command,\s*writer = \{ check -> talos\.writer\(check\) },"""
-        assertTrue(Regex(guarded).containsMatchIn(vm), "the guarded writer")
-        assertTrue("SendCheck" !in vm && "newWriter" !in vm, "no check of its own")
     }
 }

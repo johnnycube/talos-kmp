@@ -5,18 +5,24 @@
     python3 compatibility/talos_vm.py start DIR      power it on again after a shutdown
     python3 compatibility/talos_vm.py wait DIR       wait until it runs and is ready
     python3 compatibility/talos_vm.py status DIR
-    python3 compatibility/talos_vm.py destroy DIR    stop it and delete DIR, also after a failed create
+    python3 compatibility/talos_vm.py destroy DIR    stop it and delete DIR; with --cache also the downloaded files
 
-It needs /dev/kvm, qemu-system-x86_64, qemu-img, zstd and systemd-run, and no root. What makes it safe:
+It needs Linux on x86-64, Python 3.11, /dev/kvm, qemu-system-x86_64, qemu-img, zstd and systemd-run, and no root. What
+makes it safe:
 
 - The machine is made here and gets no other name than the one made here: a random hostname, a random SMBIOS UUID and a
   new Talos CA, written to DIR/run.properties. The test writes to nothing that does not show all of them
   (VmWriteGuard).
 - It has QEMU's user network: no bridge, no address in your network. Only its apid is reachable, on 127.0.0.1.
-- While it is set up it may reach the internet, for the Kubernetes images. Then it is powered off and boots again cut
-  off from everything (`restrict=on`), before DIR/run.properties exists: no call it gets can go on to another machine.
+- That network is cut off (`restrict=on`) from the first boot on: the machine reaches neither this computer nor your
+  network nor a name server. While it is set up it needs the Kubernetes images, so there is one way out, a proxy of this
+  script's: it connects to port 443 of public addresses only and refuses loopback, private, link-local and other special
+  ones, and IPv6. (Your router's own public address is a public one.) Then the machine is powered off and boots again without the
+  proxy, before DIR/run.properties exists: no call it gets can go on to another machine.
 - Every talosctl call names the talosconfig in DIR. Your own talosconfig and kubeconfig are neither read nor written.
-- systemd ends it after four hours, should nobody destroy it.
+- A create that fails or is interrupted destroys what it made, the keys too. Killed with SIGKILL it cannot.
+- A timer of your systemd session destroys it, with its disk and keys, four hours after its create, running or not. When
+  that session ends before (you log out), the machine ends with it, but DIR stays: destroy it yourself.
 
 DIR/timeline.log has what was seen from outside, with times: QEMU's reset, shutdown and end, and the boot id of the
 kernel that runs, asked every second with `talosctl`. A reboot by kexec gives a new boot id and no reset.
@@ -25,11 +31,14 @@ DIR holds the machine's keys: it is made for you alone (mode 0700) and deleted b
 import base64
 import datetime
 import hashlib
+import ipaddress
 import json
 import os
 import pathlib
+import platform
 import re
 import secrets
+import select
 import shutil
 import signal
 import socket
@@ -51,6 +60,8 @@ PINS = {
 GUEST = "10.0.2.15"  # the address QEMU's user network gives its one guest
 LINK = "enp0s2"  # its name on the q35 machine with the devices below
 LIFETIME = "4h"
+PROXY = "10.0.2.100:3128"  # an address of QEMU's user network that only the guest sees, see proxy()
+DOWNLOAD_TIMEOUT = 60  # seconds without a byte
 # No discovery service outside: its endpoint leads nowhere, and the machine is the one member it knows. The address, route
 # and resolver are those of QEMU's user network, whose DHCP server names no gateway once it is cut off; without one Talos
 # is never ready.
@@ -83,6 +94,12 @@ nameservers:
   - address: 10.0.2.3
 ---
 apiVersion: v1alpha1
+kind: EnvironmentConfig
+variables:
+  https_proxy: http://{proxy}
+  no_proxy: localhost,127.0.0.1,{guest},10.96.0.0/12,10.244.0.0/16,.svc,.cluster.local
+---
+apiVersion: v1alpha1
 kind: UnattendedInstallConfig
 $patch: delete
 """
@@ -97,16 +114,24 @@ def sha256(path):
         return hashlib.file_digest(f, "sha256").hexdigest()
 
 
+def cache_directory():
+    return pathlib.Path(os.environ.get("XDG_CACHE_HOME") or pathlib.Path.home() / ".cache") / "talos-kmp-vm" / TALOS
+
+
 def fetch(name):
     """A release file, checked against its pin, from the cache or the release."""
-    cache = pathlib.Path(os.environ.get("XDG_CACHE_HOME") or pathlib.Path.home() / ".cache") / "talos-kmp-vm" / TALOS
+    cache = cache_directory()
     cache.mkdir(parents=True, exist_ok=True)
     path = cache / name
     if not path.exists() or sha256(path) != PINS[name]:
         print(f"fetching {name}")
         part = path.with_suffix(".part")
-        with urllib.request.urlopen(RELEASE + name) as answer, open(part, "wb") as out:
-            shutil.copyfileobj(answer, out)
+        try:
+            with urllib.request.urlopen(RELEASE + name, timeout=DOWNLOAD_TIMEOUT) as answer, open(part, "wb") as out:
+                shutil.copyfileobj(answer, out)
+        except OSError as e:
+            part.unlink(missing_ok=True)
+            fail(f"{name} could not be fetched: {e}")
         if sha256(part) != PINS[name]:
             part.unlink()
             fail(f"{name} is not the file of the release")
@@ -119,6 +144,67 @@ def free_port():
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         return s.getsockname()[1]
+
+
+def forget_downloads():
+    """Deletes the files fetch() keeps, by name, and their directories when nothing else is in them."""
+    cache = cache_directory()
+    for name in PINS:
+        (cache / name).unlink(missing_ok=True)
+    for directory in (cache, cache.parent):
+        try:
+            directory.rmdir()
+        except OSError:
+            return
+
+
+def public_address(host):
+    """
+    An address of [host] to connect to. Every address it has must be public, or there is none. IPv4 only: an IPv6 address
+    may stand for an IPv4 one (NAT64), which may be a private one.
+    """
+    found = [info[4][0] for info in socket.getaddrinfo(host, 443, socket.AF_INET, socket.SOCK_STREAM)]
+    if not found or any(not ipaddress.IPv4Address(a).is_global or ipaddress.IPv4Address(a).is_multicast for a in found):
+        raise ValueError(f"{host} is not public")
+    return found[0]
+
+
+def proxy(guest):
+    """
+    The machine's one way out while it is set up. QEMU starts one of these for each connection to PROXY, with the connection
+    as its standard input and output: nothing listens on this computer. It takes CONNECT to port 443 of a public address,
+    and connects to the very address it checked.
+    """
+    guest.settimeout(30)
+    head = b""
+    while b"\r\n\r\n" not in head:
+        more = guest.recv(4096)
+        if not more or len(head) > 16384:
+            return
+        head += more
+    head, rest = head.split(b"\r\n\r\n", 1)
+    asked = re.fullmatch(rb"CONNECT ([A-Za-z0-9.-]{1,253}):443 HTTP/1\.[01]", head.split(b"\r\n")[0])
+    try:
+        if not asked:
+            raise ValueError("not CONNECT to port 443")
+        far = socket.create_connection((public_address(asked[1].decode()), 443), timeout=30)
+    except (OSError, ValueError):
+        guest.sendall(b"HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\n\r\n")
+        return
+    with far:
+        guest.sendall(b"HTTP/1.1 200 Connection established\r\n\r\n")
+        far.sendall(rest)
+        for side in (guest, far):
+            side.settimeout(300)
+        while True:
+            ready, _, _ = select.select([guest, far], [], [], 300)
+            if not ready:
+                return
+            for side in ready:
+                data = side.recv(65536)
+                if not data:
+                    return
+                (far if side is guest else guest).sendall(data)
 
 
 class Vm:
@@ -168,12 +254,16 @@ class Vm:
         for name in ("qemu.pid", "qmp.sock"):
             (self.dir / name).unlink(missing_ok=True)
         (self.dir / "run.properties").unlink(missing_ok=True)
-        net = f"user,id=n0,ipv6=off,hostfwd=tcp:127.0.0.1:{self.state['port']}-:50000" + (",restrict=on" if cut_off else "")
+        net = f"user,id=n0,ipv6=off,hostfwd=tcp:127.0.0.1:{self.state['port']}-:50000,restrict=on"
+        if not cut_off:
+            net += f",guestfwd=tcp:{PROXY}-cmd:{sys.executable} -I {self.dir / 'talos_vm.py'} proxy"
         unit = f"{self.state['hostname']}-{secrets.token_hex(3)}"
-        command = [
+        scope = [
             "systemd-run", "--user", "--scope", "--quiet", "--collect", f"--unit={unit}",
             "-p", "CPUQuota=200%", "-p", "MemoryHigh=4G", "-p", "IOWeight=10", "-p", f"RuntimeMaxSec={LIFETIME}",
             "nice", "-n", "10",
+        ]
+        command = [
             "qemu-system-x86_64", "-name", self.state["hostname"], "-machine", "q35,accel=kvm", "-cpu", "host",
             "-smp", "2", "-m", "3072", "-smbios", f"type=1,uuid={self.state['uuid']}",
             "-drive", f"file={self.dir / 'disk.qcow2'},if=virtio,format=qcow2,discard=unmap",
@@ -182,10 +272,11 @@ class Vm:
             "-qmp", f"unix:{self.dir / 'qmp.sock'},server=on,wait=off",
             "-pidfile", str(self.dir / "qemu.pid"), "-daemonize",
         ]
-        done = subprocess.run(command, capture_output=True, text=True)
+        done = subprocess.run(scope + command, capture_output=True, text=True)
         if done.returncode or not self.pid():
             fail(f"QEMU did not start: {done.stderr.strip()}")
-        self.log(f"host: power on, {'cut off from every network' if cut_off else 'with the internet'}")
+        self.state["command"] = command
+        self.log(f"host: power on, {'cut off from every network' if cut_off else 'with the proxy for the images'}")
         watcher = subprocess.Popen([sys.executable, __file__, "watch", str(self.dir)], start_new_session=True,
                                    stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=open(self.dir / "watch.err", "a"))
         self.state["watcher"] = watcher.pid
@@ -204,11 +295,30 @@ class Vm:
                 time.sleep(0.2)
         fail("QEMU does not end")
 
+    def stop_watcher(self):
+        """Ends the process that writes the timeline, only if it is this machine's, so that nothing writes into DIR."""
+        pid = self.state.get("watcher")
+        for _ in range(50):
+            try:
+                command = pathlib.Path(f"/proc/{pid}/cmdline").read_bytes().split(b"\0")
+                if [b"watch", str(self.dir).encode()] != command[-3:-1]:
+                    return
+                os.kill(pid, signal.SIGTERM)
+            except (OSError, TypeError):
+                return
+            time.sleep(0.1)
+        fail("the timeline's process does not end")
+
     # --- what the commands do
 
     def create(self):
         if self.dir.exists():
             fail(f"{self.dir} exists")
+        # They go into QEMU's options, the run file and the proxy's command as they are.
+        if not re.fullmatch(r"[A-Za-z0-9._/+@-]+", f"{self.dir}{sys.executable}"):
+            fail(f"{self.dir} or {sys.executable} has a character QEMU's options cannot take")
+        if platform.system() != "Linux" or platform.machine() != "x86_64":
+            fail(f"it needs Linux on x86_64, this is {platform.system()} on {platform.machine()}")
         for tool in ("qemu-system-x86_64", "qemu-img", "zstd", "systemd-run"):
             if not shutil.which(tool):
                 fail(f"{tool} is missing")
@@ -216,15 +326,33 @@ class Vm:
             fail("/dev/kvm cannot be used")
         talosctl, image = fetch("talosctl-linux-amd64"), fetch("metal-amd64.raw.zst")
         self.dir.mkdir(mode=0o700, parents=True)
+        try:
+            self.make(talosctl, image)
+        except BaseException as e:
+            # Also for Ctrl+C and SIGTERM, which main turns into an exit.
+            print(f"talos_vm: the create did not finish ({type(e).__name__}: {e})", file=sys.stderr)
+            try:
+                self.remove()
+            except BaseException as left:
+                print(f"talos_vm: it could not be destroyed ({left}). {self.dir} may still hold its disk and KEYS: destroy it",
+                      file=sys.stderr)
+            else:
+                print("talos_vm: the machine, its disk and its keys are destroyed", file=sys.stderr)
+            raise
+
+    def make(self, talosctl, image):
         hostname = f"w1-{secrets.token_hex(6)}"
         self.state = {"hostname": hostname, "uuid": str(uuid.uuid4()), "port": free_port(), "talosctl": str(talosctl)}
         self.save()
+        # A copy, for the timer and the proxy: the checkout may be gone or changed by then.
+        shutil.copyfile(__file__, self.dir / "talos_vm.py")
+        self.set_timer()
         raw = self.dir / "disk.raw"
         subprocess.run(["zstd", "-dq", "--sparse", str(image), "-o", str(raw)], check=True)
         subprocess.run(["qemu-img", "convert", "-O", "qcow2", str(raw), str(self.dir / "disk.qcow2")], check=True)
         raw.unlink()
         subprocess.run(["qemu-img", "resize", "-q", str(self.dir / "disk.qcow2"), "12G"], check=True)
-        (self.dir / "patch.yaml").write_text(PATCH.format(hostname=hostname, guest=GUEST, link=LINK))
+        (self.dir / "patch.yaml").write_text(PATCH.format(hostname=hostname, guest=GUEST, link=LINK, proxy=PROXY))
         made = self.talosctl("gen", "config", hostname, f"https://{GUEST}:6443", "--additional-sans", "127.0.0.1",
                              "--with-docs=false", "--with-examples=false", "--config-patch", f"@{self.dir / 'patch.yaml'}",
                              "--output-types", "controlplane,talosconfig", "-o", str(self.dir / "config"), node=False)
@@ -270,7 +398,8 @@ class Vm:
         fingerprint = hashlib.sha256(ssl.PEM_cert_to_DER_cert(base64.b64decode(ca).decode())).hexdigest()
         part = self.dir / "run.part"
         part.write_text(f"hostname={self.state['hostname']}\nuuid={self.state['uuid']}\ncaSha256={fingerprint}\n"
-                        f"port={self.state['port']}\nguestAddress={GUEST}\ntalos={TALOS}\nrestrict=on\npid={self.pid()}\n")
+                        f"port={self.state['port']}\nguestAddress={GUEST}\ntalos={TALOS}\nrestrict=on\npid={self.pid()}\n"
+                        "command=" + "\t".join(self.state["command"]) + "\n")
         part.rename(self.dir / "run.properties")
 
     def machine_status(self):
@@ -312,11 +441,40 @@ class Vm:
             s.sendall(command.encode())
             s.recv(16)
 
+    def timer(self):
+        return f"{self.state['hostname']}-end"
+
+    def set_timer(self):
+        """Destroys the machine when its time is up, also when it is off by then. Before there is any key."""
+        done = subprocess.run(["systemd-run", "--user", "--quiet", "--collect", f"--unit={self.timer()}", f"--on-active={LIFETIME}",
+                               sys.executable, "-B", str(self.dir / "talos_vm.py"), "expire", str(self.dir), self.state["hostname"]],
+                              capture_output=True, text=True)
+        if done.returncode:
+            fail(f"no timer to end it: {done.stderr.strip()}")
+
+    def remove(self):
+        """Stops what runs and deletes DIR, with the keys first."""
+        if self.state is not None:
+            self.stop()
+            self.stop_watcher()
+            subprocess.run(["systemctl", "--user", "stop", f"{self.timer()}.timer"], capture_output=True)
+        for name in ("config", "talosconfig", "operator", "reader"):
+            path = self.dir / name
+            if path.is_dir():
+                shutil.rmtree(path)
+            else:
+                path.unlink(missing_ok=True)
+        shutil.rmtree(self.dir)
+
     def destroy(self):
         self.need()
-        self.stop()
-        shutil.rmtree(self.dir)
+        self.remove()
         print(f"{self.state['hostname']} is gone")
+
+    def expire(self, hostname):
+        """The timer's destroy: only of the machine it was set for, not of a later one in the same DIR."""
+        if self.state is not None and self.state["hostname"] == hostname:
+            self.destroy()
 
     # --- the view from outside
 
@@ -368,11 +526,22 @@ class Vm:
 
 
 def main(arguments):
-    if len(arguments) != 2 or arguments[0] not in ("create", "start", "wait", "status", "destroy", "watch"):
+    if sys.version_info < (3, 11):
+        fail("it needs Python 3.11 or newer")
+    if arguments == ["proxy"]:
+        return proxy(socket.socket(fileno=os.dup(0)))
+    command, rest = (arguments or [""])[0], arguments[1:]
+    cache = command == "destroy" and "--cache" in rest
+    if cache:
+        rest.remove("--cache")
+    if command not in ("create", "start", "wait", "status", "destroy", "watch", "expire") or len(rest) != 1 + (command == "expire"):
         fail(__doc__)
-    command, vm = arguments[0], Vm(arguments[1])
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit("talos_vm: ended by SIGTERM"))
+    vm = Vm(rest[0])
     if command == "create":
         return vm.create()
+    if command == "expire":
+        return vm.expire(rest[1])
     vm.need()
     if command == "start":
         vm.boot(cut_off=True)
@@ -383,6 +552,8 @@ def main(arguments):
         print(f"{vm.state['hostname']}: {'QEMU runs' if vm.pid() else 'off'}, {vm.machine_status() if vm.pid() else ''}")
     elif command == "destroy":
         vm.destroy()
+        if cache:
+            forget_downloads()
     else:
         vm.watch()
 

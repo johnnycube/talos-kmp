@@ -1,7 +1,7 @@
 package io.github.johnnycube.taloskmp.client
 
 import io.github.johnnycube.taloskmp.config.Talosconfig
-import io.github.johnnycube.taloskmp.writes.SendCheck
+import io.github.johnnycube.taloskmp.writes.TalosWriter
 import io.github.johnnycube.taloskmp.writes.WriteAccepted
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -284,19 +284,17 @@ class LiveTalosTest {
 
     /**
      * A write against every node, where it cannot change anything: only when every node runs in docker ("container"
-     * platform) on Talos 1.12 or newer, see [LiveWriteGuard]; Talos refuses reboot and shutdown there before it
+     * platform) on Talos 1.12 or newer, see [LiveWriters.docker] and [LiveWriteGuard]; Talos refuses reboot and shutdown there before it
      * does anything. Against any other cluster the test is skipped, whatever the role: it would reboot or shut
      * down real machines. The answer the test expects is Talos's rule for the role (`machined.go` of 1.12 to
      * 1.14 and of v1.15.0-rc.0): reboot and shutdown for `os:operator` and `os:admin`; with another role
      * `PERMISSION_DENIED`, otherwise `FAILED_PRECONDITION` for container mode.
      */
-    private fun refusedWrite(allowed: Set<String>, write: suspend (talos: TalosClient, node: String) -> WriteAccepted) =
-        live { talos, members ->
-            val versions = members.map { it.node }.distinct().associateWith { talos.version(it) }
-            val refusal = LiveWriteGuard.refusal(versions)
-            assumeTrue("no write sent: $refusal", refusal == null)
-            for ((node, version) in versions) {
-                val outcome = runCatching { write(talos, node) }
+    private fun refusedWrite(allowed: Set<String>, write: suspend TalosWriter.(node: String) -> WriteAccepted) =
+        live { talos, _ ->
+            val docker = LiveWriters.docker(talos)
+            for ((node, version) in docker.nodes) {
+                val outcome = runCatching { docker.writes.write(node) }
                 val failure = outcome.exceptionOrNull()
                 println(
                     "$node (${version.platform}, ${version.tag}), role $role: ${failure?.let {
@@ -315,11 +313,11 @@ class LiveTalosTest {
 
     @Test
     fun rebootOfEveryNodeIsRefusedWhereItCannotChangeAnything() =
-        refusedWrite(setOf("os:admin", "os:operator")) { talos, node -> talos.writer(SendCheck.Always).reboot(node) }
+        refusedWrite(setOf("os:admin", "os:operator")) { node -> reboot(node) }
 
     @Test
     fun shutdownOfEveryNodeIsRefusedWhereItCannotChangeAnything() =
-        refusedWrite(setOf("os:admin", "os:operator")) { talos, node -> talos.writer(SendCheck.Always).shutdown(node) }
+        refusedWrite(setOf("os:admin", "os:operator")) { node -> shutdown(node) }
 
     /** Not a call: a client closed while it follows a log, as a lock of the app closes it, must leave nothing in the log. */
     @Test

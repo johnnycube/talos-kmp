@@ -37,7 +37,7 @@ internal object VmWriteGuard {
         if (seen.endpoints.isEmpty() || seen.endpoints.any { !LOOPBACK_ENDPOINT.matches(it) }) {
             add("endpoint: ${seen.endpoints} is not 127.0.0.1 with a port alone")
         }
-        if (seen.nodes.any { it != NODE }) add("nodes: the talosconfig names ${seen.nodes}, not $NODE alone")
+        if (seen.nodes != listOf(NODE)) add("nodes: the talosconfig names ${seen.nodes}, not $NODE alone")
         if (seen.caSha256 != listOf(run.caSha256)) add("CA: ${seen.caSha256} is not the CA made for this run")
         val member = seen.members?.singleOrNull()
         when {
@@ -60,28 +60,20 @@ internal object VmWriteGuard {
         addAll(processRefusals(run, seen.process))
     }
 
-    /** Whether the process of the run file is QEMU with this machine, forwarding to this port, and cut off. */
+    /**
+     * Whether the process of the run file is the QEMU the script started, by its whole command line, and whether that is
+     * this machine with one network: QEMU's user network, cut off, with apid's port on 127.0.0.1 and nothing else.
+     */
     fun processRefusals(run: VmRun, process: List<String>?): List<String> = buildList {
-        if (process?.firstOrNull()?.substringAfterLast('/') != "qemu-system-x86_64") {
-            add("process: ${run.pid} is not QEMU")
+        if (process != run.command) {
+            add("process: ${run.pid} is not the QEMU the script started")
             return@buildList
         }
-        if (after(process, "-smbios") != listOf("type=1,uuid=${run.uuid}")) add("process: QEMU runs another machine")
+        if (after(process, "-smbios") != listOf("type=1,uuid=${run.uuid}")) add("machine: QEMU runs another one")
         val networks = after(process, "-netdev") + after(process, "-nic") + after(process, "-net")
-        if (networks.size != 1) {
-            add("process: QEMU has ${networks.size} networks, not one")
-            return@buildList
+        if (networks != listOf("user,id=n0,ipv6=off,hostfwd=tcp:127.0.0.1:${run.port}-:50000,restrict=on")) {
+            add("network: $networks is not the one cut-off network with port ${run.port} on 127.0.0.1 alone")
         }
-        val options = networks.single().split(',')
-        val forwards = options.filter { it.startsWith("hostfwd=") }
-        if (options.firstOrNull() != "user" || forwards != listOf("hostfwd=tcp:127.0.0.1:${run.port}-:50000")) {
-            add("process: QEMU's network is not the user network with port ${run.port} on 127.0.0.1 alone")
-        }
-        // `guestfwd` for one would let the machine out in spite of `restrict`.
-        val restricts = options.filter { it.startsWith("restrict=") }
-        val others = options.drop(1) - setOf("id=n0", "ipv6=off") - forwards.toSet() - restricts.toSet()
-        if (others.isNotEmpty()) add("process: QEMU's network has options the script does not set: $others")
-        if (restricts != listOf("restrict=on")) add("restrict: the machine is not cut off from the network")
     }
 
     private fun after(command: List<String>, option: String): List<String> =
@@ -101,6 +93,8 @@ internal class VmRun private constructor(
     val guestAddress: String,
     val talos: String,
     val pid: Long,
+    /** QEMU's command line as the script gave it. */
+    val command: List<String>,
 ) {
     companion object {
         private val FORMS = mapOf(
@@ -113,6 +107,8 @@ internal class VmRun private constructor(
             "talos" to Regex("""v\d+\.\d+\.\d+"""),
             "restrict" to Regex("on"),
             "pid" to Regex("""[1-9]\d*"""),
+            // Its arguments, parted by tabs.
+            "command" to Regex("""qemu-system-x86_64(\t[^\t]+)+"""),
         )
 
         /** @throws IllegalArgumentException when anything is missing, twice, unknown or malformed. */
@@ -129,6 +125,7 @@ internal class VmRun private constructor(
                 guestAddress = values.getValue("guestAddress"),
                 talos = values.getValue("talos"),
                 pid = values.getValue("pid").toLong(),
+                command = values.getValue("command").split('\t'),
             )
         }
     }

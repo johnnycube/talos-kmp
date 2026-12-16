@@ -104,9 +104,9 @@ replaces this with a recorded version per run.
    v1.14.7 for 1.14), each with an `os:reader`, an `os:operator` and an `os:admin` talosconfig, and the whole
    `LiveTalosTest`, 22 tests, with `os:reader`. Every node answered as Talos's rules say: `PERMISSION_DENIED` for
    `os:reader` on all three and for `os:operator` on `upgrade`; otherwise `FAILED_PRECONDITION` "method is not
-   supported in container mode". So the requests reach the node and pass or fail its role check as expected; **a
-   reboot, shutdown or upgrade that a node carries out has never run against this library**, because Talos does none
-   of them in docker. The answer of an accepted write (`actor_id`, `ack`) is decoded in the unit tests only. Not
+   supported in container mode". So the requests reach the node and pass or fail its role check as expected; in
+   these runs no node carried one out, because Talos does none of them in docker. A reboot and a shutdown that a
+   machine carried out came later, on 16 December 2026, see "A real reboot and shutdown"; an upgrade never did. Not
    "tested": no result files are committed. After these runs the test's guard was tightened (writes only to nodes in
    docker on 1.12 or newer, for every role, where before `os:reader` alone was enough); in docker that sends the same
    writes. It ran live with the tightened guard on 9 December 2026, with the same answers, see (6).

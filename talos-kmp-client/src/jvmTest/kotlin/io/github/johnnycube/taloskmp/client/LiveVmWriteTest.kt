@@ -38,7 +38,7 @@ import kotlin.time.TimeSource
  *
  * ```
  * python3 compatibility/talos_vm.py create /tmp/w1
- * TALOS_KMP_IT_VM=/tmp/w1 ./gradlew :talos-kmp-client:jvmTest --rerun --tests '*.LiveVmWriteTest' -i
+ * TALOS_KMP_IT_VM=/tmp/w1 ./gradlew --no-build-cache :talos-kmp-client:jvmTest --rerun --tests '*.LiveVmWriteTest' -i
  * python3 compatibility/talos_vm.py destroy /tmp/w1
  * ```
  *
@@ -65,13 +65,8 @@ class LiveVmWriteTest {
     }
 
     /** The only writer here: it asks [VmWriteGuard] anew for every write. */
-    private fun guarded(talos: TalosClient, endpoints: List<String>, onLeaving: () -> Unit = {}) = VmWriter(
-        runFile = { directory.resolve("run.properties").readText() },
-        facts = { VmFacts.read(talos, context, endpoints, it.pid) },
-        process = VmFacts::command,
-        writer = { check -> talos.writer(check) },
-        onLeaving = onLeaving,
-    )
+    private fun guarded(talos: TalosClient, endpoints: List<String>, onLeaving: () -> Unit = {}) =
+        LiveWriters.vm(talos, context, endpoints, directory, onLeaving)
 
     private fun say(text: String) = println("W1 ${Instant.now().atZone(ZoneId.systemDefault()).toLocalTime()} $text")
 
