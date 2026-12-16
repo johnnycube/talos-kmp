@@ -549,7 +549,11 @@ def main(arguments):
     elif command == "wait":
         vm.wait(600)
     elif command == "status":
-        print(f"{vm.state['hostname']}: {'QEMU runs' if vm.pid() else 'off'}, {vm.machine_status() if vm.pid() else ''}")
+        try:
+            answer = vm.machine_status() if vm.pid() else None
+        except subprocess.TimeoutExpired:
+            answer = None
+        print(f"{vm.state['hostname']}: {'QEMU runs' if vm.pid() else 'off'}, {answer or 'no answer'}")
     elif command == "destroy":
         vm.destroy()
         if cache:
