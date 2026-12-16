@@ -1,0 +1,56 @@
+name: Bug
+description: The library does something other than it says
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Never paste a talosconfig, a key or a certificate**, not even a part of one: a talosconfig holds a private key to your cluster. Replace addresses and host names of your own network in logs.
+
+        A vulnerability does not belong here: report it privately, see [SECURITY.md](https://github.com/johnnycube/talos-kmp/blob/main/SECURITY.md).
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+      description: With the exception's type and message, if there was one.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can it be repeated?
+      description: The smallest code that shows it, without the talosconfig it reads.
+      render: kotlin
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit of talos-kmp
+    validations:
+      required: true
+  - type: input
+    id: talos
+    attributes:
+      label: Version of Talos
+      description: What `talosctl version` says of the node.
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: Where does your code run?
+      description: The JDK and its version, or the version of Android and the device.
+    validations:
+      required: true
+  - type: input
+    id: talosctl
+    attributes:
+      label: Does `talosctl` do the same against this node?
+  - type: checkboxes
+    id: secrets
+    attributes:
+      label: Before you send it
+      options:
+        - label: There is no talosconfig, key, certificate or token in this report.
+          required: true

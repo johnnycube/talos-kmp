@@ -3,6 +3,9 @@
 A Kotlin Multiplatform client for the [Talos](https://www.talos.dev) API: what `talosctl` reads, and reboot and
 shutdown, in pure Kotlin, without the `talosctl` binary.
 
+talos-kmp is an independent project. It is not affiliated with, endorsed by or supported by Sidero Labs, the maker of Talos
+Linux; see "Trademarks" at the end.
+
 ```kotlin
 val context = Talosconfig.parse(File("talosconfig").readText()).context()
 TalosClients.fromContext(context).use { talos ->
@@ -475,3 +478,9 @@ Report vulnerabilities privately, see [SECURITY.md](SECURITY.md).
 
 Copyright 2026 Johannes Küber. Apache License 2.0, see [LICENSE](LICENSE) and [NOTICE](NOTICE). The vendored Talos protocol definitions are MPL-2.0, see
 `talos-kmp-protocol/src/commonMain/proto/`.
+
+## Trademarks
+
+Talos, Talos Linux and Sidero are trademarks of Sidero Labs, Inc. Kubernetes® is a registered trademark
+of The Linux Foundation in the United States and/or other countries. They are used here only to say what the library works
+with.
