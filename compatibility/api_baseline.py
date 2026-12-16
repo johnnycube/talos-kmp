@@ -22,7 +22,8 @@ api-baseline/experimental.txt lists. checkKotlinAbi ties the dumps in api/ to th
   .api        the JVM dump, what compiled code links to
   .klib.api   the dump of the iOS targets, as evidence for the code they share with the JVM, with no promise for iOS: it has
               what the JVM dump erases, the result of a suspend function, type arguments, nullability and which parameter
-              has a default. Only what the JVM dump of the same baseline has too is looked at
+              has a default. Every declaration in it is held, whatever the JVM dump has: names there may differ (mangled
+              for an unsigned parameter, @JvmName). One that only iOS has, none today, goes into experimental.txt
 
 What counts as a break, beside a class or a member that is gone, by the rules of the README:
 
@@ -260,17 +261,6 @@ def jvm_name(path: str) -> str:
     return package.replace(".", "/") + "/" + name.replace(".", "$")
 
 
-def on_the_jvm(declaration: Declaration, types: dict) -> bool:
-    """Whether the JVM dump has the class of [declaration], or a top-level function of its name."""
-    if declaration.owner or declaration.kind:
-        return jvm_name(declaration.path if declaration.kind else declaration.owner) in types
-    package, _, name = jvm_name(declaration.path).rpartition("/")
-    name = name.split("$")[0]
-    names = {name, "get" + name[:1].upper() + name[1:]}
-    return any(t.name.rpartition("/")[0] == package and t.name.endswith("Kt") and names & {m.name for m in t.members.values()}
-               for t in types.values())
-
-
 def declaration_problem(old: Declaration, world: dict):
     new = world.get(old.signature)
     if new is None and old.owner and "<init>" not in old.path:
@@ -285,7 +275,9 @@ def declaration_problem(old: Declaration, world: dict):
         return "gone or with other types"
     if old.kind or new.kind:
         return None if new.kind in (old.kind, f"fun {old.kind}") else f"now {new.kind}"
-    if new.text.replace(" = ...", "").removeprefix("const ") != old.text.replace(" = ...", "").removeprefix("const "):
+    before, after = (d.text.replace(" = ...", "").removeprefix("const ") for d in (old, new))
+    # A property may get a setter, and not lose it.
+    if after != before and after != re.sub("^val ", "var ", before):
         return f"now {new.text}"
     if old.text.startswith("const ") and not new.text.startswith("const "):
         return "no longer const"
@@ -295,13 +287,13 @@ def declaration_problem(old: Declaration, world: dict):
     return None
 
 
-def compare_common(old_klibs: dict, new_klibs: dict, old_dumps: dict) -> list:
-    """What [new_klibs] lack of [old_klibs] (module to declarations), for what [old_dumps], the JVM dumps beside them, have."""
+def compare_common(old_klibs: dict, new_klibs: dict) -> list:
+    """What [new_klibs] lack of [old_klibs], each module to its declarations."""
     world = {signature: d for declarations in new_klibs.values() for signature, d in declarations.items()}
     problems = []
     for module, declarations in old_klibs.items():
         for declaration in declarations.values():
-            problem = declaration_problem(declaration, world) if on_the_jvm(declaration, old_dumps[module]) else None
+            problem = declaration_problem(declaration, world)
             if problem:
                 problems.append(f"{module}: {declaration.path}: {problem}: {declaration.text}")
     return problems
@@ -388,7 +380,7 @@ class Repository:
             # 0.x: there only until 1.0.0 has its own.
             if number(version)[0] in (major, 0):
                 old = read_dumps(self.baseline(version))
-                found = compare(old[0], new[0]) + compare_common(old[1], new[1], old[0])
+                found = compare(old[0], new[0]) + compare_common(old[1], new[1])
                 problems += [f"{version}: {p}" for p in found]
         return problems
 

@@ -61,7 +61,7 @@ HIDDEN = OLD_CONSTRUCTOR.replace("public fun", "public synthetic fun")
 
 
 K = "io.github.johnnycube.taloskmp."
-# What the iOS targets share with CLIENT, as the klib dump has it, and a class of their own.
+# What the iOS targets share with CLIENT, as the klib dump has it.
 KLIB = f"""\
 // Klib ABI Dump
 // Library unique name: <x>
@@ -86,18 +86,9 @@ abstract fun interface {K}client/Check {{ // {K}client/Check|null[0]
     abstract fun allows(kotlin/Int): kotlin/Boolean // {K}client/Check.allows|allows(kotlin.Int){{}}[0]
 }}
 
-final class {K}client/OnlyOnIos {{ // {K}client/OnlyOnIos|null[0]
-    final fun a(): kotlin/Int // {K}client/OnlyOnIos.a|a(){{}}[0]
-}}
-
 final fun ({K}client/TalosClient).{K}client/writer(): kotlin/Any // {K}client/writer|writer@{K}client.TalosClient(){{}}[0]
-final fun {K}client/onlyOnIos(): kotlin/Any // {K}client/onlyOnIos|onlyOnIos(){{}}[0]
+final fun {K}client/take(kotlin/UInt): kotlin/Any // {K}client/take|take(kotlin.UInt){{}}[0]
 """
-JVM_OF_KLIB = "".join(
-    f"public final class {P}client/{name} {{\n{members}}}\n\n"
-    for name, members in (("Disk", ""), ("TalosClient", ""), ("TalosClient$Companion", ""), ("Check", ""),
-                          ("WriterKt", "\tpublic static final fun writer ()V\n"))
-)
 
 
 class CommonCodeTest(unittest.TestCase):
@@ -108,7 +99,7 @@ class CommonCodeTest(unittest.TestCase):
         for before, after in edits:
             self.assertEqual(1, klib.count(before), before)
             klib = klib.replace(before, after)
-        return api.compare_common({"c": api.parse_klib(KLIB, "k")}, {"c": api.parse_klib(klib, "k")}, {"c": api.parse(JVM_OF_KLIB, "j")})
+        return api.compare_common({"c": api.parse_klib(KLIB, "k")}, {"c": api.parse_klib(klib, "k")})
 
     def refused(self, expected, *edits):
         problems = self.problems(*edits)
@@ -142,9 +133,19 @@ class CommonCodeTest(unittest.TestCase):
         constructor = KLIB[KLIB.index("    constructor"):KLIB.index("    final val names")]
         self.refused("<init>: gone", (constructor, ""))
 
-    def test_what_the_jvm_does_not_have_is_no_promise(self):
-        self.assertEqual([], self.problems(("final fun a(): kotlin/Int", "final fun a(): kotlin/Long"), ("onlyOnIos(): kotlin/Any", "onlyOnIos(): kotlin/Int")))
+    def test_nothing_is_skipped_for_its_name_on_the_jvm(self):
+        # `take-s-VKNKU` there for the unsigned parameter, and any file name for the functions: @file:JvmName.
+        self.refused("client/take: now fun", ("take(kotlin/UInt): kotlin/Any", "take(kotlin/UInt): kotlin/Int"))
         self.refused("client/writer: now", ("writer(): kotlin/Any", "writer(): kotlin/Int"))
+        self.refused("client/take: gone", (f"final fun {K}client/take(kotlin/UInt): kotlin/Any // {K}client/take|take(kotlin.UInt){{}}[0]\n", ""))
+
+    def test_a_property_may_get_a_setter_and_not_lose_it(self):
+        setter = f"        final fun <set-names>(kotlin.collections/List<kotlin/String>) // {K}client/Disk.names.<set-names>|<set-names>(){{}}[0]\n"
+        self.assertEqual([], self.problems(("final val names", "final var names"), ("    final fun each", setter + "    final fun each")))
+        with_setter = KLIB.replace("final val names", "final var names")
+        problems = api.compare_common({"c": api.parse_klib(with_setter, "k")}, {"c": api.parse_klib(KLIB, "k")})
+        self.assertEqual(1, len(problems), problems)
+        self.assertIn("Disk.names: now val names", problems[0])
 
     def test_a_line_that_is_no_dump_is_an_error(self):
         with self.assertRaises(api.BaselineError):
