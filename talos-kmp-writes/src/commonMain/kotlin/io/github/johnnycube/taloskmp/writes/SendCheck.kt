@@ -20,10 +20,10 @@ package io.github.johnnycube.taloskmp.writes
  * There is no grace: a check that turns false between two endpoint attempts stops the write, also when it was true for
  * the first one.
  *
- * The contract of a check, the same in kube-kmp and talos-kmp: it may be asked more than once per attempt, and from
- * any thread, so it must be idempotent (the same answer for the same state, whatever it was asked before), free of
- * side effects (it does not count, log as an action or consume anything when asked), and thread-safe. A write is
- * sent only if every asking of its attempt said yes. (talos-kmp's own client asks once per attempt, on the write's
+ * The contract of a check: it may be asked more than once per attempt, and from any thread, so it must be idempotent
+ * (the same answer for the same state, whatever it was asked before), free of side effects (it does not count, log as
+ * an action or consume anything when asked), and thread-safe. A write is
+ * sent only if every asking of its attempt said yes. (The library's own client asks once per attempt, on the write's
  * coroutine; a check must not rely on that.)
  *
  * It runs synchronously, so it must be quick and must not block. It is not `suspend` on purpose: a check answers yes

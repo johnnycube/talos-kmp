@@ -1,0 +1,247 @@
+# Contributing to talos-kmp
+
+talos-kmp is a pure Kotlin Multiplatform client for the Talos API (apid, gRPC over HTTP/2 with mutual TLS), under the
+Apache License 2.0. This file says how to build and test it, how to send a change, and which rules the code follows. The
+[README](README.md) says what the library does, [docs/ROADMAP.md](docs/ROADMAP.md) what is planned and what is not.
+
+Never put a talosconfig, a key or a log with your own addresses into an issue, a pull request or a test. Report a
+vulnerability privately, see [SECURITY.md](SECURITY.md).
+
+## Sending a change
+
+1. For anything larger than a small fix, open an issue first. Some things are left out on purpose (see "Writes and trust"
+   and the roadmap), and it is better to know before the work is done.
+2. Fork the repository and make a branch from `main`. One subject per pull request.
+3. Write the test first. A bug fix starts with a test that fails without it.
+4. Run `./gradlew build`. It must pass; CI runs the same.
+5. A change of the public API needs more, see "The public API". A change that a user of the library notices gets a line in
+   `docs/releases/unreleased.md`, and the README and the KDoc say the same as the code.
+6. Keep commits small and coherent, with a plain message in the imperative ("Refuse a connect timeout that is not below
+   the call timeout") and the reason in its body when the change does not show it.
+7. Open the pull request against `main` and say what you ran, and what you did not.
+
+What you send is under the Apache License 2.0 like the rest, as section 5 of the [license](LICENSE) says.
+
+## Building and testing
+
+You need Linux on x86-64, JDK 27 (the version CI uses) and `python3`. The Gradle wrapper fetches the rest, the Kotlin/Native
+compiler for the iOS targets included. Other systems are not set up: the sums of the dependency verification have the
+Linux compiler only.
+
+```
+./gradlew build                      # JVM tests, iOS klib compilation, checkKotlinAbi, ktlintCheck and the checks below
+./gradlew :talos-kmp-client:jvmTest  # the tests of the client alone
+./gradlew ktlintFormat               # fixes what ktlint can fix
+./gradlew updateKotlinAbi            # after a deliberate change of the public API, see "The public API"
+./gradlew :consumer-check:test       # compiles a write without talos-kmp-writes and without the opt-in: both must fail;
+                                     # the README's Kotlin examples and PublicApi.kt, which must compile
+./gradlew checkCompatibilityDoc      # docs/COMPATIBILITY.md shows compatibility/versions.json
+./gradlew checkCompatibilityMatrix testCompatibilityScripts   # the generated matrix, and the scripts' own tests
+```
+
+`build` runs all of these but the two that write files. Once the dependencies are there, no test of
+`build` needs the internet, a cluster or a key of yours.
+
+The client is tested against `FakeApid` (`talos-kmp-client/src/apidTestSupport`, shared with the tests of
+`talos-kmp-testing`, not published): a real HTTP/2 TLS server with an Ed25519 CA, as Talos up to 1.14 makes it, or an ECDSA
+P-384 one, as 1.15 does (`TestPki(p384 = true)`). `TestPki` makes every key and certificate when the test runs. No key is
+ever committed, not even one for a test.
+
+Addresses in tests and examples come from the documentation ranges (`192.0.2.0/24`, `example.org`), or from
+`192.168.10.0/24` where a private address is what is tested. Never use those of a real network.
+
+### Live tests
+
+Two tests run against a real Talos. `build` and CI skip them, because the variable that turns each on is not set.
+
+```
+# Every call against every node of a cluster. Use a throwaway cluster in docker, see docs/COMPATIBILITY.md
+TALOS_KMP_IT_TALOSCONFIG=/path/to/talosconfig ./gradlew --no-build-cache :talos-kmp-client:jvmTest --rerun --tests '*LiveTalosTest*'
+
+# A real reboot and shutdown of one throwaway virtual machine that the script makes in QEMU
+python3 compatibility/talos_vm.py create DIR
+TALOS_KMP_IT_VM=DIR ./gradlew --no-build-cache :talos-kmp-client:jvmTest --rerun --tests '*LiveVmWriteTest'
+python3 compatibility/talos_vm.py destroy DIR
+```
+
+A live test gets a writer from `LiveWriters` alone, behind a guard: `LiveWriteGuard` lets writes through only where every
+node runs in docker, where Talos refuses them; `VmWriteGuard` only to the one virtual machine made for the run.
+`LiveWriteSourceTest` lists the test sources that may name a client, a talosconfig or a writer: a new one joins a list
+there, with a reason. Never loosen a guard to make a test pass.
+
+### Dependencies
+
+Every dependency is checked against the sums in `gradle/verification-metadata.xml`. After a change of a version in
+`gradle/libs.versions.toml`, of a plugin or of Kotlin, write the sums again on Linux with empty caches, and review the
+diff before you commit it. A warm Gradle home skips some files that a fresh CI runner downloads and verifies.
+
+```
+tmp=$(mktemp -d)
+GRADLE_USER_HOME=$tmp/gradle KONAN_DATA_DIR=$tmp/konan ./gradlew --no-daemon \
+  --write-verification-metadata sha256 help build compileTestKotlinIosSimulatorArm64 compileTestKotlinIosArm64
+rm -rf "$tmp"
+```
+
+The command adds entries and keeps the old ones. To drop entries that are no longer used, empty `<components>` first (keep
+`<configuration>`), then run it. When a build fails the verification, Gradle writes what it found to
+`build/reports/dependency-verification/`. Never add an entry without knowing why the file changed.
+
+After an update of OkHttp look at the names of its threads again, see "Network and TLS".
+
+### Compatibility runs
+
+`.github/workflows/compatibility.yml` runs `LiveTalosTest` against a docker cluster of each supported Talos minor: weekly,
+on pushes to `main` that change the library, and by hand. Not on pull requests.
+
+- `compatibility/versions.json` is the single source of the minors, of the `talosctl` of each release with its SHA-256 and
+  of the digests of the Talos images (the Kubernetes component images inside the nodes come by tag).
+  `checkCompatibilityDoc` fails when `docs/COMPATIBILITY.md` shows something else.
+- The file also names `closed` minors (they left the window and stay a column of the matrix) and a `preview` (a minor with
+  prereleases only: the workflow does not run it, and it is never "tested").
+- The matrix in `docs/COMPATIBILITY.md` is generated from the result files in `docs/compatibility/<version>/`. After a
+  release's results are committed, `python3 compatibility/matrix.py` rewrites it. Never edit the table or a result file by
+  hand.
+- Results of commits after the last release go to `docs/compatibility/next/`, one file per run; a release removes them.
+- The steps to move the window to a new Talos minor are in `docs/COMPATIBILITY.md`, "Moving the window".
+
+### Workflows
+
+Actions are pinned by commit, with the version in a comment, the same pins in every workflow. A job gets `contents: read`
+and no secret. Run `actionlint` and `zizmor` on a workflow you change.
+
+## Modules
+
+The README lists the [modules](README.md#modules) and what is in each. What a change has to respect:
+
+- `talos-kmp-config`, `-writes`, `-client` and `-testing` are in explicit API mode. Every public declaration is deliberate
+  and documented.
+- `talos-kmp-protocol` is generated and has no explicit API mode, but its ABI is checked too. It is published because the
+  client needs it, and it is outside the promise of 1.x.
+- Protocol types come only from Wire's code generation of the vendored protos. For a new call add a root in
+  `talos-kmp-protocol/build.gradle.kts`; never write a Talos message by hand. The COSI `State` subset is the one exception,
+  because its upstream has no license: it is written against the field numbers of `cosi-project/runtime`.
+- `talos-kmp-writes` depends on the standard library alone, and stays an `implementation` dependency of the client.
+- `consumer-check` is not published. It proves with the compiler what a user of the library can and cannot do.
+- iOS is compiled and not published in 1.0: no iOS artifact in any publication.
+
+## The public API
+
+The rules a user can rely on are in the README, ["What 1.x will keep"](README.md#what-1x-will-keep). For a change they mean:
+
+- Run `./gradlew updateKotlinAbi` and commit the dumps in `<module>/api/`. For the client update `api/public-api.txt` too:
+  it classifies every public entry, and `ClientWritesApiTest` ties it to the dumps and writes what it expects to
+  `build/public-api/`.
+- `consumer-check`'s `PublicApi.kt` uses every public declaration with named arguments, and `PositionalCallsTest` calls by
+  position what has neighbouring parameters of one type. Add new declarations there; `PublicApiTest` finds one that either
+  misses. From 1.0 on a line of them is never changed or removed. The opt-in to the writes stands on a class or a function
+  there, never on the file.
+- Every change that breaks a caller gets a row in the migration table of `docs/releases/unreleased.md`.
+- No public data class: a model is a plain class with `equals`, `hashCode` and `toString`. A new property goes last, with a
+  default, and into all three (`PublicModelsTest`).
+- A setting is a property of `TalosClientConfig`, never a parameter of `create`. What holds between two settings is checked
+  in `complete()`, once the block has run.
+- `TalosClient`, `TalosWriterProvider` and `TalosWriter` are implemented here only (`TalosClientImplementation`,
+  `TalosWriterImplementation`). A new member of `TalosClient` goes into `FakeTalosClient` too, where it throws.
+- The direct kinds of `TalosException` are fixed (`ClientClosedTest`). A new failure is a subtype of one of them.
+- No public `const val` for a value that may change: callers compile it in.
+- `GrpcTalosClient` and `TalosTransport` are internal and stay so. `TalosClients` is the only way to a client, and no type of
+  Wire or OkHttp is in the API.
+
+## Writes and trust
+
+A write changes a machine, and trust decides which machine answers. A change to either needs an issue and a decision
+before the code, a test for every rule it touches, and a description in the pull request of what can now be sent, to
+whom, and what happens when it fails. Expect a slower review than for anything else.
+
+What there is:
+
+- The writes are reboot and shutdown. Reset, machine configuration and etcd operations are out. `upgrade` comes after 1.0,
+  the way Talos 1.18 wants it; `docs/ROADMAP.md` names the last commit with the old one.
+- A write gets its own method on `TalosWriter` in `talos-kmp-writes`, never a generic "call anything", and is reached only
+  through `client.writer(check)`. `TalosClient` is read-only: nothing else in the client's public API writes. `writer` has
+  no default check.
+
+The fence around them:
+
+- **At compile time.** A JVM or Android module that does not declare `talos-kmp-writes` cannot name the writer;
+  `consumer-check` proves it. Kotlin/Native and shared metadata compilations see the artifact transitively through the
+  client's `commonMain` `implementation` dependency, so there the opt-in is the fence. Say so wherever the fence is
+  described.
+- **In the ABI.** `ReadEntriesTest` calls every entry that `api/public-api.txt` lists as READ, overloads included, against
+  `READ_PATHS`, the allow-list of apid's read methods. A new read method goes into `READ_PATHS`, which the test holds to
+  what the reads use. An entry that returns a writer is classified GATED and is named `writer`: users of the library look
+  for writes in their bytecode by that name.
+- **In the source** (`ClientWritesApiTest`). In the main code only `GrpcTalosClient.newWriter` opts in to `TalosWriteApi`.
+  Its inner class `Writer` carries the marker, so building one anywhere else does not compile without an opt-in, and
+  nothing suppresses an opt-in error. The write methods, their messages, their paths and the write gate appear only in the
+  `Writer`, in `write`, in the two method declarations and in the gate's own declarations. `GrpcMethod` in any form,
+  `newCall`, `newStreamingCall` and `newWebSocket` stay at the sites the test lists. No `typealias` of a Wire type. Nothing
+  calls `runBlocking`.
+- **At run time** (`PathGuardTest`), because text rules miss what is built at run time. The transports of `TalosClients`
+  refuse every path but `READ_PATHS`, any query or fragment, and the two writes without the write gate that only `write`
+  attaches. A refusal is a `TalosFenceRefusedException` (an `IllegalStateException`, not a `TalosException`): a fault of the
+  library, with nothing sent, never moved on to another endpoint and never retried.
+
+How a write behaves:
+
+- The `SendCheck` is asked right before every endpoint attempt. A refusal, or a check that throws an `Exception`, is
+  `TalosException.NotSent`, with nothing sent and no further endpoint tried. An `Error` from it is not caught.
+- A check may be asked more than once per attempt and from any thread, so it is idempotent, free of side effects and
+  thread-safe. `TalosWriterContract` in `talos-kmp-testing` holds the client's writer and the one of `FakeTalosClient` to the
+  same cases: a rule of the writer gets its case there.
+- Every write runs on `TalosTransport.streams`, which must never queue a call: a write must not wait behind reads after its
+  check said yes.
+- A write is sent at most once. It moves on to another endpoint only when its request did not leave, and nothing retries
+  it. An outcome the client cannot know is `TalosException.UnknownOutcome`, never a success or a failure.
+- A closed client is `ClientClosed` before an attempt, and for a write under way `UnknownOutcome` with a `ClientClosed` as its
+  cause.
+
+Trust:
+
+- `OutgoingWrite.trust` comes from the TLS setup `TalosClients` builds (`TalosTls.trust`), never from the caller: the
+  SHA-256 of the DER of each certificate of the CA PEM, in order. Apps compare these values with stored ones, so neither
+  what is hashed nor the names (`ConnectionTrust`, `TrustKind`, `kind`, `caCertificatesSha256`) change.
+- No client of `TalosClients` reports `TrustKind.UNKNOWN`; `FakeTalosClient` does when told to. A new kind goes last, because
+  compiled `when`s depend on the ordinals.
+- Trust only the CA of the talosconfig's context. Never add a path that trusts everything or skips the host name.
+
+## Network and TLS
+
+- Every call targets one node by the `node` metadata. No `nodes` fan-out: it hides which node failed.
+- Failover only on an unreachable endpoint. A gRPC status is the answer.
+- Whatever `close` refuses or cuts short is `TalosException.ClientClosed`: check `closed` before a failure is reported as the
+  network's.
+- Log streams are read at the node's pace into a bounded buffer that drops its oldest lines: a collector must never stall
+  an HTTP/2 stream, whose flow-control window is the connection's. No reconnecting in the library, and no deadline on a
+  followed stream.
+- HTTP/2 keepalive pings never more often than every five minutes (they are six apart): apid resets a connection that
+  pings a quiet stream more often.
+- TLS is Bouncy Castle's JSSE on every JVM. Bouncy Castle parses the certificates; private keys stay with their provider.
+- The host name check is OkHttp's own (`TalosTls.HOSTNAME_VERIFIER`). It throws for a name the certificate lacks, so that the
+  client reports `TalosException.ServerNameMismatch` by type, with the certificate's names. It is a mismatch only before the
+  request was written, and only when no other TLS or certificate failure is in the same attempt (`TalosTls.hostNotNamed`): a
+  trust failure is never hidden behind it. `HostnameCheckTest` holds DNS names, wildcards and addresses to OkHttp's rules.
+- When no endpoint answers, `TlsVersionUnsupported` is reported first, then `ServerNameMismatch`, then the last failure.
+- Clients follow the system proxy, HTTP or SOCKS (OkHttp's default `ProxySelector`), deliberately, as `talosctl` follows
+  `HTTPS_PROXY`; `SystemProxyTest` holds it. Say so wherever the library's use of the network is described.
+- `TalosEndpoint.parse` follows `talosctl`: a URL without a port, `https://host`, is dialled at 443, every other form as
+  written or at 50000. `writtenAsUrl` tells a URL endpoint, and is not part of `equals`.
+- talos-kmp signs in with a client certificate alone. Omni (SideroV1, web PKI) comes after 1.0 or never.
+
+## Secrets
+
+- No key material in `toString`, exception messages or logs. The parser errors of a talosconfig never quote the input.
+- Of a context's `auth` only the keys are kept (`TalosContext.signIn`). The SideroV1 identity and a basic user name or
+  password are never kept or shown.
+- No thread keeps an endpoint's host in its name (`ThreadNames`, `ThreadNamesTest`). An OkHttp thread that runs none of our
+  code cannot be renamed, and the README says which one that is.
+
+## Style
+
+- ktlint checks the code, with the rules in `.editorconfig`: lines of at most 140 characters, trailing commas allowed.
+- Answers are decoded, sorted and converted on `Dispatchers.Default` (`GrpcTalosClient.offCaller`), never on the caller's
+  dispatcher (`CallerThreadTest`).
+- Never swallow a `CancellationException`; `TalosException` refuses one as its cause.
+- Comments and documents are plain, short English. They say why, and name the test that holds a rule. They name no issue or
+  task of another project: give the reason instead.
+- A document says what is true today. What was not tried is called not tried.

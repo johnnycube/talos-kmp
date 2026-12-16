@@ -62,7 +62,7 @@ class PathGuardTest {
 
     @Test
     fun aWriteBuiltAtRunTimeIsRefusedOnBothClientsOfATransport() = runBlocking<Unit> {
-        // The review's FV: the Reboot path built at run time, under a method of another name, over the raw transport.
+        // The Reboot path built at run time, under a method of another name, over the raw transport.
         val method = GrpcMethod("/machine.MachineService/" + "toobeR".reversed(), RebootRequest.ADAPTER, RebootResponse.ADAPTER)
         client().use { client ->
             val transport = client.transports().single()
@@ -83,7 +83,7 @@ class PathGuardTest {
 
     @Test
     fun everyOtherSpellingOfAPathIsRefused() = runBlocking<Unit> {
-        // The review's GA: what a path can carry besides a read method. A query or a fragment is refused whatever the
+        // What a path can carry besides a read method. A query or a fragment is refused whatever the
         // path before it, so nothing rides behind a read method.
         val spellings = listOf(
             "/machine.MachineService/Version?/Reboot",

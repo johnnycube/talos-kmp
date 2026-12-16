@@ -11,9 +11,9 @@ import kotlin.test.fail
  * code (JVM, and the klib of the iOS targets). talos-kmp filters nothing out of its dumps, so they show every public
  * declaration.
  *
- * One session for reads and writes (the owner's decision Q94 of 9 December 2026): a writer is a view of a connected
- * client, never a second connection or login. This artifact can only keep that true if it offers no other way to a
- * writer. So:
+ * One session for reads and writes: a writer is a view of a connected client, never a second connection or login, so a
+ * write needs no further credential and goes to no other cluster than the reads. This artifact can only keep that true if
+ * it offers no other way to a writer. So:
  * - it declares the two markers, `SendCheck`, `OutgoingWrite`, `WriteAction`, `ConnectionTrust`, `TrustKind`, `TalosWriter`,
  *   `RebootMode` and `WriteAccepted`, and nothing else, also at top level;
  * - no declaration names a type of the client, the transport, TLS or the talosconfig: nothing here takes an endpoint,
@@ -26,7 +26,7 @@ import kotlin.test.fail
  * - `OutgoingWrite` holds only strings, flags, numbers, enums and its `ConnectionTrust`, which holds an enum and a
  *   read-only list of strings: nothing a check could change.
  *
- * A change that breaks one of these is a change of the design (M4-5, section 5.2), not of this test.
+ * A change that breaks one of these is a change of the design, not of this test: decide it first, see CONTRIBUTING.md, "Writes and trust".
  */
 class WritesArtifactTest {
     private val dir = File(System.getProperty("taloskmp.writes.apiDir") ?: fail("taloskmp.writes.apiDir is not set"))
@@ -213,7 +213,7 @@ class WritesArtifactTest {
         val nullable = "\tpublic final fun maybe ()L$WRITES/TalosWriter;"
         assertEquals(listOf(nullable), writerMakers(jvm + nullable, klib))
 
-        // A credential overload inside the writer (the kube-kmp re-review's t6), on the JVM and in the klib.
+        // A credential overload inside the writer, on the JVM and in the klib.
         val header = "public abstract interface class $WRITES/TalosWriter {"
         val overload = "\tpublic abstract fun reboot " +
             "(Ljava/lang/String;Ljava/lang/String;ILkotlin/coroutines/Continuation;)Ljava/lang/Object;"
@@ -223,7 +223,7 @@ class WritesArtifactTest {
         val klibPlanted = writerLines(jvm, plant(klib, "abstract interface ${WRITES.dots()}/TalosWriter {", klibOverload))
         assertTrue(klibOverload.trim() in klibPlanted, "the overload is seen in the klib")
 
-        // A way to a session on a value type (the review's D3).
+        // A way to a session on a value type.
         val open = "\tpublic final fun open (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/Object;"
         val withOpen = plant(jvm, "public final class $WRITES/WriteAction : java/lang/Enum {", open)
         assertTrue("open" in jvmMembers("$WRITES/WriteAction", withOpen), "the member is seen")

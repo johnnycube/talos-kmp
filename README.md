@@ -161,7 +161,7 @@ only: there a module that does not declare it cannot name the writer, so it cann
 and the shared metadata compilations (`commonMain`, `iosMain` and other intermediate source sets) see
 `talos-kmp-writes` transitively through the client's `commonMain` `implementation` dependency, so there a module can
 name `TalosWriter` without declaring the artifact, and only the opt-in marker stands. Keep a module that must stay
-read-only a JVM or Android module (poctos's read-only modules are), and look for writes with a check of the JVM
+read-only a JVM or Android module, and look for writes with a check of the JVM
 bytecode: any public entry of the client that returns a writer is named `writer`, today and in later versions
 (`api/public-api.txt` classifies each as `GATED`), so such a check finds it by that name.
 
@@ -183,21 +183,18 @@ check is asked.
   write never waits behind other calls after its check said yes. What is left, when the attempt needs a new
   connection: the DNS lookup of a host name (bounded only by the call timeout), a connect per resolved address and
   the TLS handshake. There is no default: `writer(SendCheck.Always)` allows every attempt, and says so. A check may be
-  asked more than once per attempt and from any thread (talos-kmp asks once, kube-kmp twice, and a fake may differ),
+  asked more than once per attempt and from any thread (the client asks once today, and a fake may differ),
   so it must be idempotent, free of side effects and thread-safe; a write is sent only if every asking said yes.
 - **The trust.** `OutgoingWrite.trust`, a `ConnectionTrust`, says which certificates the connection of the attempt
   accepts from the node, from the client's own TLS setup and never from the caller: a check can bind a write to the
   CA the user confirmed for the cluster. For a client of `TalosClients` its `kind` is `TrustKind.CUSTOM_CA` and
   `caCertificatesSha256` holds the SHA-256 of the DER encoding of each certificate of the CA PEM, in the PEM's order,
   as 64 lowercase hex digits (what `openssl x509 -noout -fingerprint -sha256` prints per certificate, without the
-  colons). The first entry is the fingerprint poctos stores when it imports a talosconfig. `TrustKind.UNKNOWN` is for a
+  colons). `TrustKind.UNKNOWN` is for a
   client that has no TLS setup to describe, a fake for example. Every certificate of the CA PEM is a trust anchor, so for a PEM with more than one
   certificate the first fingerprint alone does not say what the client trusts: a check compares the whole list with
   what was confirmed, and an app that stores only the first fingerprint either stores them all or refuses such a PEM.
-  kube-kmp's `OutgoingWrite.trust` has the same type with the same property names, but the kinds only partly
-  overlap: `CUSTOM_CA` is in both; `UNKNOWN` is talos-kmp's only up to kube-kmp 0.3.0 (kube-kmp 0.3.1 adds it, for
-  an engine it did not build); `SYSTEM_ROOTS`, `INSECURE_SKIP_VERIFY`, `PLAIN_HTTP` and CA pins are kube-kmp's only.
-  A check written for both libraries compares values, not a `when` over one library's kinds.
+  There is no kind for system roots, for no verification, for plain HTTP or for CA pins: the library uses none of them.
 
   ```kotlin
   val writer = talos.writer { write ->
@@ -376,15 +373,15 @@ The connections close within moments, each with a TLS close_notify. Bouncy
 Castle's JSSE logs through `java.util.logging` (on Android to logcat); on the JVM a client that is closed leaves
 nothing there, and neither does a connection the keepalive gives up. Two cases may still log a warning: a handshake
 that is still running when the client is closed, and a connection that has not closed itself two seconds after the
-close and is then closed outright. On Android this is not checked here; the check on a device belongs to poctos
-(the maintainer's task list, P2-1).
+close and is then closed outright. On Android this is not checked here: check it in your app, on a device.
 
 ## Status
 
 Version 0.5.0 (tag `v0.5.0`), not published to a Maven repository: consume it as an included build. Its API is the one
 meant for 1.0, but until then any 0.x release may still change it; `api/` in each module records it. Tested against Talos
 1.12 to 1.14, see [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md); the run of 0.5.0 was made on a development machine, not
-on GitHub.
+on GitHub. To use it, check out the tag next to your project and add `includeBuild("../talos-kmp")` to your
+`settings.gradle.kts`.
 
 0.5.0 breaks callers of 0.4: [docs/releases/v0.5.0.md](docs/releases/v0.5.0.md) has a migration table with every change.
 
@@ -406,11 +403,11 @@ on GitHub.
   nothing was sent): a write ends with `UnknownOutcome` and moves on to no other endpoint, a read with `Unavailable`.
 - The compatibility matrix is generated from committed result files and checked by `./gradlew check`.
 
-0.4.0, for poctos 0.5 (Omni and proxy endpoints), notes in [docs/releases/v0.4.0.md](docs/releases/v0.4.0.md):
+0.4.0 (Omni contexts and proxy endpoints), notes in [docs/releases/v0.4.0.md](docs/releases/v0.4.0.md):
 
 - `TalosContext.signIn` (`TalosSignIn`: `NONE`, `SIDERO_V1`, `BASIC`, `OTHER`) and `TalosContext.cluster`, read from
   a context's `auth` keys and `cluster`; no identity, user name or password is kept or shown.
-- An endpoint written as `https://host` is dialled at 443, as `talosctl` dials it (owner, Q145); before, at 50000.
+- An endpoint written as `https://host` is dialled at 443, as `talosctl` dials it; before, at 50000.
   `https://host:port` and every endpoint without the scheme are dialled as before. `TalosEndpoint.writtenAsUrl` says
   that an endpoint was written as a URL.
 - `TalosException.ServerNameMismatch` (`endpoint`, `certificateNames`), a kind of `Unavailable`, for a certificate
@@ -451,20 +448,24 @@ Tested:
   nothing in the log, when `TALOS_KMP_IT_TALOSCONFIG` names a talosconfig; reported as skipped otherwise, so the
   build skips it. The workflow `compatibility.yml` runs it against a docker cluster of each of the three newest Talos
   minors, weekly and on changes to `main`; `docs/COMPATIBILITY.md` says where to see the latest result. For 0.2.0
-  (on GitHub) and for 0.4.1, 0.4.2 and 0.5.0 (on a development machine, GitHub Actions not running) every test passed on
+  (on GitHub) and for 0.4.1, 0.4.2 and 0.5.0 (on a development machine) every test passed on
   Talos 1.12, 1.13 and 1.14; the result files are in `docs/compatibility/<version>/`. With the code of 0.5.0 it also
   passed on v1.15.0-rc.0, a prerelease: a preview of 1.15, which is not supported yet (`docs/COMPATIBILITY.md`, note 11).
 - iOS: compiled only, and not published in 1.0. There is no iOS transport yet (Wire's gRPC client has no HTTP/2 engine
   there), so nothing can build a client there.
 
 Not there yet: signing in other than with a client certificate (Omni's SideroV1 keys, `basic`; Omni after 1.0 or
-never, by the owner's decision), other writes (reset, apply-config, etcd operations; not planned), upgrades (after 1.0), the
+never), other writes (reset, apply-config, etcd operations; not planned), upgrades (after 1.0), the
 event stream, watching resources (`talosctl get
 --watch`), resource aliases and default namespaces, the logs of Kubernetes containers and listing them, `nodes`
 fan-out in one call.
 
 What 1.0 needs is in [docs/ROADMAP.md](docs/ROADMAP.md). Which Talos versions each release was tested against is in
 [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md).
+
+## Contributing
+
+[CONTRIBUTING.md](CONTRIBUTING.md) says how to build and test the library, how to send a change and which rules it follows.
 
 ## Security
 

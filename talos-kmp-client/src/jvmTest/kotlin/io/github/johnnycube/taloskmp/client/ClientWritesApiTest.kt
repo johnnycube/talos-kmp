@@ -100,7 +100,7 @@ class ClientWritesApiTest {
                 sources + ("GrpcTalosClient.kt" to client.substring(0, at) + code + "\n" + client.substring(at)),
             ).isNotEmpty()
         }
-        // The review's SUP: a blocking function that writes through a client of its own, its opt-in error suppressed.
+        // A blocking function that writes through a client of its own, its opt-in error suppressed.
         val sup = """
             package io.github.johnnycube.taloskmp.client
             import kotlinx.coroutines.runBlocking
@@ -125,7 +125,7 @@ class ClientWritesApiTest {
             )
         }
         assertTrue(caught("Quiet.kt", "@file:Suppress(\"OPT_IN_USAGE_ERROR\")\npackage io.github.johnnycube.taloskmp.client"))
-        // The review's OV: a read overload of GrpcTalosClient that sends Reboot over the raw transport.
+        // A read overload of GrpcTalosClient that sends Reboot over the raw transport.
         assertTrue(
             caughtInClient(
                 "    public suspend fun version(node: String?, fresh: Boolean): String {\n        transports.first().streams.newCall(REBOOT)\n        return \"\"\n    }",
@@ -138,7 +138,7 @@ class ClientWritesApiTest {
         )
         assertTrue(caughtInClient("    private fun request() = ShutdownRequest(force = true)"))
         assertTrue(caughtInClient("    private val path = \"/machine.MachineService/Up\" + \"grade\""))
-        // The review's FV: a Wire alias, a path built at run time and a raw newCall, in a file of their own, and a read
+        // A Wire alias, a path built at run time and a raw newCall, in a file of their own, and a read
         // overload that uses them. Each part on its own is caught.
         val fv = """
             package io.github.johnnycube.taloskmp.client
@@ -166,7 +166,7 @@ class ClientWritesApiTest {
         // FV's logIds(node, fresh) overload names nothing these rules know: ReadEntriesTest finds it as a READ entry
         // without a call, and its Reboot is refused at run time (PathGuardTest).
         assertTrue(caughtInClient("    private fun gate() = WRITE_GATE"), "the write gate outside write")
-        // The review's WV: a read overload that builds the Writer itself and writes through write and its gate.
+        // A read overload that builds the Writer itself and writes through write and its gate.
         assertTrue(
             caughtInClient(
                 "    public suspend fun logIds(node: String?, fresh: Boolean): List<String> {\n" +
@@ -290,7 +290,7 @@ class ClientWritesApiTest {
             assertEquals(1, violations(jvm, plant(klib, KLIB_READS, line)).size, line)
         }
 
-        // A write that looks like a read (the review's T17): it is READ, and must be listed as one.
+        // A write that looks like a read: it is READ, and must be listed as one.
         val t17 = "\tpublic static final fun restartService (L$CLIENT/TalosClient;Ljava/lang/String;" +
             "Lkotlin/coroutines/Continuation;)Ljava/lang/Object;"
         val withT17 = jvm + "public final class $CLIENT/RestartKt {" + t17 + "}"

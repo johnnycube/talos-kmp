@@ -49,7 +49,7 @@ abstract class TalosWriterContract {
 
     /**
      * A check that records what it is asked and answers with [answer]. A writer may ask more than once per attempt
-     * (kube-kmp asks twice), so the contract looks at the attempts asked, each once: [attempts], [endpoints], [seen].
+     * ([SendCheck] allows it), so the contract looks at the attempts asked, each once: [attempts], [endpoints], [seen].
      */
     private class Recording(private val answer: (OutgoingWrite) -> Boolean = { true }) : SendCheck {
         val asked = CopyOnWriteArrayList<OutgoingWrite>()

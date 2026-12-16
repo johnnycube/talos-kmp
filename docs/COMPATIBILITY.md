@@ -37,8 +37,8 @@ cells: 0.2.0 from a run of the test matrix on GitHub (3), the others from runs o
 each with its result files committed. The other released versions have no recorded run: the cells of 0.1.0 and 0.1.1
 keep the wording they had, and the rows of 0.3.0, 0.3.1 and 0.4.0 say "expected (8)".
 
-The three numbered columns are the three newest Talos minors: the window talos-kmp tests, decided by the owner on 7
-December 2026. A minor that leaves the window keeps its column, closed, so the rows of the versions tested on it keep
+The three numbered columns are the three newest Talos minors: the window talos-kmp tests (see
+"Support policy"). A minor that leaves the window keeps its column, closed, so the rows of the versions tested on it keep
 their results (see "Moving the window"). Older versions are outside the tested range; nothing is promised for them.
 1.14 is the newest minor released (release tags of the upstream repository, 15 December 2026); the vendored protocol
 files are v1.14.7. The workflow warns when a newer minor is released. 1.15 has prereleases only and is a preview, see
@@ -69,8 +69,8 @@ type below was not looked up, except for the resource types of the resource call
    that discovery lists. Commit 6dca216 records that `machineStatus` was answered `NotFound` on every node, because
    0.1.0 asked for the resource under the wrong id. Use 0.1.1.
 2. 0.1.1 on 1.14: the same test passed by hand against a throwaway docker cluster (commit 6dca216, before the tag).
-   poctos records its own gateway test on talos-kmp 0.1.1 against a throwaway docker cluster with one control plane
-   and one worker and an `os:reader` talosconfig (the maintainer's task list, P1-3).
+   An app has a record of its own test on talos-kmp 0.1.1 against a throwaway docker cluster with one control plane and
+   one worker and an `os:reader` talosconfig.
 
 Neither cell is "tested": both runs were made by hand, no log is kept, and the Talos version of those clusters was
 not recorded. That they ran on 1.14 is taken from three facts: `talosctl cluster create` starts the image of its
@@ -129,8 +129,8 @@ replaces this with a recorded version per run.
    no result files are committed. `compatibility/results.py record` judged each of these runs "tested", the runs on
    8a10f54 with a domain aside.
 
-7. 0.4.1 on 1.12, 1.13 and 1.14: **a run on the development machine, not on GitHub.** GitHub Actions does not run
-   for this repository at the moment (no minutes left, every run fails within seconds), so the steps of
+7. 0.4.1 on 1.12, 1.13 and 1.14: **a run on the development machine, not on GitHub.** GitHub Actions did not run
+   for this repository then, so the steps of
    `compatibility.yml` were followed by hand on 15 December 2026, one cluster at a time: the `talosctl` of each minor's
    release (checked against the SHA-256 of `compatibility/versions.json`), the Talos image by its digest, `talosctl
    cluster create docker` with one control plane and one worker on 10.5.0.0/24, an `os:reader` talosconfig made with
@@ -148,8 +148,7 @@ replaces this with a recorded version per run.
    summary --results docs/compatibility/0.4.1 --commit 203b8de2b5612af0a20aa897a347f18f69224a1a 1.12 1.13 1.14` prints
    the summary from them. The earlier runs by hand of (4), (5) and (6) were of older commits. The run on a development
    machine is weaker evidence than the workflow's: nobody else can reproduce its environment from a log, and the
-   result files are the only record. The first run on GitHub after minutes are available again replaces it as the gate
-   for the next release.
+   result files are the only record. A run on GitHub replaces it as the gate for a later release.
 8. 0.3.0, 0.3.1 and 0.4.0 on 1.12, 1.13 and 1.14: no recorded run of these tags. The runs by hand of (4), (5) and
    (6) were made on commits between 0.2.0 and 0.3.0 (82c037c, 8a10f54 and 2707eb6 are all in v0.3.0), and are not
    committed. 0.4.1 changes the code of
@@ -157,7 +156,7 @@ replaces this with a recorded version per run.
    does not provoke; so the run of 0.4.1 says much, but not "tested", of 0.4.0.
 9. next (`main`) is 0.5.0 plus whatever has been committed since. The recorded runs of those commits are in the table
    "Runs since the last release".
-10. 0.4.2 on 1.12, 1.13 and 1.14: **a run on the development machine, not on GitHub,** because GitHub Actions still does
+10. 0.4.2 on 1.12, 1.13 and 1.14: **a run on the development machine, not on GitHub,** because GitHub Actions still did
    not run for this repository. On 15 December 2026 the steps of `compatibility.yml` were followed by hand as for 0.4.1
    (7): one throwaway docker cluster at a time, the `talosctl` and the image of the table below, `os:reader`. The
    library commit is 07b86f0, from a worktree without uncommitted changes; the release commit after it changes the
@@ -170,7 +169,7 @@ replaces this with a recorded version per run.
    **Before the release, on the prerelease v1.15.0-rc.0 and on v1.14.8:** on the same day, with commit 65331f5, all 22
    tests passed on each with an `os:reader`, an `os:operator` and an `os:admin` talosconfig, on the development machine.
    Between 65331f5 and 0.4.2 only comments changed in the library's and the tests' code, so the run on the prerelease was
-   not repeated. It is no "tested" for 1.15, which 0.4.2 does not support. poctos's live tests ran against the same
+   not repeated. It is no "tested" for 1.15, which 0.4.2 does not support. An app's live tests ran against the same
    clusters with the library beside it and passed. Seen on v1.15.0-rc.0: TLS 1.3 with a P-384 key and
    `ecdsa_secp384r1_sha384`; every mount of a node in docker is `none`, so `nfs` and `tmpfs` were not seen live. The six
    result files left `docs/compatibility/next/` with the release, as every release does it; commit 19eb4fc has them:
@@ -260,8 +259,8 @@ Against any other cluster the three tests are skipped, also with `os:reader`: Ta
 RBAC unless it is turned on, so a reader certificate there may reboot.
 
 It runs every Monday on `main`, on every push to `main` that changes the library, its build or the test setup, and by
-hand ("Run workflow", with an optional branch, tag or commit). Not on pull requests: one run takes about 10 minutes
-on three runners at once, an estimate from the steps run by hand until the first run on GitHub. GitHub disables a
+hand ("Run workflow", with an optional branch, tag or commit). Not on pull requests: one run takes about 4 minutes
+on three runners at once (the run of 0.2.0, 7 December 2026). GitHub disables a
 scheduled workflow of a public repository after 60 days without activity in it; a push or "Enable workflow" turns
 it back on.
 
@@ -323,8 +322,7 @@ where a Talos version may be dropped.
    `docs/compatibility/<version>/`, remove `docs/compatibility/next/`, and add the new row to `rows.json` with
    `"minors": ["1.13", "1.14", "1.15"]`.
 6. `python3 compatibility/matrix.py` rewrites both tables; `./gradlew check` prints the table of pins as it should read.
-7. **Words:** the range in the README, the KDoc, `docs/ROADMAP.md`, the release notes and poctos's documents, and the
-   end of support of 1.12.
+7. **Words:** the range in the README, the KDoc, `docs/ROADMAP.md` and the release notes, and the end of support of 1.12.
 
 `compatibility/test_scripts.py` plays this move with a made-up window.
 
@@ -427,7 +425,7 @@ server is a case the test matrix has to show.
 
 ### What `talosctl` does
 
-Confirmed on 11 December 2026 for talos-kmp 0.4.0 (poctos 0.5, P2-8 and P2-11), without network access. The sources
+Confirmed on 11 December 2026 for talos-kmp 0.4.0, without network access. The sources
 at hand were `internal/app/machined/pkg/system/services/machined.go` and
 `internal/app/machined/internal/server/v1alpha1/v1alpha1_server.go` of v1.12.12, v1.13.13 and v1.14.7, copied from
 those tags on 8 December 2026 for the roles of the writes. The binaries were the `talosctl` of 1.12 and 1.13 from the
@@ -438,7 +436,7 @@ throwaway `HOME`, against nothing but local servers. (?) marks what the sources 
 | --- | --- | --- |
 | `machine.MachineService/Kubeconfig` | Needs `os:admin`, in each version. Answers only on a control plane node and calls `kubeconfig.GenerateAdmin` on every call; v1.14.7 also answers `FAILED_PRECONDITION` when the Kubernetes CA or the cluster endpoint is not configured. That `GenerateAdmin` signs a new admin client certificate on each call, and for how long (`cluster.adminKubeconfig.certLifetime`), is not confirmed: its source was not at hand (?). The library does not make this call | `machined.go`: `"/machine.MachineService/Kubeconfig": role.MakeSet(role.Admin)` on line 69 (v1.12.12), 87 (v1.13.13), 86 (v1.14.7). `v1alpha1_server.go`: `func (s *Server) Kubeconfig` on line 1241, 1260, 1262 |
 | The `auth` of a talosconfig context | Two methods, in each version: `basic` with `username` and `password`, and `siderov1` with `identity`. `talosctl config context` saved a context with `siderov1` (and an extra key), `basic` and an unknown method `other` again with `basic` and `siderov1` and their fields, and dropped the rest; `cluster` stayed. talos-kmp reads the keys only (`TalosContext.signIn`) and `cluster` | Each binary has the struct tags `yaml:"auth,omitempty"`, `yaml:"siderov1,omitempty"`, `yaml:"basic,omitempty"`, `yaml:"identity"`, `yaml:"username"`, `yaml:"password"` and `yaml:"cluster,omitempty"`. The Go file and its lines were not at hand (?) |
-| An endpoint written as a URL | `talosctl` dials `https://host` at **443**, `https://host:port` at that port, a plain `host` at 50000: with nothing listening, `talosctl -e <endpoint> version` failed with `dial tcp 127.0.0.1:443`, `127.0.0.1:50999` and `127.0.0.1:50000`, in each version. With a context that has a CA, a certificate and a key, a URL endpoint still speaks mutual TLS with the context's CA alone (v1.14.7, against `openssl s_server` at `https://127.0.0.1:50999`): the client presented its certificate and accepted a server certificate of that CA; it refused one of another CA ("certificate signed by unknown authority") and one that does not name 127.0.0.1 ("doesn't contain any IP SANs"). Since 0.4.0 talos-kmp dials the same ports (owner, Q145), with the same mutual TLS (`UrlEndpointTest`); 0.3.1 and older dialled a URL without a port at 50000. `TalosEndpoint.writtenAsUrl` tells a URL endpoint. What `talosctl` trusts for a URL endpoint of a context without a CA (an Omni context) was not tried: it would start a browser login (?) | Behaviour of the binaries. The Go source was not at hand (?) |
+| An endpoint written as a URL | `talosctl` dials `https://host` at **443**, `https://host:port` at that port, a plain `host` at 50000: with nothing listening, `talosctl -e <endpoint> version` failed with `dial tcp 127.0.0.1:443`, `127.0.0.1:50999` and `127.0.0.1:50000`, in each version. With a context that has a CA, a certificate and a key, a URL endpoint still speaks mutual TLS with the context's CA alone (v1.14.7, against `openssl s_server` at `https://127.0.0.1:50999`): the client presented its certificate and accepted a server certificate of that CA; it refused one of another CA ("certificate signed by unknown authority") and one that does not name 127.0.0.1 ("doesn't contain any IP SANs"). Since 0.4.0 talos-kmp dials the same ports, with the same mutual TLS (`UrlEndpointTest`); 0.3.1 and older dialled a URL without a port at 50000. `TalosEndpoint.writtenAsUrl` tells a URL endpoint. What `talosctl` trusts for a URL endpoint of a context without a CA (an Omni context) was not tried: it would start a browser login (?) | Behaviour of the binaries. The Go source was not at hand (?) |
 
 ## Plan
 
@@ -466,10 +464,10 @@ Built, see "The test matrix" above: `compatibility.yml` with `talosctl cluster c
 which the test checks. The same tests with `os:operator` and `os:admin` ran by hand (5, 11); the matrix does not run them
 yet.
 - **Fixtures:** none. The cluster is the fixture; the etcd calls run on the control plane node.
-- **The gate before a tag:** talos-kmp has no release workflow; its tags are made by hand, and poctos builds
-  against the tag named in its `.github/talos-kmp-ref`. Until the library has a release workflow that calls
+- **The gate before a tag:** talos-kmp has no release workflow; its tags are made by hand, and who
+  uses it builds against a tag. Until the library has a release workflow that calls
   `compatibility.yml`, the gate is a rule: a green run of the workflow for the commit that gets the tag. Nothing
-  enforces it until then. For 0.4.1 the rule could not be kept as written: GitHub Actions did not run, so the three
+  enforces it until then. For 0.4.1 the rule could not be kept as written: GitHub Actions did not run then, so the three
   minors ran locally, by hand, on 203b8de, whose library code the tag has (note 7). For 0.4.2 it was the same, on
   07b86f0 (note 10), and for 0.5.0 on dd93ef4 (note 11).
 
@@ -497,12 +495,12 @@ the self-test of both scripts as `testCompatibilityScripts`. Both need `python3`
   "expected" until a release has results of its own. Results of commits after the last release are in
   `docs/compatibility/next/`, one file per run, and fill the second table. A release removes them; its note names the
   commit that has them, so that a run on a prerelease can still be found (notes 10 and 11).
-- The notes of every release state the tested range, for example "tested against Talos 1.12 to 1.14", and, while
-  GitHub Actions does not run, that the run was made on a development machine.
+- The notes of every release state the tested range, for example "tested against Talos 1.12 to 1.14", and, when it
+  was not made on GitHub, that the run was made on a development machine.
 
 ### 3. Support policy
 
-Decided by the owner on 7 December 2026:
+Decided on 7 December 2026:
 
 - talos-kmp tests the three newest Talos minors.
 - A Talos version is dropped only in a minor release of the library.

@@ -77,7 +77,7 @@ class LiveVmWriteTest {
 
     private fun resets(): Int = directory.resolve("timeline.log").readLines().count { "qemu: RESET" in it }
 
-    /** Tells a follower in another process, poctos's, what left and when it was answered. A refused write never left. */
+    /** Tells a follower in another process, such as an app's own test, what left and when it was answered. A refused write never left. */
     private fun announce(action: String, sent: Instant?, outcome: String) {
         if (sent == null) return
         directory.resolve("writes.log").appendText("$action;${sent.toEpochMilli()};${Instant.now().toEpochMilli()};$outcome\n")

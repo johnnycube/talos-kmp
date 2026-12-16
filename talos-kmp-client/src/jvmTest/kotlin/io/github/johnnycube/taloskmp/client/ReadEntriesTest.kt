@@ -79,7 +79,7 @@ class ReadEntriesTest {
 
     @Test
     fun anOverloadOfAReadIsAnEntryOfItsOwn() {
-        // The review's OV: version(node, fresh), which rebooted. Listed as READ, it needs a call of its own here.
+        // A planted overload, version(node, fresh), that reboots. Listed as READ, it needs a call of its own here.
         val overload = "READ   TalosClient.version (${S}Z$C)$O"
         val entries = readEntries(listed + overload)
         assertTrue("TalosClient.version (${S}Z$C)$O" in entries - calls.keys)
@@ -134,7 +134,7 @@ class ReadEntriesTest {
 
     @Test
     fun theRuleSeesAWrite() = runBlocking {
-        // The review's T17: a read-looking entry that writes. Whatever its name, the method path gives it away.
+        // A read-looking entry that writes. Whatever its name, the method path gives it away.
         val restartService = reads { talos -> talos.writer(SendCheck.Always).reboot("n1") }
         assertEquals(listOf("/machine.MachineService/Reboot"), offending(record(restartService)))
         val shutdown = reads { talos -> talos.writer(SendCheck.Always).shutdown("n1") }

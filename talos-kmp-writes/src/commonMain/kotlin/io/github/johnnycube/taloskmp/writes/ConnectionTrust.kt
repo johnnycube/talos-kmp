@@ -18,16 +18,13 @@ public enum class TrustKind {
 /**
  * The TLS trust a write's attempt goes out with: which certificates the client's connection accepts from the server,
  * described in neutral terms. The client fills it in from the TLS setup its transports were built with, never from
- * the caller of the write; a check can bind a write to the CA the user confirmed for the cluster. kube-kmp has the
- * same type with the same property names ([kind], [caCertificatesSha256]), but the kinds only partly overlap: both
- * have [TrustKind.CUSTOM_CA]; [TrustKind.UNKNOWN] is talos-kmp's only up to kube-kmp 0.3.0 (kube-kmp 0.3.1 adds it,
- * for an engine it did not build); kube-kmp's system roots, no verification, plain http and CA pins are not here,
- * since talos-kmp never uses them.
+ * the caller of the write; a check can bind a write to the CA the user confirmed for the cluster. There is no kind for
+ * system roots, for no verification, for plain http or for CA pins, since talos-kmp never uses them.
  *
  * What is hashed. [caCertificatesSha256] has the SHA-256 of the DER encoding of each certificate of the client's CA
  * PEM, one per `CERTIFICATE` block, in the PEM's order, as lowercase hex without separators: per certificate the
  * value `openssl x509 -noout -fingerprint -sha256` prints, without its colons. Its first entry is the CA fingerprint
- * poctos computes when it imports a talosconfig (the SHA-256 of the first certificate's DER). The PEM text itself is
+ * an app may have stored when it imported a talosconfig (the SHA-256 of the first certificate's DER). The PEM text itself is
  * not hashed. Every certificate of the PEM is a trust anchor of the client, so for a PEM with several certificates
  * the first one alone does not say what is trusted: a check that binds to a confirmed CA compares the whole list.
  *

@@ -21,8 +21,9 @@ import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 
 /**
- * The threads that run a call, connect, or read and write a connection do not keep the endpoint's host in their name
- * (poctos P2-33). One idle thread of OkHttp's may, see [ThreadNames]: it is let through here by its exact name, and once.
+ * The threads that run a call, connect, or read and write a connection do not keep the endpoint's host in their name:
+ * a crash report or a thread dump would carry it. One idle thread of OkHttp's may, see [ThreadNames]: it is let through
+ * here by its exact name, and once.
  */
 class ThreadNamesTest {
     private val pki = TestPki()

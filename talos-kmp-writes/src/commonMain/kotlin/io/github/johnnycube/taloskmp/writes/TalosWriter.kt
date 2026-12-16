@@ -63,8 +63,8 @@ package io.github.johnnycube.taloskmp.writes
  *   library (the path guard of its transport refused a request the writer should not have made): nothing was sent,
  *   no further endpoint was tried, and nothing tries it again.
  *
- *   The three ways a write ends without being sent or with an outcome nobody knows, each with a type of its own, as
- *   in kube-kmp: `TalosFenceRefusedException`, nothing sent, a bug of the library; a client closed before an
+ *   The three ways a write ends without being sent or with an outcome nobody knows, each with a type of its
+ *   own: `TalosFenceRefusedException`, nothing sent, a bug of the library; a client closed before an
  *   endpoint attempt, `TalosException.ClientClosed`, nothing sent; a client closed while the write is under way,
  *   `TalosException.UnknownOutcome`, with a `ClientClosed` as its cause.
  * - **Following it.** Poll the client's `machineStatus`, every few seconds: the stage goes from `RUNNING` to

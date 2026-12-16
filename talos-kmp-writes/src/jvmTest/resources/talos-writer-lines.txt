@@ -1,7 +1,7 @@
 # The exact public lines of TalosWriter in the ABI dumps of talos-kmp-writes: the JVM blocks of TalosWriter and
 # TalosWriter$DefaultImpls, then the klib block of TalosWriter without its signature comments. WritesArtifactTest
 # requires the dumps to show these lines and no others: a writer has its two writes, no overload, no member of
-# any other kind. A change here is a change of the design (M4-5, section 5.2), reviewed with the dump.
+# any other kind. A change here is a change of the design, reviewed with the dump (CONTRIBUTING.md, "Writes and trust").
 public abstract interface class io/github/johnnycube/taloskmp/writes/TalosWriter {
 public abstract fun reboot (Ljava/lang/String;Lio/github/johnnycube/taloskmp/writes/RebootMode;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 public static synthetic fun reboot$default (Lio/github/johnnycube/taloskmp/writes/TalosWriter;Ljava/lang/String;Lio/github/johnnycube/taloskmp/writes/RebootMode;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;

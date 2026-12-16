@@ -2,7 +2,7 @@ package io.github.johnnycube.taloskmp.client
 
 /**
  * The code of a Kotlin source as [LiveWriteSourceTest] scans it: a rule that matches a name must see every use of the
- * name, and nothing that only talks about it. The same as in poctos and pock8s.
+ * name, and nothing that only talks about it.
  *
  * - Comments go, nested block comments included, so a KDoc that names a call is not one. A block comment leaves a
  *   space and the line breaks it held: the compiler reads `expect/* c */class` as two words, and so must the scan.

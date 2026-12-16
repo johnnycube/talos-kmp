@@ -32,7 +32,7 @@ public object TalosClients {
      * connection is closed within moments, with a TLS close_notify. Bouncy Castle's TLS logs through
      * `java.util.logging` (on Android to logcat); on the JVM a close leaves nothing there, tested. It may log a warning
      * for a handshake still running at the close, and for a connection that has not closed itself two seconds after
-     * the close and is closed outright. On Android it is not checked here (poctos, P2-1, checks it on a device).
+     * the close and is closed outright. On Android this is not checked here: check it in the app, on a device.
      *
      * The client follows the system's proxy settings, as `talosctl` follows `HTTPS_PROXY`: Java's default
      * `ProxySelector` as it is when the client is built, which on Android is the proxy of the network (a Wi-Fi proxy,

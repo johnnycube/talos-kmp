@@ -18,7 +18,7 @@ import kotlin.time.Duration.Companion.seconds
 
 /**
  * `OutgoingWrite.trust` names the CA the client's transports trust, from the PEM `TalosClients` was given: the SHA-256
- * of the DER of each certificate, in order, the first being the fingerprint poctos stores when it imports a
+ * of the DER of each certificate, in order, the first being the fingerprint an app may store when it imports a
  * talosconfig. Over a transport a consumer built, talos-kmp cannot know, and says so.
  */
 class WriteTrustTest {
@@ -44,7 +44,7 @@ class WriteTrustTest {
         }
         val expected = listOf(sha256Hex(pki.ca.encoded), sha256Hex(previous.encoded))
         assertEquals(ConnectionTrust(TrustKind.CUSTOM_CA, expected), asked.single().trust)
-        assertEquals(poctosFingerprint(caPem), asked.single().trust.caCertificatesSha256.first(), "poctos's import fingerprint")
+        assertEquals(importFingerprint(caPem), asked.single().trust.caCertificatesSha256.first(), "an app's import fingerprint")
     }
 
     @Test
@@ -64,8 +64,8 @@ class WriteTrustTest {
 
     private fun sha256Hex(der: ByteArray): String = MessageDigest.getInstance("SHA-256").digest(der).joinToString("") { "%02x".format(it) }
 
-    /** What poctos's `TalosconfigImport` computes: the first certificate of the PEM by Bouncy Castle, SHA-256 of its DER. */
-    private fun poctosFingerprint(pem: String): String {
+    /** What an app computes at import, apart from the library: the PEM's first certificate by Bouncy Castle, SHA-256 of its DER. */
+    private fun importFingerprint(pem: String): String {
         val first = PEMParser(StringReader(pem)).use { parser ->
             generateSequence { parser.readObject() }.filterIsInstance<X509CertificateHolder>().first()
         }

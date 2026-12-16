@@ -11,8 +11,7 @@ package io.github.johnnycube.taloskmp.client
  *
  * Not a [TalosException], on purpose: a `catch (e: TalosException)` around a call must not take a bug of the library
  * for an answer of a node. An [IllegalStateException], as the refusal was before it had a type of its own, so a catch
- * of that still catches it. Show it as an internal error and report it; do not retry the call. kube-kmp has the same
- * type for its fence, `KubeFenceRefusedException`.
+ * of that still catches it. Show it as an internal error and report it; do not retry the call.
  *
  * A closed client is not this: it is [TalosException.Unavailable] before an endpoint attempt (nothing was sent), and
  * for a write under way [TalosException.UnknownOutcome].

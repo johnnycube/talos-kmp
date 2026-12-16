@@ -78,8 +78,8 @@ internal class TalosTls(caPem: String, identity: TalosIdentity?) {
 
     /**
      * What this TLS setup trusts, as `OutgoingWrite.trust` describes it: the SHA-256 of the DER of each certificate of
-     * the CA PEM, in order, the certificates the trust manager is built from. The first is the fingerprint poctos
-     * computes when it imports a talosconfig (SHA-256 of the first certificate's DER).
+     * the CA PEM, in order, the certificates the trust manager is built from. The first is the one fingerprint
+     * an app may have stored when it imported a talosconfig (SHA-256 of the first certificate's DER).
      */
     val trust: ConnectionTrust
 

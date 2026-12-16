@@ -58,7 +58,7 @@ class GrpcWriterContractTest : TalosWriterContract() {
             override val client = client
             override val endpoints = all.map { it.toString() }
 
-            // The SHA-256 of the CA certificate's DER: what openssl prints, and what poctos stores at import.
+            // The SHA-256 of the CA certificate's DER: what openssl prints, and what an app may store at import.
             override val trust = ConnectionTrust(TrustKind.CUSTOM_CA, listOf(sha256Hex(pki.ca.encoded)))
 
             override fun reached(): List<String> = servers.flatMap { it.requests }.map { request ->
