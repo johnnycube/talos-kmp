@@ -27,8 +27,10 @@ defaults:
 # does not set it, so it is skipped here. compatibility.yml runs it against one docker Talos cluster per supported
 # Talos minor.
 #
-# Linux only for now: the project focuses on Android. Linux compiles the iOS klibs; running them on a macOS runner
-# comes back with the iOS app.
+# Linux only: it compiles the iOS klibs too. Running the common tests for iOS needs a macOS runner; that waits for an iOS
+# transport.
+#
+# A pull request from a fork runs here with a read-only token and no secret, and it does not write the Gradle cache.
 
 jobs:
   jvm:
