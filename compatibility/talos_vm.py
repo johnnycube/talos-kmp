@@ -25,7 +25,9 @@ makes it safe:
   ones, and IPv6. (Your router's own public address is a public one.) Then the machine is powered off and boots again without the
   proxy, before DIR/run.properties exists: no call it gets can go on to another machine.
 - Every talosctl call names the talosconfig in DIR. Your own talosconfig and kubeconfig are neither read nor written.
-- A create that fails or is interrupted destroys what it made, the keys too. Killed with SIGKILL it cannot.
+- A create that fails or is interrupted (Ctrl+C, SIGTERM, a terminal that closes) destroys what it made, the keys too.
+  Killed with SIGKILL it cannot. When a machine does not end, destroy deletes the keys and disks all the same and says
+  what is left.
 - A timer of your systemd session destroys it, with its disk and keys, four hours after its create, running or not (a
   suspended computer may not count the time it slept). When
   that session ends before (you log out), the machine ends with it, but DIR stays: destroy it yourself.
@@ -34,10 +36,17 @@ With --worker, the two machines have a cable of their own: unix datagram sockets
 with 10.0.3.0/24 on it, which exists nowhere else. The worker has no other network once it is cut off and is reached
 through the control plane node, as `-n 10.0.3.3`. While it is set up it has a port on 127.0.0.1 too, for its config. Each
 machine then has 2 GB. The machines find each other through a discovery service that runs on the control plane node: the
-public one would need a way out. The certificate also names 10.0.2.2, this computer as an Android emulator on it sees it.
+public one would need a way out. That service is Sidero Labs's, under the Business Source License 1.1, which is no open
+source licence: it runs here unchanged, for a throwaway test and nothing else; read the licence before you use it for more.
+The certificate also names 10.0.2.2, this computer as an Android emulator on it sees it.
+
+What is pinned: the Talos image and talosctl by their SHA-256, the discovery service and the pod's busybox by the digest of
+their image. Not pinned: Kubernetes' own images, flannel and CoreDNS, which Talos takes by the tags its release names, and
+what is installed on this computer (QEMU, zstd, systemd).
 
 DIR/timeline.log, and DIR/worker/timeline.log for the worker, has what was seen from outside, with times: QEMU's reset,
-shutdown and end, and the boot id of the kernel that runs, asked every second with `talosctl`. A reboot by kexec gives a new boot id and no reset.
+shutdown and end, and the boot id of the kernel that runs, asked every second with `talosctl`. A
+reboot by kexec gives a new boot id and no reset.
 DIR holds the machine's keys: it is made for you alone (mode 0700) and deleted by destroy.
 """
 import base64
@@ -120,7 +129,8 @@ CABLE = "enp0s8"
 CONTROL_PLANE, WORKER = "10.0.3.2", "10.0.3.3"
 WORKER_GUEST, WORKER_PROXY = "10.0.4.15", "10.0.4.100:3128"  # the worker's own user network while it is set up
 EMULATOR_HOST = "10.0.2.2"
-# Both by the digest of their image index, so for every platform and never another image.
+# Both by the digest of their image index, so for every platform and never another image. The discovery service is under the
+# Business Source License 1.1: for this throwaway test only.
 DISCOVERY = "ghcr.io/siderolabs/discovery-service:v1.1.5@sha256:93c5d8d99564228d172b774f4892f00ad1db61f9dd56011e2dc14c5286a229d5"
 SLEEPER = "registry.k8s.io/e2e-test-images/busybox:1.37.0-1@sha256:0ffbe172f8d245c83f285c6992b452c53d085661e03ddfd3b484332026e6c8bb"
 POD_LABEL = "talos-vm-pod"
@@ -468,7 +478,7 @@ class Vm:
         try:
             self.make(talosctl, image, pair)
         except BaseException as e:
-            # Also for Ctrl+C and SIGTERM, which main turns into an exit.
+            # Also for Ctrl+C, SIGTERM and SIGHUP, which main turns into an exit.
             print(f"talos_vm: the create did not finish ({type(e).__name__}: {e})", file=sys.stderr)
             try:
                 self.remove()
@@ -686,20 +696,34 @@ class Vm:
             fail(f"no timer to end it: {done.stderr.strip()}")
 
     def remove(self):
-        """Stops what runs and deletes DIR, with the keys first."""
-        if self.state is not None:
-            for vm in self.machines():
-                if vm.state is not None:
-                    vm.stop()
-                    vm.stop_watcher()
-            subprocess.run(["systemctl", "--user", "stop", f"{self.timer()}.timer"], capture_output=True)
-        for name in ("config", "talosconfig", "operator", "reader"):
-            path = self.dir / name
-            if path.is_dir():
-                shutil.rmtree(path)
-            else:
-                path.unlink(missing_ok=True)
-        shutil.rmtree(self.dir)
+        """
+        Stops what runs and deletes DIR. Each step is tried whatever became of the one before. When a process does not end,
+        everything goes but what another destroy needs to find it, the timer stays, and it fails with what is left.
+        """
+        left = []
+        for vm in self.machines() if self.state is not None else []:
+            for step in (vm.stop, vm.stop_watcher) if vm.state is not None else ():
+                try:
+                    step()
+                except (SystemExit, OSError, subprocess.SubprocessError) as e:
+                    left.append(f"{vm.state['hostname']}: {str(e).removeprefix('talos_vm: ')}")
+        if not left:
+            if self.state is not None:
+                subprocess.run(["systemctl", "--user", "stop", f"{self.timer()}.timer"], capture_output=True)
+            shutil.rmtree(self.dir)
+            return
+        # The disks hold keys too. Of a machine that still runs, QEMU keeps the space until it ends.
+        for path in [*self.dir.iterdir(), *(self.worker.dir.iterdir() if self.worker else ())]:
+            if path.name in ("vm.json", "qemu.pid", "talos_vm.py", "worker"):
+                continue
+            try:
+                if path.is_dir() and not path.is_symlink():
+                    shutil.rmtree(path)
+                else:
+                    path.unlink(missing_ok=True)
+            except OSError as e:
+                left.append(f"{path}: {e}")
+        fail(f"not all of it is gone: {'; '.join(left)}. The files with keys are deleted but for those named; destroy {self.dir} again")
 
     def destroy(self):
         self.need()
@@ -815,7 +839,11 @@ def main(arguments):
     if command not in ("create", "start", "wait", "status", "destroy", "watch", "expire", "pod", "calm") or \
             len(rest) != 1 + (command in ("expire", "pod")):
         fail(__doc__)
-    signal.signal(signal.SIGTERM, lambda *_: sys.exit("talos_vm: ended by SIGTERM"))
+    # An exit, so that a create cleans up: also when its terminal closes.
+    for sig in (signal.SIGTERM, signal.SIGHUP):
+        # A command started with nohup stays without it.
+        if signal.getsignal(sig) is not signal.SIG_IGN:
+            signal.signal(sig, lambda number, _: sys.exit(f"talos_vm: ended by {signal.Signals(number).name}"))
     path = pathlib.Path(rest[0]).absolute()
     # A worker's directory is no DIR of its own, see need(). Only its timeline's process is told it.
     if command == "watch" and path.name == "worker" and Vm(path.parent).worker:

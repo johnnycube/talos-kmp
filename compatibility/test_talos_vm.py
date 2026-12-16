@@ -6,6 +6,7 @@ import io
 import json
 import os
 import pathlib
+import signal
 import socket
 import subprocess
 import sys
@@ -216,6 +217,46 @@ class TalosVmTest(unittest.TestCase):
         self.assertFalse(self.dir.exists())
         for qemu in processes:
             self.assertIsNotNone(qemu.wait(5))
+
+    def test_a_machine_that_does_not_end_keeps_neither_the_other_one_nor_the_keys(self):
+        for stuck in ("", "worker"):
+            with self.subTest(stuck or "the control plane node"):
+                vm = self.pair()
+                files = ["talosconfig", "operator", "reader", "worker.yaml", "disk.qcow2", "worker/disk.qcow2", "config/controlplane.yaml"]
+                (self.dir / "config").mkdir()
+                for name in files:
+                    (self.dir / name).write_text("KEY")
+                tried, systemctl = [], []
+
+                def stop(machine):
+                    tried.append(machine.dir.name)
+                    if machine.dir == self.dir / stuck:
+                        talos_vm.fail("QEMU does not end")
+                with mock.patch.object(talos_vm.Vm, "stop", stop), \
+                        mock.patch.object(talos_vm.subprocess, "run", lambda command, **_: systemctl.append(command)), \
+                        self.assertRaisesRegex(SystemExit, "not all of it is gone: w1-00000000000[12]: QEMU does not end"):
+                    vm.destroy()
+                self.assertEqual([self.dir.name, "worker"], tried, "both are tried")
+                self.assertEqual([], systemctl, "the timer stays")
+                self.assertEqual([], [name for name in files if (self.dir / name).exists()])
+                # What is left is enough for another destroy, which finds both again.
+                with mock.patch.object(talos_vm.subprocess, "run"), contextlib.redirect_stdout(io.StringIO()):
+                    talos_vm.Vm(self.dir).destroy()
+                self.assertFalse(self.dir.exists())
+
+    @unittest.skipUnless(sys.platform == "linux", "needs signals")
+    def test_a_closed_terminal_ends_it_as_sigterm_does(self):
+        code = ("import sys, talos_vm, time\n"
+                "talos_vm.Vm.wait = lambda *_: (print('waits', flush=True), time.sleep(60))\n"
+                "try:\n    talos_vm.main(['wait', sys.argv[1]])\nexcept SystemExit as e:\n    print('cleans up:', e, flush=True)\n")
+        self.made()
+        for sig in (signal.SIGTERM, signal.SIGHUP):
+            with self.subTest(sig.name):
+                process = subprocess.Popen([sys.executable, "-B", "-c", code, str(self.dir)], stdout=subprocess.PIPE, text=True,
+                                           cwd=pathlib.Path(talos_vm.__file__).parent)
+                self.assertEqual("waits\n", process.stdout.readline())
+                process.send_signal(sig)
+                self.assertEqual(f"cleans up: talos_vm: ended by {sig.name}\n", process.communicate(timeout=10)[0])
 
     def test_a_slow_pod_needs_a_worker_and_a_known_name(self):
         self.made()

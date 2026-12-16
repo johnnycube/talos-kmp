@@ -244,18 +244,22 @@ test and its guard; the library was the same.
   connections for a machine that is down, so how a call fails then says little about a real network.
 
 `create DIR --worker` makes two machines, a control plane node and a worker, for an app that refuses to reboot the only
-control plane node. `VmWriteGuard` knows one machine, so `LiveVmWriteTest` refuses a pair: an app that uses one needs a
+control plane node. They find each other through Sidero Labs' discovery service, which runs on the control plane node. It is
+under the Business Source License 1.1, no open source licence: the script runs it unchanged for a throwaway test, and this
+library neither contains nor needs it. Pinned are the Talos image and `talosctl` (SHA-256), the discovery service and the
+test pod's busybox (image digest). Not pinned are the images Talos's release takes by tag (Kubernetes, flannel, CoreDNS) and
+the QEMU of the computer. `VmWriteGuard` knows one machine, so `LiveVmWriteTest` refuses a pair: an app that uses one needs a
 guard of its own over DIR/run.properties. poctos, the app this library is written for, has one. Its test ran on 16 December
 2026 on the worker, Talos v1.14.8, through apid of the control plane node, with `os:operator` and the library on commit
 6e9639f:
 
 | Write | Answer | What the worker did |
 | --- | --- | --- |
-| `reboot()`, 14 times | `WriteAccepted` | `REBOOTING` at once, gone after 1 s, new kernel answers after 5 to 8 s by kexec, running and ready after 9 to 17 s, once after 34 s, and then without a break (45 s watched) |
+| `reboot()`, 19 times | `WriteAccepted` | `REBOOTING` at once, gone after 1 s, new kernel answers after 5 to 8 s by kexec, running and ready after 8 to 18 s, twice after 34 and 65 s (see below), and then without a break (45 s watched) |
 | `reboot()` with a pod that takes 60 s to stop | `WriteAccepted` | Gone after 21 s, ready after 32 s: the pod got 20 s, the kubelet's `shutdownGracePeriod`, not its own 60 s |
-| `shutdown()`, twice | `WriteAccepted` | `SHUTTING_DOWN` at once, powered off after 1 s |
+| `shutdown()`, three times | `WriteAccepted` | `SHUTTING_DOWN` at once, powered off after 1 s |
 | `shutdown()` with the same pod | `WriteAccepted` | The drain waits for the pod: powered off after 61 s |
-| `shutdown()` with a pod whose disruption budget forbids its eviction | `WriteAccepted` | `SHUTTING_DOWN` for 5 minutes, the longest Talos waits for its drain, then powered off all the same, after 321 s |
+| `shutdown()` with a pod whose disruption budget forbids its eviction | `WriteAccepted` | `SHUTTING_DOWN` for 5 minutes, the longest Talos waits for its drain, then powered off all the same, after 321 s, twice |
 
 - `REBOOTING` can be seen for one second only, and `BOOTING` for less than that. Who polls every 3 s and loses its first look
   does not see a worker leave.
