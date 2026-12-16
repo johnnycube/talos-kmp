@@ -15,8 +15,6 @@ kotlin {
             jvmTarget.set(JvmTarget.JVM_17)
         }
     }
-    iosArm64()
-    iosSimulatorArm64()
 
     sourceSets {
         // The fake opts in to the writes only where it implements them; its tests write freely.
