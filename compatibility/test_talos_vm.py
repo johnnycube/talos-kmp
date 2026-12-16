@@ -1,5 +1,6 @@
 """Self-test of talos_vm.py without a machine: python3 -B -m unittest discover -s compatibility. No QEMU, no network."""
 
+import base64
 import contextlib
 import io
 import json
@@ -131,6 +132,118 @@ class TalosVmTest(unittest.TestCase):
             self.assertFalse(self.dir.exists())
             self.assertIsNotNone(watcher.wait(5))
             self.assertIsNotNone(qemu.wait(5))
+
+    def pair(self):
+        """The files of a control plane node and its worker, with nothing running."""
+        state = self.made()
+        (self.dir / "vm.json").write_text(json.dumps({**state, "pair": True}))
+        (self.dir / "worker").mkdir()
+        theirs = {**state, "hostname": "w1-000000000002", "uuid": "5d1c8a52-9f0e-4b7a-8c3d-0a1b2c3d4e5f", "port": 2, "worker": True}
+        (self.dir / "worker" / "vm.json").write_text(json.dumps(theirs))
+        return talos_vm.Vm(self.dir)
+
+    def netdevs(self, vm, cut_off):
+        options = vm.networks(cut_off)
+        return [value for option, value in zip(options, options[1:]) if option == "-netdev"]
+
+    def test_two_machines_that_are_cut_off_have_their_cable_and_one_port_on_the_loopback(self):
+        vm = self.pair()
+        mine, other = f"{self.dir}/control-plane.sock", f"{self.dir}/worker.sock"
+        self.assertEqual(["user,id=n0,ipv6=off,hostfwd=tcp:127.0.0.1:1-:50000,restrict=on",
+                          f"dgram,id=n1,local.type=unix,local.path={mine},remote.type=unix,remote.path={other}"],
+                         self.netdevs(vm, cut_off=True))
+        self.assertEqual([f"dgram,id=n1,local.type=unix,local.path={other},remote.type=unix,remote.path={mine}"],
+                         self.netdevs(vm.worker, cut_off=True))
+        for machine in vm.machines():
+            setup = self.netdevs(machine, cut_off=False)
+            self.assertIn("restrict=on", setup[0])
+            self.assertIn("hostfwd=tcp:127.0.0.1:", setup[0])
+            self.assertEqual(2, len(setup))
+        macs = {option.split("mac=")[1].split(",")[0] for machine in vm.machines() for option in machine.networks(True) if "mac=" in option}
+        self.assertEqual(2, len(macs), "each has its own address on the cable")
+
+    def test_one_machine_has_no_cable(self):
+        self.made()
+        vm = talos_vm.Vm(self.dir)
+        self.assertEqual([vm], vm.machines())
+        self.assertEqual(["-netdev", "user,id=n0,ipv6=off,hostfwd=tcp:127.0.0.1:1-:50000,restrict=on",
+                          "-device", "virtio-net-pci,netdev=n0"], vm.networks(cut_off=True))
+
+    def test_the_worker_is_asked_through_the_control_plane_node(self):
+        vm = self.pair()
+        commands = []
+        with mock.patch.object(talos_vm.subprocess, "run", lambda command, **_: commands.append(command)):
+            vm.talosctl("version")
+            vm.worker.talosctl("version")
+            vm.worker.talosctl("get", "machinestatus", "--insecure")
+        self.assertEqual([["-e", "127.0.0.1:1", "-n", "127.0.0.1"], ["-e", "127.0.0.1:1", "-n", talos_vm.WORKER],
+                          ["-e", "127.0.0.1:2", "-n", "127.0.0.1:2"]], [command[-4:] for command in commands])
+
+    def test_the_run_file_of_two_machines_names_both(self):
+        vm = self.pair()
+        ca = "-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n"
+        (self.dir / "talosconfig").write_text(f"contexts:\n    x:\n        ca: {base64.b64encode(ca.encode()).decode()}\n")
+        for number, machine in enumerate(vm.machines()):
+            machine.state["command"] = ["qemu-system-x86_64", str(number)]
+        with mock.patch.object(talos_vm.Vm, "pid", lambda machine: 7 if machine.worker else 8):
+            vm.write_run()
+        lines = (self.dir / "run.properties").read_text().splitlines()
+        self.assertEqual(["worker.hostname=w1-000000000002", "worker.uuid=5d1c8a52-9f0e-4b7a-8c3d-0a1b2c3d4e5f", "worker.address=10.0.3.3",
+                          "worker.pid=8", "worker.command=qemu-system-x86_64\t1"], lines[-5:])
+        self.assertIn("pid=7", lines)
+        self.assertIn("command=qemu-system-x86_64\t0", lines)
+
+    def test_the_directory_of_a_worker_is_no_run_of_its_own(self):
+        self.pair()
+        for command in (["destroy"], ["start"], ["status"]):
+            with self.subTest(command), mock.patch.object(talos_vm.Vm, "boot"), mock.patch.object(talos_vm.Vm, "remove") as remove, \
+                    self.assertRaises(SystemExit):
+                talos_vm.main([*command, str(self.dir / "worker")])
+            remove.assert_not_called()
+
+    @unittest.skipUnless(sys.platform == "linux", "needs /proc")
+    def test_destroy_ends_both_machines(self):
+        vm = self.pair()
+        processes = []
+        for machine in vm.machines():
+            qemu = subprocess.Popen([sys.executable, "-c", FAKE_QEMU, str(machine.dir), f"uuid={machine.state['uuid']}"])
+            threading.Thread(target=qemu.wait, daemon=True).start()
+            processes.append(qemu)
+            while not (machine.dir / "qemu.pid").exists():
+                time.sleep(0.01)
+        with mock.patch.object(talos_vm.subprocess, "run"):
+            vm.destroy()
+        self.assertFalse(self.dir.exists())
+        for qemu in processes:
+            self.assertIsNotNone(qemu.wait(5))
+
+    def test_a_slow_pod_needs_a_worker_and_a_known_name(self):
+        self.made()
+        with self.assertRaisesRegex(SystemExit, "needs a worker"):
+            talos_vm.Vm(self.dir).pod("slow")
+
+    def test_calm_restarts_the_controller_manager_of_the_run_and_waits_for_the_new_one(self):
+        vm = self.pair()
+        line = "127.0.0.1 k8s.io └─ kube-system/kube-controller-manager-w1-000000000001:kube-controller-manager:{} image 12 CONTAINER_{}"
+        shown = [line.format("aaa", "RUNNING")]
+        calls = []
+
+        def run(command, **_):
+            calls.append(command)
+            if "restart" in command:
+                shown[:] = [line.format("aaa", "EXITED"), line.format("bbb", "RUNNING")]
+            return subprocess.CompletedProcess(command, 0, "\n".join(shown), "")
+        with mock.patch.object(talos_vm.subprocess, "run", run), contextlib.redirect_stdout(io.StringIO()):
+            vm.calm()
+        restarts = [command for command in calls if "restart" in command]
+        self.assertEqual([["restart", "-k", "kube-system/kube-controller-manager-w1-000000000001:kube-controller-manager:aaa"]],
+                         [[argument for argument in command if argument in ("restart", "-k") or argument.startswith("kube-system")]
+                          for command in restarts])
+        self.assertIn("127.0.0.1:1", restarts[0])
+
+    def test_the_images_of_two_machines_are_named_by_digest(self):
+        for image in (talos_vm.DISCOVERY, talos_vm.SLEEPER):
+            self.assertRegex(image, r"@sha256:[0-9a-f]{64}$")
 
     def test_only_the_downloads_go_with_the_cache(self):
         with mock.patch.dict(os.environ, {"XDG_CACHE_HOME": str(self.base)}):

@@ -66,6 +66,8 @@ python3 compatibility/talos_vm.py destroy DIR
 
 A live test gets a writer from `LiveWriters` alone, behind a guard: `LiveWriteGuard` lets writes through only where every
 node runs in docker, where Talos refuses them; `VmWriteGuard` only to the one virtual machine made for the run.
+With `--worker` the script makes a second machine, a worker, for the live tests of an app; the guard here refuses such a
+pair.
 `LiveWriteSourceTest` lists the test sources that may name a client, a talosconfig or a writer: a new one joins a list
 there, with a reason. Never loosen a guard to make a test pass.
 

@@ -243,7 +243,27 @@ test and its guard; the library was the same.
 - While it goes down, apid fails in TLS before its port closes; that is `Unavailable`. QEMU's user network takes
   connections for a machine that is down, so how a call fails then says little about a real network.
 
-Not shown: hardware, more than one control plane node, a worker, `shutdown(force = true)`, other Talos versions.
+`create DIR --worker` makes two machines, a control plane node and a worker, for an app that refuses to reboot the only
+control plane node. `VmWriteGuard` knows one machine, so `LiveVmWriteTest` refuses a pair: an app that uses one needs a
+guard of its own over DIR/run.properties. poctos, the app this library is written for, has one. Its test ran on 16 December
+2026 on the worker, Talos v1.14.8, through apid of the control plane node, with `os:operator` and the library on commit
+6e9639f:
+
+| Write | Answer | What the worker did |
+| --- | --- | --- |
+| `reboot()`, five times | `WriteAccepted` | `REBOOTING` at once, gone after 1 s, new kernel answers after 5 to 7 s by kexec, running and ready after 10 to 17 s and then without a break (45 s watched) |
+| `reboot()` with a pod that takes 60 s to stop | `WriteAccepted` | Gone after 21 s, ready after 32 s: the pod got 20 s, the kubelet's `shutdownGracePeriod`, not its own 60 s |
+| `shutdown()` | `WriteAccepted` | `SHUTTING_DOWN` at once, powered off after 1 s |
+| `shutdown()` with the same pod | `WriteAccepted` | The drain waits for the pod: powered off after 61 s |
+| `shutdown()` with a pod whose disruption budget forbids its eviction | `WriteAccepted` | `SHUTTING_DOWN` for 5 minutes, the longest Talos waits for its drain, then powered off all the same, after 321 s |
+
+- `REBOOTING` can be seen for one second only, and `BOOTING` for less than that. Who polls every 3 s and loses its first look
+  does not see a worker leave.
+- A worker that is rebooted again and again takes longer to be ready each time, up to minutes: each reboot fails the pod
+  of the network plugin, and the DaemonSet controller waits twice as long before it puts a new one there.
+  `talos_vm.py calm DIR` resets that.
+
+Not shown: hardware, more than one control plane node, `shutdown(force = true)`, other Talos versions.
 
 ## The test matrix
 

@@ -1,8 +1,13 @@
 #!/usr/bin/env python3
-"""One throwaway Talos machine in QEMU, for the tests that really reboot and shut a machine down (LiveVmWriteTest).
+"""One throwaway Talos machine in QEMU, or a control plane node and a worker, for the tests that really reboot and shut a
+machine down (LiveVmWriteTest, and the live tests of apps built on this library).
 
     python3 compatibility/talos_vm.py create DIR     make and boot it; DIR must not exist. Takes a few minutes
-    python3 compatibility/talos_vm.py start DIR      power it on again after a shutdown
+    python3 compatibility/talos_vm.py create DIR --worker    the same with a second machine, a worker
+    python3 compatibility/talos_vm.py pod DIR slow   run a pod on the worker that takes 60 s to stop; guarded: one that a
+                                                     disruption budget keeps from being evicted as well; none: neither
+    python3 compatibility/talos_vm.py calm DIR       let a worker that was rebooted often be ready quickly again
+    python3 compatibility/talos_vm.py start DIR      power on again what is off, after a shutdown
     python3 compatibility/talos_vm.py wait DIR       wait until it runs and is ready
     python3 compatibility/talos_vm.py status DIR
     python3 compatibility/talos_vm.py destroy DIR    stop it and delete DIR; with --cache also the downloaded files
@@ -25,8 +30,14 @@ makes it safe:
   suspended computer may not count the time it slept). When
   that session ends before (you log out), the machine ends with it, but DIR stays: destroy it yourself.
 
-DIR/timeline.log has what was seen from outside, with times: QEMU's reset, shutdown and end, and the boot id of the
-kernel that runs, asked every second with `talosctl`. A reboot by kexec gives a new boot id and no reset.
+With --worker, the two machines have a cable of their own: unix datagram sockets in DIR between the two QEMU processes,
+with 10.0.3.0/24 on it, which exists nowhere else. The worker has no other network once it is cut off and is reached
+through the control plane node, as `-n 10.0.3.3`. While it is set up it has a port on 127.0.0.1 too, for its config. Each
+machine then has 2 GB. The machines find each other through a discovery service that runs on the control plane node: the
+public one would need a way out. The certificate also names 10.0.2.2, this computer as an Android emulator on it sees it.
+
+DIR/timeline.log, and DIR/worker/timeline.log for the worker, has what was seen from outside, with times: QEMU's reset,
+shutdown and end, and the boot id of the kernel that runs, asked every second with `talosctl`. A reboot by kexec gives a new boot id and no reset.
 DIR holds the machine's keys: it is made for you alone (mode 0700) and deleted by destroy.
 """
 import base64
@@ -103,6 +114,99 @@ variables:
 apiVersion: v1alpha1
 kind: UnattendedInstallConfig
 $patch: delete
+"""
+# The cable between two machines: its name on both (the device has a fixed slot), and who has which address on it.
+CABLE = "enp0s8"
+CONTROL_PLANE, WORKER = "10.0.3.2", "10.0.3.3"
+WORKER_GUEST, WORKER_PROXY = "10.0.4.15", "10.0.4.100:3128"  # the worker's own user network while it is set up
+EMULATOR_HOST = "10.0.2.2"
+# Both by the digest of their image index, so for every platform and never another image.
+DISCOVERY = "ghcr.io/siderolabs/discovery-service:v1.1.5@sha256:93c5d8d99564228d172b774f4892f00ad1db61f9dd56011e2dc14c5286a229d5"
+SLEEPER = "registry.k8s.io/e2e-test-images/busybox:1.37.0-1@sha256:0ffbe172f8d245c83f285c6992b452c53d085661e03ddfd3b484332026e6c8bb"
+POD_LABEL = "talos-vm-pod"
+PODS = ("slow", "guarded")
+# Over PATCH, for both machines of a pair. The route's gateway is nobody: without one Talos is never ready, and flannel
+# takes the link that has it.
+PAIR_PATCH = """\
+---
+apiVersion: v1alpha1
+kind: DiscoveryServiceConfig
+name: default
+endpoint: http://{control_plane}:3000/
+---
+apiVersion: v1alpha1
+kind: LinkConfig
+name: {cable}
+addresses:
+  - address: {address}/24
+routes:
+  - gateway: 10.0.3.1
+---
+apiVersion: v1alpha1
+kind: KubeNodeConfig
+nodeIP:
+  validSubnets: [10.0.3.0/24]
+"""
+CONTROL_PLANE_PATCH = """\
+---
+cluster:
+  etcd:
+    advertisedSubnets: [10.0.3.0/24]
+---
+apiVersion: v1alpha1
+kind: KubeStaticPodConfig
+name: discovery
+pod:
+  apiVersion: v1
+  kind: Pod
+  metadata:
+    name: discovery
+    namespace: kube-system
+  spec:
+    hostNetwork: true
+    containers:
+      - name: discovery
+        image: {discovery}
+        args: ["--addr={control_plane}:3000", "--landing-addr=", "--metrics-addr=", "--snapshots-enabled=false"]
+"""
+# PID 1 that handles no signal: the kernel drops SIGTERM, so only the end of the grace period stops it. The pods wait for
+# a node with their label, which `pod` sets.
+POD_MANIFEST = """\
+---
+apiVersion: v1alpha1
+kind: KubeInlineManifestConfig
+name: talos-vm-{name}
+manifest: |
+  apiVersion: apps/v1
+  kind: Deployment
+  metadata:
+    name: {name}
+    namespace: default
+  spec:
+    selector:
+      matchLabels: {{app: {name}}}
+    template:
+      metadata:
+        labels: {{app: {name}}}
+      spec:
+        nodeSelector: {{{label}: {name}}}
+        terminationGracePeriodSeconds: 60
+        containers:
+          - name: sleeper
+            image: {image}
+            command: [sleep, "1000000"]
+"""
+BUDGET = """\
+  ---
+  apiVersion: policy/v1
+  kind: PodDisruptionBudget
+  metadata:
+    name: {name}
+    namespace: default
+  spec:
+    minAvailable: 1
+    selector:
+      matchLabels: {{app: {name}}}
 """
 
 
@@ -209,18 +313,28 @@ def proxy(guest):
 
 
 class Vm:
-    """The machine whose files are in [directory]."""
+    """The machine whose files are in [directory]; with a worker, the control plane node of the two."""
+
+    static_pods = 3
+    node = "127.0.0.1"  # how apid on the forwarded port is asked for this machine: its own loopback
 
     def __init__(self, directory):
         self.dir = pathlib.Path(directory).absolute()
+        self.home = self.dir  # where the talosconfigs and this script's copy are
         self.state_file = self.dir / "vm.json"
         self.state = json.loads(self.state_file.read_text()) if self.state_file.exists() else None
+        self.worker = Worker(self) if isinstance(self.state, dict) and self.state.get("pair") else None
+
+    def machines(self):
+        return [self, self.worker] if self.worker else [self]
 
     def need(self):
         # It is what may be deleted: a directory itself, not a link to one, with the name only this script gives a machine.
         name = self.state.get("hostname") if isinstance(self.state, dict) else None
         if self.dir.is_symlink() or not (isinstance(name, str) and re.fullmatch(r"w1-[0-9a-f]{12}", name)):
             fail(f"{self.dir} is not a directory of this script")
+        if self.state.get("worker"):
+            fail(f"{self.dir} is the worker's part of {self.dir.parent}, which is the one to name")
 
     def save(self):
         self.state_file.write_text(json.dumps(self.state))
@@ -231,16 +345,36 @@ class Vm:
 
     def talosctl(self, *args, config="talosconfig", timeout=60, node=True):
         # A home of its own and both variables set: nothing of the user's is read or written.
-        env = {"PATH": os.environ["PATH"], "HOME": str(self.dir), "KUBECONFIG": str(self.dir / "kubeconfig"),
-               "TALOSCONFIG": str(self.dir / config)}
+        env = {"PATH": os.environ["PATH"], "HOME": str(self.home), "KUBECONFIG": str(self.home / "kubeconfig"),
+               "TALOSCONFIG": str(self.home / config)}
         command = [self.state["talosctl"], *args]
         if node:
-            here = f"127.0.0.1:{self.state['port']}"
             # Without a certificate, in maintenance mode, the node is dialled itself.
-            command += ["--talosconfig", str(self.dir / config), "-e", here, "-n", here if "--insecure" in args else "127.0.0.1"]
+            alone = "--insecure" in args
+            here = f"127.0.0.1:{self.state['port'] if alone else self.apid_port()}"
+            command += ["--talosconfig", str(self.home / config), "-e", here, "-n", here if alone else self.node]
         return subprocess.run(command, env=env, capture_output=True, text=True, timeout=timeout)
 
+    def apid_port(self):
+        return self.state["port"]
+
     # --- QEMU
+
+    def networks(self, cut_off):
+        """QEMU's options for the machine's networks. The guards of the tests know them by heart."""
+        net = f"user,id=n0,ipv6=off,hostfwd=tcp:127.0.0.1:{self.state['port']}-:50000,restrict=on"
+        if not cut_off:
+            net += self.way_out(PROXY)
+        options = ["-netdev", net, "-device", "virtio-net-pci,netdev=n0"]
+        return options + self.cable("control-plane", "worker", "02") if self.worker else options
+
+    def way_out(self, proxy):
+        return f",guestfwd=tcp:{proxy}-cmd:{sys.executable} -I {self.home / 'talos_vm.py'} proxy"
+
+    def cable(self, mine, other, mac):
+        """The end of the cable this machine holds. Both ends are sockets in DIR, so either machine may come and go."""
+        ends = f"local.type=unix,local.path={self.home / mine}.sock,remote.type=unix,remote.path={self.home / other}.sock"
+        return ["-netdev", f"dgram,id=n1,{ends}", "-device", f"virtio-net-pci,netdev=n1,mac=52:54:00:00:03:{mac},addr=0x8"]
 
     def pid(self):
         """QEMU's process id, when that process still is this machine; None otherwise."""
@@ -256,21 +390,21 @@ class Vm:
             fail("it runs already")
         for name in ("qemu.pid", "qmp.sock"):
             (self.dir / name).unlink(missing_ok=True)
-        (self.dir / "run.properties").unlink(missing_ok=True)
-        net = f"user,id=n0,ipv6=off,hostfwd=tcp:127.0.0.1:{self.state['port']}-:50000,restrict=on"
-        if not cut_off:
-            net += f",guestfwd=tcp:{PROXY}-cmd:{sys.executable} -I {self.dir / 'talos_vm.py'} proxy"
+        (self.home / "run.properties").unlink(missing_ok=True)
+        # A pair has no more than one machine's limits allow.
+        pair = self.home != self.dir or self.worker
         unit = f"{self.state['hostname']}-{secrets.token_hex(3)}"
         scope = [
             "systemd-run", "--user", "--scope", "--quiet", "--collect", f"--unit={unit}",
-            "-p", "CPUQuota=200%", "-p", "MemoryHigh=4G", "-p", "IOWeight=10", "-p", f"RuntimeMaxSec={LIFETIME}",
+            "-p", f"CPUQuota={150 if pair else 200}%", "-p", f"MemoryHigh={3 if pair else 4}G", "-p", "IOWeight=10",
+            "-p", f"RuntimeMaxSec={LIFETIME}",
             "nice", "-n", "10",
         ]
         command = [
             "qemu-system-x86_64", "-name", self.state["hostname"], "-machine", "q35,accel=kvm", "-cpu", "host",
-            "-smp", "2", "-m", "3072", "-smbios", f"type=1,uuid={self.state['uuid']}",
+            "-smp", "2", "-m", "2048" if pair else "3072", "-smbios", f"type=1,uuid={self.state['uuid']}",
             "-drive", f"file={self.dir / 'disk.qcow2'},if=virtio,format=qcow2,discard=unmap",
-            "-netdev", net, "-device", "virtio-net-pci,netdev=n0", "-device", "virtio-rng-pci",
+            *self.networks(cut_off), "-device", "virtio-rng-pci",
             "-display", "none", "-serial", "none", "-monitor", "none",
             "-qmp", f"unix:{self.dir / 'qmp.sock'},server=on,wait=off",
             "-pidfile", str(self.dir / "qemu.pid"), "-daemonize",
@@ -314,7 +448,7 @@ class Vm:
 
     # --- what the commands do
 
-    def create(self):
+    def create(self, pair=False):
         if self.dir.exists():
             fail(f"{self.dir} exists")
         # They go into QEMU's options, the run file and the proxy's command as they are.
@@ -322,6 +456,8 @@ class Vm:
             fail(f"{self.dir} or {sys.executable} has a character QEMU's options cannot take")
         if platform.system() != "Linux" or platform.machine() != "x86_64":
             fail(f"it needs Linux on x86_64, this is {platform.system()} on {platform.machine()}")
+        if pair and len(f"{self.dir}/control-plane.sock") > 107:
+            fail(f"{self.dir} is too long a path for a unix socket")
         for tool in ("qemu-system-x86_64", "qemu-img", "zstd", "systemd-run"):
             if not shutil.which(tool):
                 fail(f"{tool} is missing")
@@ -330,7 +466,7 @@ class Vm:
         talosctl, image = fetch("talosctl-linux-amd64"), fetch("metal-amd64.raw.zst")
         self.dir.mkdir(mode=0o700, parents=True)
         try:
-            self.make(talosctl, image)
+            self.make(talosctl, image, pair)
         except BaseException as e:
             # Also for Ctrl+C and SIGTERM, which main turns into an exit.
             print(f"talos_vm: the create did not finish ({type(e).__name__}: {e})", file=sys.stderr)
@@ -343,40 +479,50 @@ class Vm:
                 print("talos_vm: the machine, its disk and its keys are destroyed", file=sys.stderr)
             raise
 
-    def make(self, talosctl, image):
+    def make(self, talosctl, image, pair=False):
         hostname = f"w1-{secrets.token_hex(6)}"
-        self.state = {"hostname": hostname, "uuid": str(uuid.uuid4()), "port": free_port(), "talosctl": str(talosctl)}
+        self.state = {"hostname": hostname, "uuid": str(uuid.uuid4()), "port": free_port(), "talosctl": str(talosctl), "pair": pair}
         self.save()
         # A copy, for the timer and the proxy: the checkout may be gone or changed by then.
         shutil.copyfile(__file__, self.dir / "talos_vm.py")
         self.set_timer()
+        if pair:
+            self.worker = Worker(self)
+            self.worker.dir.mkdir(mode=0o700)
+            self.worker.state = {"hostname": f"w1-{secrets.token_hex(6)}", "uuid": str(uuid.uuid4()), "port": free_port(),
+                                 "talosctl": str(talosctl), "worker": True}
+            self.worker.save()
         raw = self.dir / "disk.raw"
         subprocess.run(["zstd", "-dq", "--sparse", str(image), "-o", str(raw)], check=True)
-        subprocess.run(["qemu-img", "convert", "-O", "qcow2", str(raw), str(self.dir / "disk.qcow2")], check=True)
+        for vm in self.machines():
+            subprocess.run(["qemu-img", "convert", "-O", "qcow2", str(raw), str(vm.dir / "disk.qcow2")], check=True)
+            subprocess.run(["qemu-img", "resize", "-q", str(vm.dir / "disk.qcow2"), "12G"], check=True)
         raw.unlink()
-        subprocess.run(["qemu-img", "resize", "-q", str(self.dir / "disk.qcow2"), "12G"], check=True)
-        (self.dir / "patch.yaml").write_text(PATCH.format(hostname=hostname, guest=GUEST, link=LINK, proxy=PROXY))
-        made = self.talosctl("gen", "config", hostname, f"https://{GUEST}:6443", "--additional-sans", "127.0.0.1",
-                             "--with-docs=false", "--with-examples=false", "--config-patch", f"@{self.dir / 'patch.yaml'}",
-                             "--output-types", "controlplane,talosconfig", "-o", str(self.dir / "config"), node=False)
-        if made.returncode:
-            fail(f"no config: {made.stderr.strip()}")
-        (self.dir / "config" / "talosconfig").rename(self.dir / "talosconfig")
+        self.gen_config()
 
         self.boot(cut_off=False)
-        self.until("maintenance mode", 180, lambda: "maintenance" in self.talosctl("get", "machinestatus", "--insecure", timeout=10).stdout)
-        self.until("the config", 60, lambda: self.talosctl("apply-config", "--insecure", "-f",
-                   str(self.dir / "config" / "controlplane.yaml")).returncode == 0)
+        self.apply()
         self.until("etcd's bootstrap", 400, lambda: self.talosctl("bootstrap").returncode == 0)
-        self.wait(600)
+        self.wait_alone(600)
         self.until("the Kubernetes pods", 600, self.pods_run)
+        if pair:
+            self.worker.boot(cut_off=False)
+            self.worker.apply()
+            self.wait(600)
+            self.until("the worker's pods", 600, self.worker.pods_run)
+            self.until("the image of the pods that stop slowly", 300,
+                       lambda: self.worker.talosctl("image", "pull", "--namespace", "cri", SLEEPER, timeout=290).returncode == 0)
         # Off and on again, without a network this time. QEMU is told, not Talos: the first write is the test's.
-        self.log("host: ACPI power button, to boot again cut off")
-        self.qmp("system_powerdown")
-        self.until("the power-off", 300, lambda: self.pid() is None)
-        self.boot(cut_off=True)
+        for vm in reversed(self.machines()):
+            vm.log("host: ACPI power button, to boot again cut off")
+            vm.qmp("system_powerdown")
+            vm.until("the power-off", 400, lambda: vm.pid() is None)
+        for vm in self.machines():
+            vm.boot(cut_off=True)
         self.wait(600)
         self.until("etcd", 300, lambda: self.talosctl("etcd", "status").returncode == 0)
+        if pair:
+            self.until("both machines in discovery", 300, self.know_each_other)
         for role in ("reader", "operator"):
             made = self.talosctl("config", "new", str(self.dir / role), "--roles", f"os:{role}")
             if made.returncode:
@@ -384,6 +530,83 @@ class Vm:
         self.name_contexts()
         self.write_run()
         print(f"{hostname} runs on 127.0.0.1:{self.state['port']}, see {self.dir / 'run.properties'}")
+        if pair:
+            print(f"{self.worker.state['hostname']}, its worker, is {WORKER} behind it")
+
+    def gen_config(self):
+        hostname = self.state["hostname"]
+        address = CONTROL_PLANE if self.worker else GUEST
+        patch = PATCH.format(hostname=hostname, guest=GUEST, link=LINK, proxy=PROXY)
+        arguments = ["--additional-sans", "127.0.0.1", "--output-types", "controlplane,talosconfig"]
+        if self.worker:
+            # The route of the cable, not that of the user network: one default route, the same on both.
+            patch = patch.replace("routes:\n  - gateway: 10.0.2.2\n", "")
+            patch = patch.replace("10.96.0.0/12", "10.0.3.0/24,10.96.0.0/12")
+            patch += PAIR_PATCH.format(control_plane=CONTROL_PLANE, cable=CABLE, address=CONTROL_PLANE)
+            patch += CONTROL_PLANE_PATCH.format(discovery=DISCOVERY, control_plane=CONTROL_PLANE)
+            for name in PODS:
+                patch += POD_MANIFEST.format(name=name, label=POD_LABEL, image=SLEEPER)
+            patch += BUDGET.format(name="guarded")
+            theirs = PATCH.format(hostname=self.worker.state["hostname"], guest=WORKER_GUEST, link=LINK, proxy=WORKER_PROXY)
+            theirs = theirs.replace("routes:\n  - gateway: 10.0.2.2\n", "").replace("10.96.0.0/12", "10.0.3.0/24,10.96.0.0/12")
+            (self.dir / "worker.yaml").write_text(theirs + PAIR_PATCH.format(control_plane=CONTROL_PLANE, cable=CABLE, address=WORKER))
+            arguments = ["--additional-sans", f"127.0.0.1,{EMULATOR_HOST}", "--output-types", "controlplane,worker,talosconfig",
+                         "--config-patch-worker", f"@{self.dir / 'worker.yaml'}"]
+        (self.dir / "patch.yaml").write_text(patch)
+        made = self.talosctl("gen", "config", hostname, f"https://{address}:6443", "--with-docs=false", "--with-examples=false",
+                             "--config-patch-control-plane", f"@{self.dir / 'patch.yaml'}", *arguments,
+                             "-o", str(self.dir / "config"), node=False)
+        if made.returncode:
+            fail(f"no config: {made.stderr.strip()}")
+        (self.dir / "config" / "talosconfig").rename(self.dir / "talosconfig")
+
+    def apply(self):
+        """Gives the machine, in maintenance mode, its config."""
+        self.until("maintenance mode", 180, lambda: "maintenance" in self.talosctl("get", "machinestatus", "--insecure", timeout=10).stdout)
+        self.until("the config", 60, lambda: self.talosctl("apply-config", "--insecure", "-f", str(self.config_file())).returncode == 0)
+
+    def config_file(self):
+        return self.dir / "config" / "controlplane.yaml"
+
+    def know_each_other(self):
+        """Each machine lists both in discovery, and the worker under its address on the cable alone."""
+        for vm in self.machines():
+            done = vm.talosctl("get", "members", "-o", "json", timeout=10)
+            addresses = {m["spec"]["hostname"]: m["spec"]["addresses"] for m in documents(done.stdout)}
+            if set(addresses) != {v.state["hostname"] for v in self.machines()} or addresses[self.worker.state["hostname"]] != [WORKER]:
+                return False
+        return True
+
+    def pod(self, which):
+        """Labels the worker, which Talos does without a reboot, so that the pod [which] runs on it, or neither."""
+        if not self.worker or which not in (*PODS, "none"):
+            fail("pod needs a worker and one of: " + ", ".join((*PODS, "none")))
+        patch = {"apiVersion": "v1alpha1", "kind": "KubeNodeConfig", "labels": {POD_LABEL: which}}
+        done = self.worker.talosctl("patch", "mc", "--mode", "no-reboot", "--patch", json.dumps(patch))
+        if done.returncode:
+            fail(f"the worker's label could not be set: {done.stderr.strip()}")
+        if which != "none":
+            self.until(f"the pod {which}", 300, lambda: re.search(
+                rf"default/{which}-\S*:sleeper\S*\s.*CONTAINER_RUNNING", self.worker.talosctl("containers", "-k", timeout=20).stdout))
+
+    def calm(self):
+        """
+        Restarts the controller manager. A reboot fails the worker's network pod, and the DaemonSet controller puts a new one
+        in its place after a wait that doubles with each failure, up to 15 minutes; the worker is not ready until then. The
+        controller keeps the count in memory.
+        """
+        if not self.worker:
+            fail("calm needs a worker")
+        name = re.compile(r"kube-system/\S*:kube-controller-manager:(\S+)")
+
+        def runs():
+            return re.search(name.pattern + r"\s.*CONTAINER_RUNNING", self.talosctl("containers", "-k", timeout=20).stdout)
+        before = self.until("controller manager", 60, runs)
+        done = self.talosctl("restart", "-k", before[0].split()[0])
+        if done.returncode:
+            fail(f"the controller manager could not be restarted: {done.stderr.strip()}")
+        # Restarted often, the kubelet makes it wait too, 5 minutes at most.
+        self.until("new controller manager", 360, lambda: (now := runs()) and now[1] != before[1])
 
     def name_contexts(self):
         """The talosconfigs name the forwarded port and the machine's own loopback, and nothing else."""
@@ -399,10 +622,11 @@ class Vm:
         """What the guard compares the machine with: made here, not asked from the machine. Only while it is cut off."""
         ca = re.search(r"^\s+ca: (\S+)$", (self.dir / "talosconfig").read_text(), re.M).group(1)
         fingerprint = hashlib.sha256(ssl.PEM_cert_to_DER_cert(base64.b64decode(ca).decode())).hexdigest()
+        lines = "".join(f"worker.{line}\n" for line in self.worker.run_lines()) if self.worker else ""
         part = self.dir / "run.part"
         part.write_text(f"hostname={self.state['hostname']}\nuuid={self.state['uuid']}\ncaSha256={fingerprint}\n"
                         f"port={self.state['port']}\nguestAddress={GUEST}\ntalos={TALOS}\nrestrict=on\npid={self.pid()}\n"
-                        "command=" + "\t".join(self.state["command"]) + "\n")
+                        "command=" + "\t".join(self.state["command"]) + "\n" + lines)
         part.rename(self.dir / "run.properties")
 
     def machine_status(self):
@@ -410,28 +634,34 @@ class Vm:
         return json.loads(done.stdout)["spec"] if done.returncode == 0 else None
 
     def wait(self, seconds):
+        for vm in self.machines():
+            vm.wait_alone(seconds)
+
+    def wait_alone(self, seconds):
         def ready():
             status = self.machine_status()
             # Talos says ready for some seconds before it knows its static pods, so those are asked as well.
             pods = self.talosctl("get", "staticpodstatus", timeout=10).stdout.split().count("True")
-            return status and status["stage"] == "running" and status["status"]["ready"] and pods == 3
+            return status and status["stage"] == "running" and status["status"]["ready"] and pods == self.static_pods + bool(self.worker)
         self.until("running and ready", seconds, ready)
+
+    containers = (("coredns", "coredns"), ("kube-flannel", "kube-flannel"), ("kube-proxy", "kube-proxy"),
+                  ("kube-apiserver", "kube-apiserver"))
 
     def pods_run(self):
         done = self.talosctl("get", "staticpodstatus", "-o", "json", timeout=20)
         containers = self.talosctl("containers", "-k", timeout=20).stdout
         return done.returncode == 0 and all(
             re.search(rf"kube-system/{pod}\S*:{name}\S*\s.*CONTAINER_RUNNING", containers)
-            for pod, name in (("coredns", "coredns"), ("kube-flannel", "kube-flannel"), ("kube-proxy", "kube-proxy"),
-                              ("kube-apiserver", "kube-apiserver")))
+            for pod, name in self.containers)
 
     def until(self, what, seconds, test):
         print(f"waiting for {what}", flush=True)
         end = time.monotonic() + seconds
         while time.monotonic() < end:
             try:
-                if test():
-                    return
+                if found := test():
+                    return found
             except (subprocess.TimeoutExpired, ValueError, KeyError):
                 pass
             time.sleep(1)
@@ -458,8 +688,10 @@ class Vm:
     def remove(self):
         """Stops what runs and deletes DIR, with the keys first."""
         if self.state is not None:
-            self.stop()
-            self.stop_watcher()
+            for vm in self.machines():
+                if vm.state is not None:
+                    vm.stop()
+                    vm.stop_watcher()
             subprocess.run(["systemctl", "--user", "stop", f"{self.timer()}.timer"], capture_output=True)
         for name in ("config", "talosconfig", "operator", "reader"):
             path = self.dir / name
@@ -528,6 +760,46 @@ class Vm:
         events()
 
 
+class Worker(Vm):
+    """The second machine of a pair: its files are in DIR/worker, and it is reached through the control plane node."""
+
+    static_pods = 0
+    node = WORKER
+    containers = (("kube-flannel", "kube-flannel"), ("kube-proxy", "kube-proxy"))
+
+    def __init__(self, control_plane):
+        super().__init__(control_plane.dir / "worker")
+        self.control_plane = control_plane
+        self.home = control_plane.dir
+
+    def apid_port(self):
+        return self.control_plane.state["port"]
+
+    def networks(self, cut_off):
+        cable = self.cable("worker", "control-plane", "03")
+        if cut_off:
+            return cable
+        net = f"user,id=n0,ipv6=off,net=10.0.4.0/24,hostfwd=tcp:127.0.0.1:{self.state['port']}-:50000,restrict=on"
+        return ["-netdev", net + self.way_out(WORKER_PROXY), "-device", "virtio-net-pci,netdev=n0"] + cable
+
+    def config_file(self):
+        return self.home / "config" / "worker.yaml"
+
+    def run_lines(self):
+        return [f"hostname={self.state['hostname']}", f"uuid={self.state['uuid']}", f"address={WORKER}", f"pid={self.pid()}",
+                "command=" + "\t".join(self.state["command"])]
+
+
+def documents(text):
+    """The JSON documents `talosctl -o json` writes one after the other."""
+    decoder, found, at = json.JSONDecoder(), [], 0
+    while text[at:].strip():
+        at += len(text[at:]) - len(text[at:].lstrip())
+        document, at = decoder.raw_decode(text, at)
+        found.append(document)
+    return found
+
+
 def main(arguments):
     if sys.version_info < (3, 11):
         fail("it needs Python 3.11 or newer")
@@ -537,26 +809,43 @@ def main(arguments):
     cache = command == "destroy" and "--cache" in rest
     if cache:
         rest.remove("--cache")
-    if command not in ("create", "start", "wait", "status", "destroy", "watch", "expire") or len(rest) != 1 + (command == "expire"):
+    pair = command == "create" and "--worker" in rest
+    if pair:
+        rest.remove("--worker")
+    if command not in ("create", "start", "wait", "status", "destroy", "watch", "expire", "pod", "calm") or \
+            len(rest) != 1 + (command in ("expire", "pod")):
         fail(__doc__)
     signal.signal(signal.SIGTERM, lambda *_: sys.exit("talos_vm: ended by SIGTERM"))
-    vm = Vm(rest[0])
+    path = pathlib.Path(rest[0]).absolute()
+    # A worker's directory is no DIR of its own, see need(). Only its timeline's process is told it.
+    if command == "watch" and path.name == "worker" and Vm(path.parent).worker:
+        return Vm(path.parent).worker.watch()
+    vm = Vm(path)
     if command == "create":
-        return vm.create()
+        return vm.create(pair)
     if command == "expire":
         return vm.expire(rest[1])
     vm.need()
     if command == "start":
-        vm.boot(cut_off=True)
+        off = [machine for machine in vm.machines() if not machine.pid()]
+        if not off:
+            fail("it runs already")
+        for machine in off:
+            machine.boot(cut_off=True)
         vm.write_run()
+    elif command == "pod":
+        vm.pod(rest[1])
+    elif command == "calm":
+        vm.calm()
     elif command == "wait":
         vm.wait(600)
     elif command == "status":
-        try:
-            answer = vm.machine_status() if vm.pid() else None
-        except subprocess.TimeoutExpired:
-            answer = None
-        print(f"{vm.state['hostname']}: {'QEMU runs' if vm.pid() else 'off'}, {answer or 'no answer'}")
+        for machine in vm.machines():
+            try:
+                answer = machine.machine_status() if machine.pid() else None
+            except subprocess.TimeoutExpired:
+                answer = None
+            print(f"{machine.state['hostname']}: {'QEMU runs' if machine.pid() else 'off'}, {answer or 'no answer'}")
     elif command == "destroy":
         vm.destroy()
         if cache:

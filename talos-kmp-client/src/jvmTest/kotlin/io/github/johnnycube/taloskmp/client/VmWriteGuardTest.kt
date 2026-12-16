@@ -145,6 +145,8 @@ class VmWriteGuardTest {
             runText.replace("guestAddress=10.0.2.15", "guestAddress=10.0.2.15,192.168.10.10"),
             runText.replace("hostname=$name", "hostname=talos-cp-1"),
             runText + "extra=1\n",
+            // Two machines, as `create DIR --worker` records them: this guard knows one.
+            runText + "worker.hostname=w1-7a1b2c3d4e5f\nworker.address=10.0.3.3\n",
             "",
         )) {
             assertFailsWith<IllegalArgumentException>(wrong) { VmRun.parse(wrong) }
