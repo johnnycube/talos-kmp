@@ -17,7 +17,7 @@ A useful report contains:
 - what an attacker controls (for example a talosconfig, a Talos API response or a server certificate),
 - the impact, and steps or a test that reproduce it.
 
-You will get an acknowledgement within seven days. Fixes are developed in a private fork of the advisory and
+I answer as soon as I can. Fixes are developed in a private fork of the advisory and
 published together with the advisory once a fixed version is available. Reporters are credited unless they
 prefer otherwise.
 

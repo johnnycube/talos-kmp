@@ -70,7 +70,7 @@ val compileWithOlderKotlin = tasks.register<JavaExec>("compileWithOlderKotlin") 
     maxHeapSize = "1g"
     argumentProviders.add(
         CommandLineArgumentProvider {
-            // kotlin.time.Instant, the type of two properties, is stable since Kotlin 2.3.
+            // kotlin.time.Instant, the type of three properties, is stable since Kotlin 2.3.
             listOf("-opt-in=kotlin.time.ExperimentalTime", "-no-stdlib", "-no-reflect", "-jvm-target", "17") +
                 listOf("-classpath", olderConsumer.asPath, "-d", classes.get().asFile.path, source.asFile.path)
         },
