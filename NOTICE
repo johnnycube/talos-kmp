@@ -1,7 +1,10 @@
 talos-kmp
 Copyright 2026 Johannes Küber
+https://github.com/johnnycube/talos-kmp
 
 This product is licensed under the Apache License, Version 2.0 (see LICENSE).
 
-This product includes the Talos protocol definitions in talos-kmp-protocol/src/commonMain/proto,
-which are licensed under the Mozilla Public License, Version 2.0 (see LICENSE-MPL-2.0 there).
+The types in talos-kmp-protocol are generated from the Talos protocol definitions (Copyright Sidero Labs),
+which are licensed under the Mozilla Public License, Version 2.0. Their source is in the repository above, at the
+tag of the version, in talos-kmp-protocol/src/commonMain/proto. The text of that license is beside them, and in the
+jars of talos-kmp-protocol as META-INF/LICENSE-MPL-2.0.

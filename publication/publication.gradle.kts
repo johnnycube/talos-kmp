@@ -28,9 +28,13 @@ subprojects {
 
         // The sources jars are of this type, the parent of the one a build script calls Jar.
         tasks.withType<org.gradle.jvm.tasks.Jar>().configureEach {
+            val texts = listOf(rootProject.file("LICENSE"), rootProject.file("NOTICE")) +
+                listOf(project.file("src/commonMain/proto/LICENSE-MPL-2.0")).filter { project.name == "talos-kmp-protocol" }
+            // A file that is not there would only be left out.
+            texts.forEach { if (!it.isFile) throw GradleException("$it is missing: every jar has to have it") }
             into("META-INF") {
-                from(rootProject.files("LICENSE", "NOTICE"))
-                if (project.name == "talos-kmp-protocol") from("src/commonMain/proto/LICENSE-MPL-2.0")
+                from(texts)
+                filesMatching("**/NOTICE") { filter { it.replace("tag of the version", "tag v$version") } }
             }
         }
 

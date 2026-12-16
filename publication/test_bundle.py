@@ -4,6 +4,9 @@ import contextlib
 import hashlib
 import io
 import json
+import os
+import shutil
+import subprocess
 import tempfile
 import unittest
 import zipfile
@@ -15,11 +18,18 @@ import bundle
 VERSION = "1.0.0"
 POM = """<project xmlns="http://maven.apache.org/POM/4.0.0"><groupId>io.github.johnnycube</groupId><artifactId>{artifact}</artifactId>
 <version>1.0.0</version><name>n</name><description>d</description><url>u</url>
-<licenses><license><name>Apache-2.0</name><url>u</url></license></licenses>
+<licenses><license><name>Apache-2.0</name><url>u</url></license>{more}</licenses>
 <developers><developer><name>n</name></developer></developers>
 <scm><connection>c</connection><developerConnection>d</developerConnection><url>u</url></scm>
 <dependencies><dependency><artifactId>talos-kmp-writes-jvm</artifactId><version>1.0.0</version><scope>runtime</scope></dependency>
 </dependencies></project>"""
+
+
+MPL = "<license><name>MPL-2.0</name><url>u</url></license>"
+
+
+def pom(artifact):
+    return POM.format(artifact=artifact, more=MPL if "protocol" in artifact else "").encode()
 
 
 def variant(name="jvmApiElements", platform="jvm", usage="java-api", dependencies=("talos-kmp-config",)):
@@ -27,11 +37,16 @@ def variant(name="jvmApiElements", platform="jvm", usage="java-api", dependencie
     return {"name": name, "attributes": attributes, "dependencies": [{"module": module} for module in dependencies]}
 
 
-def jar(**entries):
+CONTENT = {"META-INF/LICENSE": "l", "META-INF/NOTICE": "at the tag v1.0.0, in", "META-INF/LICENSE-MPL-2.0": "m",
+           "a/A.class": "c", "commonMain/a/A.kt": "k"}
+
+
+def jar(without="", **entries):
     data = io.BytesIO()
     with zipfile.ZipFile(data, "w") as file:
-        for name, text in {"META-INF/LICENSE": "l", "META-INF/NOTICE": "n", **entries}.items():
-            file.writestr(name, text)
+        for name, text in {**CONTENT, **entries}.items():
+            if name != without:
+                file.writestr(name, text)
     return data.getvalue()
 
 
@@ -45,7 +60,7 @@ class RepositoryTest(unittest.TestCase):
         for name in bundle.expected_files(VERSION):
             artifact = name.split("/")[-3]
             if name.endswith(".pom"):
-                self.put(name, POM.format(artifact=artifact).encode())
+                self.put(name, pom(artifact))
             elif name.endswith(".module"):
                 self.put(name, json.dumps({"variants": [variant()]}).encode())
             else:
@@ -98,8 +113,7 @@ class RepositoryTest(unittest.TestCase):
         self.finds("names an iOS target", "the variant iosArm64ApiElements is for native")
 
     def test_ios_in_a_pom_the_tooling_metadata_and_a_jar(self):
-        pom = self.path("talos-kmp-config", ".pom")
-        self.put(pom, (self.repository / pom).read_bytes().replace(b">d<", b">for iOS<"))
+        self.put(self.path("talos-kmp-config", ".pom"), pom("talos-kmp-config").replace(b">d<", b">for iOS<"))
         self.put(self.path("talos-kmp-config", "-kotlin-tooling-metadata.json"), b'{"target": "ios_arm64"}')
         structure = {"META-INF/kotlin-project-structure-metadata.json": '{"name": "iosArm64ApiElements"}'}
         self.put(self.path("talos-kmp-writes", ".jar"), jar(**structure))
@@ -111,42 +125,53 @@ class RepositoryTest(unittest.TestCase):
         self.finds()
 
     def test_every_field_central_requires(self):
-        pom = self.path("talos-kmp-client", ".pom")
-        text = POM.format(artifact="talos-kmp-client")
+        file = self.path("talos-kmp-client", ".pom")
+        text = pom("talos-kmp-client").decode()
         for field, part in (
             ("description", "<description>d</description>"), ("name", "<name>n</name><description>"), ("url", "</description><url>u</url>"),
-            ("licenses/license/name", "<name>Apache-2.0</name>"), ("developers/developer/name", "<developer><name>n</name></developer>"),
+            ("licenses/license/url", "<url>u</url></license>"), ("developers/developer/name", "<developer><name>n</name></developer>"),
             ("scm/connection", "<connection>c</connection>"), ("scm/url", "</developerConnection><url>u</url>"),
         ):
-            kept = {"name": "<description>", "url": "</description>", "scm/url": "</developerConnection>"}.get(field, "")
+            kept = {"name": "<description>", "url": "</description>", "scm/url": "</developerConnection>", "licenses/license/url": "</license>"}
             with self.subTest(field):
                 self.assertIn(part, text)
-                self.put(pom, text.replace(part, kept).encode())
+                self.put(file, text.replace(part, kept.get(field, "")).encode())
                 self.finds(f"<{field}> is missing")
-        self.put(pom, POM.format(artifact="talos-kmp-writes").encode())
+        self.put(file, pom("talos-kmp-writes"))
         self.finds("<artifactId> is 'talos-kmp-writes', not 'talos-kmp-client'")
 
+    def test_the_protocol_types_go_with_their_licence(self):
+        self.put(self.path("talos-kmp-protocol-jvm", ".pom"), pom("talos-kmp-protocol-jvm").replace(MPL.encode(), b""))
+        for end in (".jar", "-sources.jar", "-javadoc.jar"):
+            self.put(self.path("talos-kmp-protocol-jvm", end), jar(without="META-INF/LICENSE-MPL-2.0"))
+        missing = "has no META-INF/LICENSE-MPL-2.0"
+        self.finds(missing, missing, missing, "the licences are ['Apache-2.0'], not ['Apache-2.0', 'MPL-2.0']")
+
+    def test_a_jar_has_its_classes_its_sources_and_a_true_notice(self):
+        self.put(self.path("talos-kmp-client-jvm", ".jar"), jar(without="a/A.class"))
+        self.put(self.path("talos-kmp-client-jvm", "-sources.jar"), jar(without="commonMain/a/A.kt"))
+        self.put(self.path("talos-kmp-client", ".jar"), jar(without="a/A.class"))
+        self.put(self.path("talos-kmp-config-jvm", ".jar"), jar(**{"META-INF/NOTICE": "at the tag of the version, in"}))
+        self.finds("has no .kt file", "has no .class file", "META-INF/NOTICE does not name the tag v1.0.0")
+
     def test_the_writes_on_a_compile_classpath(self):
-        pom = self.path("talos-kmp-client-jvm", ".pom")
-        self.put(pom, (self.repository / pom).read_bytes().replace(b"runtime", b"compile"))
+        file = self.path("talos-kmp-client-jvm", ".pom")
+        self.put(file, pom("talos-kmp-client-jvm").replace(b"runtime", b"compile"))
         self.put(self.path("talos-kmp-testing-jvm", ".module"), json.dumps({"variants": [variant(dependencies=("talos-kmp-writes",))]}).encode())
         self.finds("talos-kmp-writes-jvm has the scope 'compile'", "jvmApiElements exports talos-kmp-writes")
 
     def test_a_dependency_on_a_snapshot(self):
-        pom = self.path("talos-kmp-client-jvm", ".pom")
-        self.put(pom, (self.repository / pom).read_bytes().replace(b"<version>1.0.0</version><scope>", b"<version>1.0.0-SNAPSHOT</version><scope>"))
+        file = self.path("talos-kmp-client-jvm", ".pom")
+        self.put(file, pom("talos-kmp-client-jvm").replace(b"<version>1.0.0</version><scope>", b"<version>1.0.0-SNAPSHOT</version><scope>"))
         self.finds("has the version '1.0.0-SNAPSHOT'")
 
     def test_checksums_signatures_and_licences(self):
         jar_file = self.path("talos-kmp-client-jvm", ".jar")
         self.write(f"{jar_file}.sha1", b"0" * 40)
         self.write(f"{jar_file}.asc", b"bad")
-        self.put(self.path("talos-kmp-client-jvm", ".pom"), POM.format(artifact="talos-kmp-client-jvm").encode())
+        self.put(self.path("talos-kmp-client-jvm", ".pom"), pom("talos-kmp-client-jvm"))
         (self.repository / (self.path("talos-kmp-client-jvm", ".pom") + ".asc")).unlink()
-        data = io.BytesIO()
-        with zipfile.ZipFile(data, "w") as empty:
-            empty.writestr("META-INF/LICENSE", "l")
-        self.put(self.path("talos-kmp-config-jvm", ".jar"), data.getvalue())
+        self.put(self.path("talos-kmp-config-jvm", ".jar"), jar(without="META-INF/NOTICE"))
         self.finds(".pom.asc: missing", "the sha1 is missing or wrong", "the signature is not one of the key", "has no META-INF/NOTICE")
 
 
@@ -160,14 +185,91 @@ class KeyTest(unittest.TestCase):
 
 
 class ReleaseTest(unittest.TestCase):
-    def test_only_a_clean_tag_of_1_0_or_later_is_a_release(self):
-        for version, tags, changes, release in (
-            ("1.0.0", "v1.0.0", "", True), ("1.0.0", "", "", False), ("1.0.0", "v1.0.1", "", False),
-            ("1.0.0", "v1.0.0", " M README.md", False), ("0.5.0", "v0.5.0", "", False), ("1.0.0-rc.1", "v1.0.0-rc.1", "", False),
-        ):
-            with self.subTest(version=version, tags=tags, changes=changes):
-                with mock.patch.object(bundle, "git", lambda command, *_: tags if command == "tag" else changes):
-                    self.assertEqual(release, bundle.is_release(version))
+    """A repository with a tag signed by an SSH key, each made for the test."""
+
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.dir = Path(directory.name)
+        self.source = self.dir / "source"
+        for name in ("key", "other"):
+            subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", str(self.dir / name)], check=True)
+        self.git("init", "-q", str(self.source), where=self.dir)
+        (self.source / "a.txt").write_text("tagged\n")
+        (self.source / ".gitignore").write_text("ignored/\n")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "x")
+        self.tag("v1.0.0")
+
+    def git(self, *arguments, where=None):
+        settings = ("user.name=t", "user.email=t@example.org", "commit.gpgsign=false", "gpg.format=ssh", "core.hooksPath=/dev/null",
+                    f"user.signingkey={self.dir / 'key'}")
+        command = ["git", "-C", str(where or self.source), *(part for setting in settings for part in ("-c", setting)), *arguments]
+        # Not with the settings of who runs the test: they may sign every tag.
+        environment = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
+        return subprocess.run(command, check=True, capture_output=True, text=True, env=environment).stdout.strip()
+
+    def tag(self, name, *options):
+        self.git("tag", *(options or ("-s", "-m", name)), name)
+
+    def checkout(self, key="key", version="1.0.0"):
+        target = self.dir / "clone"
+        shutil.rmtree(target, ignore_errors=True)
+        bundle.checkout_of_tag(self.source, version, self.dir / f"{key}.pub", target)
+        return {str(f.relative_to(target)): f.read_text() for f in target.rglob("*") if f.is_file() and ".git" not in f.relative_to(target).parts}
+
+    def refused(self, expected, **arguments):
+        with self.assertRaisesRegex(bundle.BundleError, expected):
+            self.checkout(**arguments)
+
+    def test_nothing_of_the_checkout_gets_in(self):
+        tagged = {"a.txt": "tagged\n", ".gitignore": "ignored/\n"}
+        self.assertEqual(tagged, self.checkout())
+        (self.source / "Untracked.kt").write_text("x")
+        (self.source / "ignored").mkdir()
+        (self.source / "ignored/A.kt").write_text("x")
+        (self.source / "a.txt").write_text("changed\n")
+        self.git("update-index", "--assume-unchanged", "a.txt")
+        self.git("config", "status.showUntrackedFiles", "no")
+        self.assertEqual("", self.git("status", "--porcelain"))
+        self.assertEqual(tagged, self.checkout())
+
+    def test_no_setting_or_replacement_of_git_gets_in(self):
+        (self.source / ".git/info/attributes").write_text("a.txt filter=planted\n")
+        self.git("config", "filter.planted.smudge", "echo planted")
+        (self.source / "a.txt").write_text("replaced\n")
+        self.git("commit", "-q", "-a", "-m", "y")
+        self.git("replace", "v1.0.0^{commit}", "HEAD")
+        (self.dir / "gitconfig").write_text("[gpg \"ssh\"]\n\tprogram = true\n[core]\n\tautocrlf = true\n")
+        planted = {"GIT_CONFIG_GLOBAL": str(self.dir / "gitconfig"), "GIT_DIR": str(self.dir / "nowhere")}
+        with mock.patch.dict(os.environ, planted):
+            self.assertEqual("tagged\n", self.checkout()["a.txt"])
+            self.refused("is not signed with", key="other")
+
+    def test_the_tag_has_to_be_signed_with_the_key(self):
+        self.refused("is not signed with .*other.pub", key="other")
+        self.refused("there is no signed tag v1.0.1", version="1.0.1")
+        self.tag("v1.0.1", "-a", "-m", "unsigned")
+        self.refused("is not signed with", version="1.0.1")
+        self.git("tag", "v1.0.2")
+        self.refused("there is no signed tag v1.0.2", version="1.0.2")
+        (self.dir / "text.pub").write_text("nothing")
+        self.refused("is no public SSH key", key="text")
+
+    def test_a_signed_tag_under_another_name_is_not_that_version(self):
+        self.git("update-ref", "refs/tags/v1.1.0", "refs/tags/v1.0.0")
+        self.refused("there is no signed tag v1.1.0", version="1.1.0")
+
+    def test_a_release_names_its_version_and_both_keys(self):
+        for arguments in (["--release", "1.0.0"], ["--key", "A", "--release", "1.0.0"], ["--key", "A", "--tag-key", "f"],
+                          ["--throwaway-key", "--release", "1.0.0", "--tag-key", "f"]):
+            errors = io.StringIO()
+            with contextlib.redirect_stderr(errors):
+                self.assertEqual(1, bundle.main(arguments))
+            self.assertRegex(errors.getvalue(), "a release needs all of|a bundle is signed")
+        for version in ("0.5.0", "1.0.0-rc.1", "1.0"):
+            with self.assertRaisesRegex(bundle.BundleError, "is no release"):
+                bundle.release(None, version, Path("f"), [])
 
 
 if __name__ == "__main__":
