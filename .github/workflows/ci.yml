@@ -62,6 +62,10 @@ jobs:
       - name: Build
         run: ./gradlew build --continue --stacktrace
 
+      # What a release uploads to Maven Central, signed with a key made and deleted in this step. Uploads nothing.
+      - name: Rehearse the publication
+        run: python3 publication/bundle.py --throwaway-key
+
       - name: Upload reports
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

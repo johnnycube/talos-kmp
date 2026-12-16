@@ -38,6 +38,7 @@ Linux compiler only.
 ./gradlew checkApiBaseline           # the API still has what the release in compatibility/api-baseline/ has
 ./gradlew checkCompatibilityDoc      # docs/COMPATIBILITY.md shows compatibility/versions.json
 ./gradlew checkCompatibilityMatrix testCompatibilityScripts   # the generated matrix, and the scripts' own tests
+./gradlew testPublicationScript      # the tests of publication/bundle.py, see "Releasing"
 ```
 
 `build` runs all of these but the two that write files. Once the dependencies are there, no test of
@@ -125,7 +126,8 @@ The README lists the [modules](README.md#modules) and what is in each. What a ch
   because its upstream has no license: it is written against the field numbers of `cosi-project/runtime`.
 - `talos-kmp-writes` depends on the standard library alone, and stays an `implementation` dependency of the client.
 - `consumer-check` is not published. It proves with the compiler what a user of the library can and cannot do.
-- iOS is compiled and not published in 1.0: no iOS artifact in any publication.
+- iOS is compiled and not published in 1.0: no iOS artifact in any publication. The root build adds the iOS targets to every
+  module, and leaves them out with `-Ptaloskmp.publication`, which only `publication/bundle.py` sets.
 
 ## The public API
 
@@ -248,6 +250,46 @@ Trust:
   password are never kept or shown.
 - No thread keeps an endpoint's host in its name (`ThreadNames`, `ThreadNamesTest`). An OkHttp thread that runs none of our
   code cannot be renamed, and the README says which one that is.
+
+## Releasing
+
+The maintainer makes every release by hand. Until 1.0 a release is a signed tag and its notes, and nothing is published.
+From 1.0.0 on the JVM artifacts also go to Maven Central, as an archive uploaded by hand in its
+[portal](https://central.sonatype.com). Central's rules are [here](https://central.sonatype.org/publish/requirements/).
+
+`python3 publication/bundle.py --throwaway-key` rehearses the archive with a key it makes and deletes; CI does so on every
+run. It checks the list of the artifacts, the POMs, the checksums, the signatures and that nothing names iOS, and uploads
+nothing.
+
+**Once, before 1.0.0:**
+
+1. Sign in to the portal with the GitHub account `johnnycube`. That verifies the namespace `io.github.johnnycube`; without
+   it nothing can be uploaded.
+2. Make a GnuPG key for the releases: RSA, and the primary key itself signs, because Central ignores a subkey
+   (`gpg --quick-generate-key "NAME <ADDRESS>" rsa4096 sign 2y`). Name and address are public from then on.
+3. Keep a backup of the secret key, its passphrase and the revocation certificate away from the machine, and try to restore
+   it. A lost key can be replaced by a new one; one that somebody else has must be revoked.
+4. Send the public key to a key server Central reads: `gpg --keyserver keyserver.ubuntu.com --send-keys FINGERPRINT`.
+   Before the key expires, extend it and send it again.
+5. Make the repository public before the upload: the POMs, the documentation jars and the license of the protocol types
+   lead to it.
+
+**At each release:**
+
+1. Set the version in `build.gradle.kts`. For an x.y.0 from 1.0.0 on, take the baseline:
+   `python3 compatibility/api_baseline.py take 1.0.0`.
+2. Finish the notes and the compatibility results. For 1.0.0 also change what the README ("Status"), `SECURITY.md`
+   ("Releases") and the roadmap say about artifacts: Gradle builds name `io.github.johnnycube:talos-kmp-client`, Maven builds
+   `talos-kmp-client-jvm`.
+3. Run `./gradlew build`, commit, push, and wait for CI. Make the signed tag `v1.0.0` and push it.
+4. On the clean checkout of the tag: `python3 publication/bundle.py --key FINGERPRINT`. The archive is
+   `build/publication/talos-kmp-1.0.0.zip`; a name that ends in `-rehearsal` says that something of this is not so.
+5. Upload it in the portal ("Publish Component"). When the portal has validated it, look at the list of the artifacts once
+   more and publish it, or drop it.
+6. When Central serves the version, build a project outside this repository against it, and publish the notes.
+
+**What cannot be undone:** a version on Central can never be changed, replaced or deleted. A mistake is corrected by the
+next version. Until "Publish" is pressed an upload can be dropped. A tag whose version was published never moves.
 
 ## Style
 
