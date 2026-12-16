@@ -39,6 +39,48 @@ dependencies {
     testImplementation(libs.kotlin.compiler.embeddable)
 }
 
+// What a consumer with an older Kotlin has on its compile classpath, its standard library included: the one the modules ask
+// for, not the one of this build.
+val olderConsumer = configurations.create("olderConsumer") {
+    isCanBeConsumed = false
+    attributes {
+        attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage.JAVA_API))
+        attribute(KotlinPlatformType.attribute, KotlinPlatformType.jvm)
+    }
+}
+val olderCompiler = configurations.create("olderCompiler") { isCanBeConsumed = false }
+
+dependencies {
+    olderConsumer(project(":talos-kmp-writes"))
+    olderConsumer(project(":talos-kmp-testing"))
+    olderCompiler(libs.kotlin.compiler.older)
+}
+
+// PublicApi.kt uses every public declaration, so this reads all of the API with that compiler.
+val compileWithOlderKotlin = tasks.register<JavaExec>("compileWithOlderKotlin") {
+    group = LifecycleBasePlugin.VERIFICATION_GROUP
+    description = "Compiles PublicApi.kt with the oldest Kotlin a consumer is tested with."
+    val source = layout.projectDirectory.file("src/test/kotlin/io/github/johnnycube/taloskmp/consumer/PublicApi.kt")
+    val classes = layout.buildDirectory.dir("older-kotlin")
+    inputs.file(source).withPathSensitivity(PathSensitivity.NONE)
+    inputs.files(olderConsumer).withNormalizer(ClasspathNormalizer::class.java)
+    outputs.dir(classes)
+    classpath = olderCompiler
+    mainClass.set("org.jetbrains.kotlin.cli.jvm.K2JVMCompiler")
+    maxHeapSize = "1g"
+    argumentProviders.add(
+        CommandLineArgumentProvider {
+            // kotlin.time.Instant, the type of two properties, is stable since Kotlin 2.3.
+            listOf("-opt-in=kotlin.time.ExperimentalTime", "-no-stdlib", "-no-reflect", "-jvm-target", "17") +
+                listOf("-classpath", olderConsumer.asPath, "-d", classes.get().asFile.path, source.asFile.path)
+        },
+    )
+}
+
+tasks.check {
+    dependsOn(compileWithOlderKotlin)
+}
+
 tasks.test {
     val readOnly = configurations.compileClasspath
     val withWrites = configurations.testCompileClasspath

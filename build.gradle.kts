@@ -1,4 +1,5 @@
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
+import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
 import org.jetbrains.kotlin.gradle.dsl.abi.ExperimentalAbiValidation
 
 plugins {
@@ -24,6 +25,14 @@ subprojects {
                 iosArm64()
                 iosSimulatorArm64()
             }
+            // What a consumer needs: its compiler reads class files up to one version above its own, and the Android Gradle
+            // plugin brings Kotlin 2.2. So the code and the standard library it asks for stay at 2.3 while the build's
+            // compiler moves on. consumer-check compiles with that older Kotlin.
+            compilerOptions {
+                languageVersion = KotlinVersion.KOTLIN_2_3
+                apiVersion = KotlinVersion.KOTLIN_2_3
+            }
+            coreLibrariesVersion = libs.versions.kotlin.consumer.stdlib.get()
             // Kotlin's built-in ABI validation: the public API of every module is recorded in api/ (a JVM dump and
             // a klib dump for the iOS targets) and `check` fails when it changes. After a deliberate API change, run
             // `./gradlew updateKotlinAbi` and commit the dumps.

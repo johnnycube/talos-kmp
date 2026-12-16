@@ -13,6 +13,9 @@ A cell of the matrix has one of four states:
 
 (?) marks a statement that is not confirmed. The test matrix of the plan settles it.
 
+The build of a consumer needs Kotlin 2.2.10 or newer; tested with that, also as the built-in Kotlin of the Android Gradle
+plugin 9.5.3.
+
 ## Matrix
 
 <!-- compatibility matrix: begin -->

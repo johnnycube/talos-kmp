@@ -1,6 +1,10 @@
 # Versions checked against Maven Central on 6 December 2026 (latest stable releases).
 [versions]
 kotlin = "2.5.0"
+# The standard library the published modules ask for, see the root build; and the Kotlin of the Android Gradle plugin 9.5,
+# the oldest a consumer is tested with.
+kotlin-consumer-stdlib = "2.3.21"
+kotlin-consumer-compiler = "2.2.10"
 coroutines = "1.11.0"
 wire = "7.2.2"
 okhttp = "5.5.1"
@@ -22,6 +26,8 @@ snakeyaml-engine-kmp = { module = "it.krzeminski:snakeyaml-engine-kmp", version.
 ktlint-cli = { module = "com.pinterest.ktlint:ktlint-cli", version.ref = "ktlint" }
 # The compiler the build already runs, for consumer-check's test that compiles code which must not compile.
 kotlin-compiler-embeddable = { module = "org.jetbrains.kotlin:kotlin-compiler-embeddable", version.ref = "kotlin" }
+# A consumer's older compiler, for consumer-check's compileWithOlderKotlin.
+kotlin-compiler-older = { module = "org.jetbrains.kotlin:kotlin-compiler-embeddable", version.ref = "kotlin-consumer-compiler" }
 
 [plugins]
 kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
