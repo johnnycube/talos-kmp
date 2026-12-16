@@ -88,6 +88,21 @@ class TalosVmTest(unittest.TestCase):
             talos_vm.main(["status", str(self.dir)])
         self.assertFalse(self.dir.exists())
 
+    def test_only_a_directory_of_this_script_is_worked_on(self):
+        self.made()
+        talos_vm.Vm(self.dir).need()
+        link = self.base / "link"
+        link.symlink_to(self.dir)
+        others = [link, self.base]
+        for number, state in enumerate(({}, [], {"hostname": "talos-cp-1"}, {"hostname": "w1-000000000001x"}, {"hostname": 1})):
+            other = self.base / f"other{number}"
+            other.mkdir()
+            (other / "vm.json").write_text(json.dumps(state))
+            others.append(other)
+        for other in others:
+            with self.subTest(other.name), self.assertRaises(SystemExit):
+                talos_vm.Vm(other).need()
+
     @unittest.skipUnless(sys.platform == "linux", "needs /proc")
     def test_the_timer_ends_its_own_machine_only(self):
         self.made()

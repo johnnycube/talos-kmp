@@ -21,7 +21,8 @@ makes it safe:
   proxy, before DIR/run.properties exists: no call it gets can go on to another machine.
 - Every talosctl call names the talosconfig in DIR. Your own talosconfig and kubeconfig are neither read nor written.
 - A create that fails or is interrupted destroys what it made, the keys too. Killed with SIGKILL it cannot.
-- A timer of your systemd session destroys it, with its disk and keys, four hours after its create, running or not. When
+- A timer of your systemd session destroys it, with its disk and keys, four hours after its create, running or not (a
+  suspended computer may not count the time it slept). When
   that session ends before (you log out), the machine ends with it, but DIR stays: destroy it yourself.
 
 DIR/timeline.log has what was seen from outside, with times: QEMU's reset, shutdown and end, and the boot id of the
@@ -216,7 +217,9 @@ class Vm:
         self.state = json.loads(self.state_file.read_text()) if self.state_file.exists() else None
 
     def need(self):
-        if self.state is None:
+        # It is what may be deleted: a directory itself, not a link to one, with the name only this script gives a machine.
+        name = self.state.get("hostname") if isinstance(self.state, dict) else None
+        if self.dir.is_symlink() or not (isinstance(name, str) and re.fullmatch(r"w1-[0-9a-f]{12}", name)):
             fail(f"{self.dir} is not a directory of this script")
 
     def save(self):
