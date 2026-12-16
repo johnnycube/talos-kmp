@@ -142,12 +142,18 @@ The rules a user can rely on are in the README, ["What 1.x will keep"](README.md
   there, never on the file.
 - `checkApiBaseline` holds the dumps of the four modules the promise covers to those of the last releases, in
   `compatibility/api-baseline/<version>/`; `updateKotlinAbi` does not touch them. The header of
-  `compatibility/api_baseline.py` says which change is a break under each rule. It sees no default, constant value,
-  parameter name or nullability.
-- Before 1.0 a deliberate break is let through with `python3 compatibility/api_baseline.py take 0.6.0` (the version that will
-  have it). From 1.0.0 on every x.y.0 adds its baseline with the same command, and none is ever written again. For 1.0.0:
-  set the version, run `./gradlew build` up to the complaint about the missing baseline, then
-  `python3 compatibility/api_baseline.py take 1.0.0`.
+  `compatibility/api_baseline.py` says which change is a break under each rule. The iOS dumps are held too, as evidence for
+  the common code and with no promise for iOS: only they show the result of a suspend function, type arguments, nullability
+  and which parameter has a default. For what only the JVM has (`TalosClients`, `TalosIdentity`) nothing shows those but
+  `PublicApi.kt`, and no dump shows the value of a default or a constant, or the name of a parameter.
+- The baseline of a release is what it ships. Before 1.0 a deliberate break is let through by setting the version that will
+  have it and `python3 compatibility/api_baseline.py take 0.6.0`. From 1.0.0 on an x.y.0 without a baseline may still grow,
+  and the baseline is the last step before the full build of the tag; with it the dumps have to equal it, in a patch too.
+  So after a release the first growth sets the next minor version in `build.gradle.kts`.
+- The published modules are compiled for Kotlin 2.3 (language, API and standard library), by the build's newer compiler.
+  `compileWithOlderKotlin` in `consumer-check` compiles `PublicApi.kt` with Kotlin 2.2.10. Kotlin 2.5 gives no warning about
+  2.3, the oldest level it does not call deprecated. Nobody has announced when 2.3 goes; if Kotlin goes on as it did, 2.6
+  warns about it and 2.7 drops it. Then raise the level, in a minor release and with a note.
 - A new opt-in marker that means "experimental" goes into `MARKERS` of the script, and what it marks into
   `compatibility/api-baseline/experimental.txt`, before a baseline is taken: that leaves it out.
 - Every change that breaks a caller gets a row in the migration table of `docs/releases/unreleased.md`.
@@ -276,14 +282,15 @@ nothing.
 
 **At each release:**
 
-1. Set the version in `build.gradle.kts`. For an x.y.0 from 1.0.0 on, take the baseline:
-   `python3 compatibility/api_baseline.py take 1.0.0`.
+1. Set the version in `build.gradle.kts`.
 2. Finish the notes and the compatibility results. For 1.0.0 also change what the README ("Status"), `SECURITY.md`
    ("Releases") and the roadmap say about artifacts: Gradle builds name `io.github.johnnycube:talos-kmp-client`, Maven builds
    `talos-kmp-client-jvm`.
-3. Run `./gradlew build`, commit, push, and wait for CI. Make the signed tag `v1.0.0` and push it.
-4. On the clean checkout of the tag: `python3 publication/bundle.py --key FINGERPRINT`. The archive is
-   `build/publication/talos-kmp-1.0.0.zip`; a name that ends in `-rehearsal` says that something of this is not so.
+3. For an x.y.0 from 1.0.0 on take the baseline, as the last change: `python3 compatibility/api_baseline.py take 1.0.0`.
+   Run `./gradlew build`, commit, push, and wait for CI. Make the signed tag `v1.0.0` and push it.
+4. With the script of the tag: `python3 publication/bundle.py --key FINGERPRINT --release 1.0.0 --tag-key FILE`. FILE is the
+   public SSH key that signs the tags. It clones the tag, checks its signature, runs the full build there and only then
+   makes `build/publication/talos-kmp-1.0.0.zip`; an archive that ends in `-rehearsal` is not for upload.
 5. Upload it in the portal ("Publish Component"). When the portal has validated it, look at the list of the artifacts once
    more and publish it, or drop it.
 6. When Central serves the version, build a project outside this repository against it, and publish the notes.

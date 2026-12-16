@@ -310,6 +310,16 @@ something of them. For source code, `consumer-check`'s `PublicApi.kt` uses every
 7. The promise covers the JVM artifacts, which Android uses. The iOS targets are compiled in the build and are not
    published in 1.0; they come after it.
 
+A consumer needs Kotlin 2.2.10 or newer, which the Android Gradle plugin 9.5.3 brings. Before Kotlin 2.3 the two properties
+of the type `kotlin.time.Instant` ask for `@OptIn(ExperimentalTime::class)`.
+
+An Android app with R8 needs three things because of Bouncy Castle, which does the TLS with a node:
+`-dontwarn org.bouncycastle.**`; one copy of a file that each of its jars has, with
+`packaging { resources { pickFirsts += "META-INF/LICENSE.md" } }`; and `-keep` rules for the classes its providers load by
+name (`org.bouncycastle.jcajce.provider.**`, and of `org.bouncycastle.jce.provider` and `org.bouncycastle.jsse.provider`
+what they create by reflection). A rule that is missing may not crash: TLS then offers less, or another provider takes its
+place. So connect to a node with the shrunk app.
+
 ## Modules
 
 | Module | Content |
