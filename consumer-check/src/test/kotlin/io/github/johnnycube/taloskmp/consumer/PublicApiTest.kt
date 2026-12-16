@@ -8,6 +8,7 @@ import org.jetbrains.org.objectweb.asm.MethodVisitor
 import org.jetbrains.org.objectweb.asm.Opcodes
 import java.io.File
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.test.fail
@@ -43,8 +44,7 @@ class PublicApiTest {
     /** Not the twins with a mask, which a call that leaves an argument out uses. */
     private fun hasNeighboursOfOneType(declaration: String): Boolean {
         if ("\$default(" in declaration || DEFAULTED_CONSTRUCTOR in declaration) return false
-        val parameters = PARAMETER.findAll(declaration.substringAfter('(', "").substringBefore(')')).map { it.value }.toList()
-        return parameters.zipWithNext().any { (first, second) -> first == second }
+        return parameters(declaration).zipWithNext().any { (first, second) -> first == second }
     }
 
     @Test
@@ -65,6 +65,31 @@ class PublicApiTest {
         )
     }
 
+    @Test
+    fun aConstructorHiddenBehindAWiderOneAndItsDefaultsNeedNoUse() {
+        val limits = "io/github/johnnycube/taloskmp/client/LogLimits"
+        val grown = listOf(
+            "public final class $limits {",
+            "\tpublic fun <init> ()V",
+            "\tpublic synthetic fun <init> (II)V",
+            "\tpublic fun <init> (III)V",
+            "\tpublic synthetic fun <init> (IIII$MARKER)V",
+            "\tpublic synthetic fun <init> (III$MARKER)V",
+            "}",
+        )
+        assertEquals(
+            listOf("$limits.<init>(III)V", "$limits.<init>(IIII$MARKER)V"),
+            declarations(grown),
+        )
+        // Beside a constructor that is not hidden the twin is the one that a call with defaults uses.
+        val visible = grown.map { it.replace("synthetic fun <init> (II)V", "fun <init> (II)V") }
+        assertContains(declarations(visible), "$limits.<init>(III$MARKER)V")
+        // An unsigned parameter is a J with a marker.
+        val unsigned = listOf("J$MARKER", "JI$MARKER", "JZ$MARKER", "JZI$MARKER").map { "\tpublic synthetic fun <init> ($it)V" }
+        assertEquals(listOf("$limits.<init>(JZI$MARKER)V"), declarations(listOf(grown.first()) + unsigned + "}"))
+        assertEquals(listOf("$limits.<init>(JI$MARKER)V"), declarations(listOf(grown.first()) + unsigned.take(2) + "}"))
+    }
+
     /** The members of a JVM dump as `owner.name(descriptor)`, with the `$default` twins that stand for default arguments. */
     private fun declarations(dump: List<String>): List<String> {
         var owner = ""
@@ -81,11 +106,29 @@ class PublicApiTest {
                 // What the compiler adds for Java when every parameter has a default; Kotlin calls the twin with the mask.
                 constructor && descriptor == "()V" && DEFAULTED_CONSTRUCTOR in dump.constructorsOf(owner) -> null
                 // Hidden: kept for compiled code, and no source can name it.
-                constructor && "synthetic" in modifiers && DEFAULTED_CONSTRUCTOR !in descriptor -> null
+                constructor && "synthetic" in modifiers &&
+                    (DEFAULTED_CONSTRUCTOR !in descriptor || isTwinOfHidden(descriptor, dump.constructorsOf(owner))) -> null
                 else -> "$owner.$name$descriptor"
             }
         }
     }
+
+    /**
+     * The twin that stands for the defaults of a hidden constructor: hidden with it, though the dump does not say so. It has
+     * the parameters, a mask for each 32 of them and the marker. With an unsigned parameter every constructor is `synthetic`
+     * and has the marker; hidden is then the one that a wider constructor begins with, as rule 1 of the README has it.
+     */
+    private fun isTwinOfHidden(descriptor: String, constructors: String): Boolean {
+        val all = parameters(descriptor).dropLast(1)
+        val own = all.indices.map { all.take(it) }.first { it.size + (it.size + 31) / 32 == all.size }
+        val others = constructors.lines().mapNotNull { MEMBER.find(it)?.destructured }.filter { (_, _, other) -> other != descriptor }
+            .map { (modifiers, _, other) -> ("synthetic" in modifiers) to parameters(other) }
+        val wider = others.map { (_, other) -> other - MARKER }.any { it.size > own.size && it.take(own.size) == own }
+        return (true to own) in others || (wider && (true to own + MARKER) in others)
+    }
+
+    private fun parameters(declaration: String): List<String> =
+        PARAMETER.findAll(declaration.substringAfter('(', "").substringBefore(')')).map { it.value }.toList()
 
     private fun List<String>.constructorsOf(owner: String): String {
         val start = indexOfFirst { CLASS.find(it)?.groupValues?.get(1) == owner }
@@ -156,6 +199,7 @@ class PublicApiTest {
         val CONSTANT = Regex("""static final +([ZBCSIJFD]|Ljava/lang/String;)""")
         val PARAMETER = Regex("""\[*(?:[ZBCSIJFD]|L[^;]+;)""")
         val GENERATED = setOf("equals", "hashCode", "toString", "values", "valueOf", "getEntries")
-        const val DEFAULTED_CONSTRUCTOR = "ILkotlin/jvm/internal/DefaultConstructorMarker;"
+        const val MARKER = "Lkotlin/jvm/internal/DefaultConstructorMarker;"
+        const val DEFAULTED_CONSTRUCTOR = "I$MARKER"
     }
 }
