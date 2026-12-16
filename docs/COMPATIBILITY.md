@@ -251,9 +251,9 @@ guard of its own over DIR/run.properties. poctos, the app this library is writte
 
 | Write | Answer | What the worker did |
 | --- | --- | --- |
-| `reboot()`, five times | `WriteAccepted` | `REBOOTING` at once, gone after 1 s, new kernel answers after 5 to 7 s by kexec, running and ready after 10 to 17 s and then without a break (45 s watched) |
+| `reboot()`, 14 times | `WriteAccepted` | `REBOOTING` at once, gone after 1 s, new kernel answers after 5 to 8 s by kexec, running and ready after 9 to 17 s, once after 34 s, and then without a break (45 s watched) |
 | `reboot()` with a pod that takes 60 s to stop | `WriteAccepted` | Gone after 21 s, ready after 32 s: the pod got 20 s, the kubelet's `shutdownGracePeriod`, not its own 60 s |
-| `shutdown()` | `WriteAccepted` | `SHUTTING_DOWN` at once, powered off after 1 s |
+| `shutdown()`, twice | `WriteAccepted` | `SHUTTING_DOWN` at once, powered off after 1 s |
 | `shutdown()` with the same pod | `WriteAccepted` | The drain waits for the pod: powered off after 61 s |
 | `shutdown()` with a pod whose disruption budget forbids its eviction | `WriteAccepted` | `SHUTTING_DOWN` for 5 minutes, the longest Talos waits for its drain, then powered off all the same, after 321 s |
 
