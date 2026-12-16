@@ -4,7 +4,7 @@
   "commit": "6420b19f5e68e4539bd22ed8a012bb0129a2a60f",
   "talosctl": "v1.14.8",
   "image": "ghcr.io/siderolabs/talos:v1.14.8@sha256:3d5d3cc018e576651eeaa7e8175bce485baa96d522d17676510d3ec17b8d87b5",
-  "role": "os:operator",
+  "role": "os:reader",
   "server": "v1.14.8",
   "runner": "local",
   "verdict": "tested",
@@ -14,97 +14,97 @@
       "class": "LiveTalosTest",
       "name": "serviceLogsEndOrStayOpenWhenFollowed",
       "result": "passed",
-      "seconds": 4.879
+      "seconds": 4.989
     },
     {
       "class": "LiveTalosTest",
       "name": "etcdMembersOnEveryControlPlaneNode",
       "result": "passed",
-      "seconds": 0.134
+      "seconds": 0.121
     },
     {
       "class": "LiveTalosTest",
       "name": "networkLinksOfEveryNode",
       "result": "passed",
-      "seconds": 0.171
+      "seconds": 0.172
     },
     {
       "class": "LiveTalosTest",
       "name": "mountsOfEveryNode",
       "result": "passed",
-      "seconds": 0.166
+      "seconds": 0.164
     },
     {
       "class": "LiveTalosTest",
       "name": "resourcesOfAnyTypeOnEveryNode",
       "result": "passed",
-      "seconds": 0.253
+      "seconds": 0.259
     },
     {
       "class": "LiveTalosTest",
       "name": "networkAddressesOfEveryNode",
       "result": "passed",
-      "seconds": 0.16
+      "seconds": 0.159
     },
     {
       "class": "LiveTalosTest",
       "name": "loadAverageOfEveryNode",
       "result": "passed",
-      "seconds": 0.076
+      "seconds": 0.112
     },
     {
       "class": "LiveTalosTest",
       "name": "rebootOfEveryNodeIsRefusedWhereItCannotChangeAnything",
       "result": "passed",
-      "seconds": 0.196
+      "seconds": 0.207
     },
     {
       "class": "LiveTalosTest",
       "name": "hostnameOfEveryNode",
       "result": "passed",
-      "seconds": 0.068
+      "seconds": 0.111
     },
     {
       "class": "LiveTalosTest",
       "name": "logIdsOfEveryNode",
       "result": "passed",
-      "seconds": 0.108
+      "seconds": 0.109
     },
     {
       "class": "LiveTalosTest",
       "name": "closesItsConnectionsWithoutAWordInTheLog",
       "result": "passed",
-      "seconds": 0.625
+      "seconds": 0.628
     },
     {
       "class": "LiveTalosTest",
       "name": "resourceFailuresAreTyped",
       "result": "passed",
-      "seconds": 0.33
+      "seconds": 0.338
     },
     {
       "class": "LiveTalosTest",
       "name": "clusterMembersListsEveryNodeWithAControlPlane",
       "result": "passed",
-      "seconds": 0.063
+      "seconds": 0.068
     },
     {
       "class": "LiveTalosTest",
       "name": "memoryOfEveryNode",
       "result": "passed",
-      "seconds": 0.07
+      "seconds": 0.113
     },
     {
       "class": "LiveTalosTest",
       "name": "etcdStatusOnEveryControlPlaneNode",
       "result": "passed",
-      "seconds": 0.11
+      "seconds": 0.075
     },
     {
       "class": "LiveTalosTest",
       "name": "theKernelLogEndsOrIsFollowedFromTheTail",
       "result": "passed",
-      "seconds": 3.17
+      "seconds": 3.164
     },
     {
       "class": "LiveTalosTest",
@@ -122,19 +122,19 @@
       "class": "LiveTalosTest",
       "name": "versionOfEveryNode",
       "result": "passed",
-      "seconds": 0.103
+      "seconds": 0.066
     },
     {
       "class": "LiveTalosTest",
       "name": "shutdownOfEveryNodeIsRefusedWhereItCannotChangeAnything",
       "result": "passed",
-      "seconds": 0.153
+      "seconds": 0.191
     },
     {
       "class": "LiveTalosTest",
       "name": "machineStatusOfEveryNode",
       "result": "passed",
-      "seconds": 0.107
+      "seconds": 0.068
     }
   ]
 }
