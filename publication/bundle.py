@@ -13,8 +13,9 @@ build/publication/talos-kmp-<version>.zip, with -rehearsal at the end of the nam
 
 A rehearsal takes the working tree as it is. A release takes nothing from it: the tag is cloned into an empty folder under
 build/, with no Git configuration, hook or attribute of this machine or checkout, its signature is checked against FILE, and
-there `./gradlew build` and `api_baseline.py check --release` pass before anything is published. (Gradle's own home and its
-cache are the machine's.)
+there `./gradlew build` and `api_baseline.py check --release` pass before anything is published. The baseline of each earlier
+release has to be what its tag has. Gradle's own home and its cache are the machine's, but an init script there stops it, and
+of Gradle's arguments after `--` a release takes only -D, -P, --max-workers= and --console=.
 
 What is checked of every publication: that the files are exactly those of expected_files, each with its checksums and a good
 signature by the key; that no file, POM, Gradle metadata or jar names an iOS target; that the jars have classes, sources and
@@ -195,14 +196,15 @@ def version_of_build(root: Path) -> str:
     return re.search(r'^    version = "([^"]+)"$', (root / "build.gradle.kts").read_text(), re.M)[1]
 
 
-def checkout_of_tag(source: Path, version: str, tag_key: Path, directory: Path) -> None:
-    """A clone of [source] in [directory], at the tag of [version], signed with [tag_key]. Git's settings do not count."""
+def git(*arguments):
+    """Git without any setting of this machine or its environment."""
     environment = {name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
     environment |= {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1", "GIT_ATTR_NOSYSTEM": "1", "GIT_NO_REPLACE_OBJECTS": "1"}
+    return subprocess.run(["git", *arguments], capture_output=True, text=True, env=environment)
 
-    def git(*arguments):
-        return subprocess.run(["git", *arguments], capture_output=True, text=True, env=environment)
 
+def checkout_of_tag(source: Path, version: str, tag_key: Path, directory: Path) -> None:
+    """A clone of [source] in [directory], at the tag of [version], signed with [tag_key]. Git's settings do not count."""
     tag = f"v{version}"
     cloned = git("clone", "--quiet", "--no-checkout", "--no-local", "--template=", str(source), str(directory))
     if cloned.returncode:
@@ -223,6 +225,31 @@ def checkout_of_tag(source: Path, version: str, tag_key: Path, directory: Path) 
         raise BundleError(f"the tag {tag} is not signed with {tag_key}: {checked.stderr.strip()}")
     if git("-C", str(directory), "checkout", "--quiet", "--detach", f"refs/tags/{tag}^{{commit}}").returncode:
         raise BundleError(f"git cannot check out {tag}")
+
+
+def gradle_problem(arguments: list):
+    """What in [arguments], the environment or Gradle's home could put other code into the build of a release."""
+    taken = ("-D", "-P", "--max-workers=", "--console=")
+    refused = [argument for argument in arguments if not argument.startswith(taken) or argument in taken]
+    if refused:
+        return f"a release gives Gradle only {', '.join(taken)}, not {' '.join(refused)}"
+    options = [os.environ.get(name, "") for name in ("GRADLE_OPTS", "JAVA_OPTS", "JAVA_TOOL_OPTIONS")]
+    if any("gradle.user.home" in text for text in (*arguments, *options)):
+        return "a release names Gradle's home by GRADLE_USER_HOME alone"
+    home = Path(os.environ.get("GRADLE_USER_HOME") or Path.home() / ".gradle")
+    scripts = [*home.glob("init.gradle*"), *home.glob("init.d/*.gradle*")]
+    return f"an init script would change the build of a release: {scripts[0]}" if scripts else None
+
+
+def baseline_problems(clone: Path, version: str) -> list:
+    """The baselines in [clone] of releases before [version] that are not what their tags have."""
+    problems = []
+    for folder in sorted((clone / "compatibility/api-baseline").glob("[0-9]*")):
+        path = f"compatibility/api-baseline/{folder.name}"
+        trees = [git("-C", str(clone), "rev-parse", "--verify", f"{commit}:{path}") for commit in (f"refs/tags/v{folder.name}", "HEAD")]
+        if folder.name != version and (trees[0].returncode or trees[0].stdout != trees[1].stdout):
+            problems.append(f"{path} is not what the tag v{folder.name} has")
+    return problems
 
 
 def publish(root: Path, gpg: Gpg, gradle_arguments: list) -> Path:
@@ -252,6 +279,10 @@ def rehearse(gpg: Gpg, gradle_arguments: list) -> Path:
 def release(gpg: Gpg, version: str, tag_key: Path, gradle_arguments: list) -> Path:
     if not re.fullmatch(r"[1-9]\d*\.\d+\.\d+", version):
         raise BundleError(f"{version} is no release: the first is 1.0.0")
+    problem = gradle_problem(gradle_arguments)
+    if problem:
+        raise BundleError(problem)
+    # To fail now and not after the build.
     gpg.unlock()
     (ROOT / "build").mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="release-", dir=ROOT / "build") as directory:
@@ -261,6 +292,9 @@ def release(gpg: Gpg, version: str, tag_key: Path, gradle_arguments: list) -> Pa
             raise BundleError(f"the tag v{version} has the version {version_of_build(clone)}")
         if (clone / "publication/bundle.py").read_bytes() != Path(__file__).read_bytes():
             raise BundleError(f"this script is not the one of the tag v{version}")
+        problems = baseline_problems(clone, version)
+        if problems:
+            raise BundleError("\n  ".join(problems))
         # The first ties the dumps to the code, the second to the baseline.
         for command in (
             ["./gradlew", *gradle_arguments, "build"],
@@ -270,6 +304,8 @@ def release(gpg: Gpg, version: str, tag_key: Path, gradle_arguments: list) -> Pa
                 raise BundleError(f"in the checkout of v{version} this failed: {' '.join(command)}")
         archive = ROOT / f"build/publication/talos-kmp-{version}.zip"
         archive.unlink(missing_ok=True)
+        # The agent may have forgotten the passphrase during the build.
+        gpg.unlock()
         repository = publish(clone, gpg, gradle_arguments)
         archive.parent.mkdir(exist_ok=True)
         write_archive(repository, version, archive)

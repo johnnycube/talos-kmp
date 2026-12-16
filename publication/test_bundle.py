@@ -260,6 +260,66 @@ class ReleaseTest(unittest.TestCase):
         self.git("update-ref", "refs/tags/v1.1.0", "refs/tags/v1.0.0")
         self.refused("there is no signed tag v1.1.0", version="1.1.0")
 
+    def release(self, *arguments, version="1.1.0", spoil=None, **environment):
+        """What a release of a repository with stand-ins for Gradle and the baseline script does, step by step."""
+        steps = self.dir / "steps"
+        steps.write_text("")
+        for name, text in {
+            "build.gradle.kts": f'    version = "{version}"\n',
+            "publication/bundle.py": Path(bundle.__file__).read_text(),
+            "compatibility/api_baseline.py": f"open({str(steps)!r}, 'a').write('baseline ')",
+            "gradlew": f"#!/bin/sh\nprintf 'gradle ' >> {steps}\n",
+            **({"compatibility/api-baseline/1.0.0/a.api": "one"} if version == "1.0.0" else {}),
+            **({"compatibility/api-baseline/1.0.0/a.api": spoil} if spoil else {}),
+        }.items():
+            (self.source / name).parent.mkdir(parents=True, exist_ok=True)
+            (self.source / name).write_text(text)
+        (self.source / "gradlew").chmod(0o755)
+        self.git("add", "-A")
+        self.git("commit", "-q", "--allow-empty", "-m", version)
+        self.git("tag", "-f", "-s", "-m", version, f"v{version}")
+
+        class Key:
+            def unlock(self):
+                steps.write_text(steps.read_text() + "unlock ")
+
+        def publish(root, *_):
+            steps.write_text(steps.read_text() + "publish ")
+            return root
+
+        home = {"GRADLE_USER_HOME": str(self.dir / "gradle"), **environment}
+        with mock.patch.dict(os.environ, home), mock.patch.multiple(bundle, ROOT=self.source, publish=publish, write_archive=mock.DEFAULT):
+            bundle.release(Key(), version, self.dir / "key.pub", list(arguments))
+        return steps.read_text().split()
+
+    def test_the_key_is_unlocked_again_before_the_signing(self):
+        steps = ["unlock", "gradle", "baseline", "unlock", "publish"]
+        self.assertEqual(steps, self.release("-Da=b", "-Pa", "--max-workers=2", "--console=plain", version="1.0.0"))
+
+    def test_the_baseline_of_an_earlier_release_is_what_its_tag_has(self):
+        self.release(version="1.0.0")
+        self.assertIn("publish", self.release())
+        with self.assertRaisesRegex(bundle.BundleError, "api-baseline/1.0.0 is not what the tag v1.0.0 has"):
+            self.release(version="1.2.0", spoil="two")
+        self.git("tag", "-d", "v1.0.0")
+        with self.assertRaisesRegex(bundle.BundleError, "api-baseline/1.0.0 is not what the tag v1.0.0 has"):
+            self.release(version="1.2.0", spoil="one")
+
+    def test_no_other_code_gets_into_the_build_of_a_release(self):
+        for argument in ("-I", "--init-script=x", "--include-build=x", "-x", "test", "-g", "--offline", "-D"):
+            with self.subTest(argument), self.assertRaisesRegex(bundle.BundleError, "a release gives Gradle only"):
+                self.release(argument)
+        for arguments, environment in ((["-Dgradle.user.home=x"], {}), ([], {"GRADLE_OPTS": "-Dgradle.user.home=x"})):
+            with self.assertRaisesRegex(bundle.BundleError, "by GRADLE_USER_HOME alone"):
+                self.release(*arguments, **environment)
+        for name in ("init.gradle", "init.gradle.kts", "init.d/a.gradle.kts"):
+            script = self.dir / "gradle" / name
+            script.parent.mkdir(parents=True, exist_ok=True)
+            script.write_text("")
+            with self.subTest(name), self.assertRaisesRegex(bundle.BundleError, "an init script would change"):
+                self.release()
+            script.unlink()
+
     def test_a_release_names_its_version_and_both_keys(self):
         for arguments in (["--release", "1.0.0"], ["--key", "A", "--release", "1.0.0"], ["--key", "A", "--tag-key", "f"],
                           ["--throwaway-key", "--release", "1.0.0", "--tag-key", "f"]):
