@@ -30,6 +30,8 @@ subprojects {
             @OptIn(ExperimentalAbiValidation::class)
             abiValidation { }
         }
+        // So that `./gradlew updateKotlinAbi build` checks the dumps just written.
+        tasks.named { it == "checkKotlinAbi" }.configureEach { mustRunAfter("updateKotlinAbi") }
     }
 }
 
