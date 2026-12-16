@@ -82,9 +82,11 @@ class LiveVmWriteTest {
 
     private fun resets(): Int = directory.resolve("timeline.log").readLines().count { "qemu: RESET" in it }
 
-    /** Tells a follower in another process, poctos's, what was sent and when it was answered. */
-    private fun announce(action: String, sent: Instant?, outcome: String) =
-        directory.resolve("writes.log").appendText("$action;${sent?.toEpochMilli()};${Instant.now().toEpochMilli()};$outcome\n")
+    /** Tells a follower in another process, poctos's, what left and when it was answered. A refused write never left. */
+    private fun announce(action: String, sent: Instant?, outcome: String) {
+        if (sent == null) return
+        directory.resolve("writes.log").appendText("$action;${sent.toEpochMilli()};${Instant.now().toEpochMilli()};$outcome\n")
+    }
 
     private suspend fun describe(talos: TalosClient): String = try {
         talos.machineStatus(VmWriteGuard.NODE).let { status ->
@@ -105,8 +107,17 @@ class LiveVmWriteTest {
         } while (!end(now))
     }
 
-    /** Up, ready, and with its control plane pods: the next write starts from rest. */
-    private suspend fun settled(talos: TalosClient) = watch(talos, 5.minutes) { it.startsWith("RUNNING ready=true") && podsReady(talos) }
+    /**
+     * Up, ready, and with its control plane pods for ten seconds: the next write starts from rest, and a follower that
+     * polls every few seconds saw the end of the last one. Talos says ready for a moment before it knows its static pods.
+     */
+    private suspend fun settled(talos: TalosClient) {
+        var since: TimeSource.Monotonic.ValueTimeMark? = null
+        watch(talos, 5.minutes) {
+            since = if (it.startsWith("RUNNING ready=true") && podsReady(talos)) since ?: TimeSource.Monotonic.markNow() else null
+            since?.let { mark -> mark.elapsedNow() > 10.seconds } == true
+        }
+    }
 
     private suspend fun podsReady(talos: TalosClient): Boolean = runCatching {
         val pods = talos.resources("k8s", "StaticPodStatuses.kubernetes.talos.dev", VmWriteGuard.NODE)
@@ -134,7 +145,9 @@ class LiveVmWriteTest {
             val before = bootId()
             val resets = resets()
             var left: Instant? = null
-            val accepted = outcome("reboot $mode", { left }) { guarded(talos, endpoints) { left = Instant.now() }.reboot(mode) }.getOrThrow()
+            val accepted = outcome("reboot $mode", { left }) {
+                guarded(talos, endpoints) { left = Instant.now() }.reboot(mode)
+            }.getOrThrow()
             assertTrue(accepted.actorId.isNotEmpty())
             backAs(talos, before)
             say("QEMU saw ${resets() - resets} resets")
@@ -148,7 +161,10 @@ class LiveVmWriteTest {
     @Test
     fun bPowerCycleGoesThroughTheFirmware() = reboots(RebootMode.POWERCYCLE, expectReset = true)
 
-    /** What Talos answers to a second reboot right after it accepted one. */
+    /**
+     * Talos accepts a second reboot right after the first: it cancels the first sequence and starts the second, so the
+     * machine reboots once. (A guard that cannot read etcd any more would refuse the second; right after the first it can.)
+     */
     @Test
     fun cSecondRebootWhileTheFirstRuns() = runBlocking<Unit> {
         val (talos, endpoints) = client(port)
@@ -158,9 +174,12 @@ class LiveVmWriteTest {
             for (n in 1..2) {
                 var left: Instant? = null
                 val result = outcome("reboot $n of 2", { left }) { guarded(talos, endpoints) { left = Instant.now() }.reboot() }
-                if (n == 1) result.getOrThrow()
+                result.getOrThrow()
             }
             backAs(talos, before)
+            val after = bootId()
+            settled(talos)
+            assertEquals(after, bootId(), "one reboot for both")
         }
     }
 
@@ -241,7 +260,8 @@ class LiveVmWriteTest {
     private suspend fun <T> coroutineCut(relay: Relay, write: suspend () -> T): T = kotlinx.coroutines.coroutineScope {
         val result = async(Dispatchers.IO) { write() }
         while (relay.firstHeld == null && !result.isCompleted) delay(5.milliseconds)
-        say("relay: request passed at ${relay.lastRequest?.atZone(ZoneId.systemDefault())?.toLocalTime()}, first bytes kept at ${relay.firstHeld?.atZone(ZoneId.systemDefault())?.toLocalTime()}")
+        val (last, kept) = listOf(relay.lastRequest, relay.firstHeld).map { it?.atZone(ZoneId.systemDefault())?.toLocalTime() }
+        say("relay: last bytes to the machine at $last, first bytes kept back at $kept")
         delay(1.seconds)
         relay.cut()
         say("cut")
@@ -278,7 +298,7 @@ class LiveVmWriteTest {
         /** When the first bytes were kept back, of an answer or of a request. */
         @Volatile var firstHeld: Instant? = null
 
-        /** When the last bytes of a request went on to the machine. */
+        /** When bytes last went on to the machine: the request, or what came before it when the request is dropped. */
         @Volatile var lastRequest: Instant? = null
 
         init {

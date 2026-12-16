@@ -73,13 +73,15 @@ internal object VmWriteGuard {
             return@buildList
         }
         val options = networks.single().split(',')
-        if (options.firstOrNull() != "user" || options.filter { it.startsWith("hostfwd=") } != listOf("hostfwd=tcp:127.0.0.1:${run.port}-:50000")) {
+        val forwards = options.filter { it.startsWith("hostfwd=") }
+        if (options.firstOrNull() != "user" || forwards != listOf("hostfwd=tcp:127.0.0.1:${run.port}-:50000")) {
             add("process: QEMU's network is not the user network with port ${run.port} on 127.0.0.1 alone")
         }
         // `guestfwd` for one would let the machine out in spite of `restrict`.
-        val others = options.drop(1).filter { it !in setOf("id=n0", "ipv6=off") && !it.startsWith("hostfwd=") && !it.startsWith("restrict=") }
+        val restricts = options.filter { it.startsWith("restrict=") }
+        val others = options.drop(1) - setOf("id=n0", "ipv6=off") - forwards.toSet() - restricts.toSet()
         if (others.isNotEmpty()) add("process: QEMU's network has options the script does not set: $others")
-        if (options.filter { it.startsWith("restrict=") } != listOf("restrict=on")) add("restrict: the machine is not cut off from the network")
+        if (restricts != listOf("restrict=on")) add("restrict: the machine is not cut off from the network")
     }
 
     private fun after(command: List<String>, option: String): List<String> =
@@ -158,7 +160,8 @@ internal data class VmFacts(
             etcdMembers = answer { talos.etcdMembers(VmWriteGuard.NODE) },
             hostname = answer { talos.hostname(VmWriteGuard.NODE) },
             uuid = answer {
-                val spec = talos.resource("hardware", "SystemInformations.hardware.talos.dev", "systeminformation", VmWriteGuard.NODE).yamlSpec
+                val type = "SystemInformations.hardware.talos.dev"
+                val spec = talos.resource("hardware", type, "systeminformation", VmWriteGuard.NODE).yamlSpec
                 Regex("""(?m)^uuid: (\S+)$""").findAll(spec).singleOrNull()?.groupValues?.get(1)
             },
             version = answer { talos.version(VmWriteGuard.NODE) },

@@ -30,6 +30,7 @@ class VmWriteGuardTest {
     private val qemu = listOf("qemu-system-x86_64", "-name", name, "-smbios", "type=1,uuid=$uuid", "-netdev", network)
     private val machine = ClusterMember(name, name, MachineType.CONTROL_PLANE, listOf("10.0.2.15"), "Talos (v1.14.8)")
     private val etcd = EtcdMember(1u, name, false, listOf("https://10.0.2.15:2380"), listOf("https://10.0.2.15:2379"))
+    private val elsewhere = EtcdMember(1u, name, false, listOf("https://192.168.10.10:2380"), etcd.clientUrls)
     private val good = VmFacts(
         endpoints = listOf("127.0.0.1:36059"),
         nodes = listOf("127.0.0.1"),
@@ -79,7 +80,7 @@ class VmWriteGuardTest {
             "the etcd member of another machine" to
                 ("etcd" to good.copy(etcdMembers = listOf(EtcdMember(1u, "talos-cp-1", false, etcd.peerUrls, etcd.clientUrls)))),
             "the etcd member elsewhere" to
-                ("etcd" to good.copy(etcdMembers = listOf(EtcdMember(1u, name, false, listOf("https://192.168.10.10:2380"), etcd.clientUrls)))),
+                ("etcd" to good.copy(etcdMembers = listOf(elsewhere))),
             "another hostname" to ("hostname" to good.copy(hostname = "w1-0f532ee00d32")),
             "hostname unreadable" to ("hostname" to good.copy(hostname = null)),
             "another SMBIOS UUID" to ("UUID" to good.copy(uuid = "1aeb7f35-4eb7-4fcb-9768-b2b3bb2234f7")),
@@ -130,7 +131,11 @@ class VmWriteGuardTest {
 
     /** Asks its check about [attempts], as the library's writer does before each, and counts what leaves. */
     @OptIn(TalosWriterImplementation::class)
-    private class Recorder(private val check: SendCheck, private val sent: MutableList<OutgoingWrite>, private val attempts: List<OutgoingWrite>) :
+    private class Recorder(
+        private val check: SendCheck,
+        private val sent: MutableList<OutgoingWrite>,
+        private val attempts: List<OutgoingWrite>,
+    ) :
         TalosWriter {
         private fun send(): WriteAccepted {
             for (attempt in attempts) if (check.allows(attempt)) sent += attempt
@@ -229,7 +234,9 @@ class VmWriteGuardTest {
         assertEquals(setOf("LiveTalosTest.kt", "LiveVmWriteTest.kt"), live.keys)
         val vm = live.getValue("LiveVmWriteTest.kt")
         assertEquals(1, Regex("""\.writer\(""").findAll(vm).count())
-        assertTrue(Regex("""VmWriter\(\s*runFile = [^,]+,\s*facts = \{ VmFacts\.read\(talos, context, endpoints, it\.pid\) },\s*process = VmFacts::command,\s*writer = \{ check -> talos\.writer\(check\) },""").containsMatchIn(vm), "the guarded writer")
+        val guarded = """VmWriter\(\s*runFile = [^,]+,\s*facts = \{ VmFacts\.read\(talos, context, endpoints, it\.pid\) },\s*""" +
+            """process = VmFacts::command,\s*writer = \{ check -> talos\.writer\(check\) },"""
+        assertTrue(Regex(guarded).containsMatchIn(vm), "the guarded writer")
         assertTrue("SendCheck" !in vm && "newWriter" !in vm, "no check of its own")
     }
 }

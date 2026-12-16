@@ -213,6 +213,7 @@ check is asked.
 
 Another role is `PermissionDenied`, before the node does anything. A node in docker refuses both with
 `Failed`, status `FAILED_PRECONDITION`: Talos does not reboot or shut down in container mode.
+What a real machine did after each call, with times: `docs/COMPATIBILITY.md`, "A real reboot and shutdown".
 
 - **Accepted is not done.** Talos answers when it has started the action: `WriteAccepted` has its actor id. The
   action runs afterwards.
@@ -440,6 +441,9 @@ Tested:
   that breaks after the request, statuses that leave the outcome unknown, an unreachable endpoint).
 - Android emulator (API 37), by hand: Bouncy Castle's JSSE completes TLS 1.3 with h2 against a Talos v1.14.7 node, where
   the platform TLS fails.
+- Live, on a machine of its own: `LiveVmWriteTest` really reboots and shuts down one throwaway Talos machine in QEMU,
+  made by `compatibility/talos_vm.py`, when `TALOS_KMP_IT_VM` names its directory; skipped otherwise. `VmWriteGuard`
+  refuses every other machine, and `VmWriteGuardTest` plants each way to be another one.
 - Live: `LiveTalosTest` runs every call against every node of a real cluster, one test per call (a write only
   where Talos refuses it whatever the role: every node in docker and on Talos 1.12 or newer), follows the
   kubelet and the kernel log of a control plane node, and closes a client while it follows a log, which must leave

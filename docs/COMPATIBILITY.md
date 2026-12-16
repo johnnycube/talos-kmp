@@ -208,6 +208,42 @@ replaces this with a recorded version per run.
 `ci.yml` does not set `TALOS_KMP_IT_TALOSCONFIG`, so the build skips the live test. The workflow
 `compatibility.yml` runs it against every supported minor, see "The test matrix".
 
+### A real reboot and shutdown
+
+Docker refuses both calls, so the matrix cannot show one. `LiveVmWriteTest` carries them out on one throwaway Talos
+machine in QEMU that `compatibility/talos_vm.py` makes on the same computer, and only on that one (`VmWriteGuard`). It
+runs when `TALOS_KMP_IT_VM` names that machine's directory and is skipped otherwise, so also in `build` and in CI:
+
+```sh
+python3 compatibility/talos_vm.py create /var/tmp/w1
+TALOS_KMP_IT_VM=/var/tmp/w1 ./gradlew :talos-kmp-client:jvmTest --tests '*.LiveVmWriteTest' --rerun
+python3 compatibility/talos_vm.py destroy /var/tmp/w1
+```
+
+Last run: 16 December 2026, two full rounds with the library of 0.5.0 and the role `os:operator`, Talos v1.14.8, one
+control plane node with 2 CPUs. "Gone" is the first time the old kernel did not answer and "new kernel" the first answer of the next,
+seen from outside the library by the boot id, asked once a second; times count from the moment the request was let go.
+
+| Write | Answer | What the machine did |
+| --- | --- | --- |
+| `reboot()` | `WriteAccepted` after 40 ms | `REBOOTING` at once, gone after 11 s, new kernel after 16 s by kexec (QEMU saw no reset), running and ready after 57 s |
+| `reboot(POWERCYCLE)` | `WriteAccepted` after 3 ms | Through the firmware (QEMU saw the reset). Gone after 12 and 41 s, new kernel after 18 and 49 s, ready after 61 and 108 s |
+| A second `reboot()` 0.1 s after the first | Both `WriteAccepted`, two actor ids | Talos cancels the first sequence (its event: "context canceled") and runs the second: one new kernel |
+| `reboot()`, connection cut after the request and before the answer | `UnknownOutcome` | It reboots |
+| `reboot()`, connection cut after the answer | `WriteAccepted` | It reboots |
+| `reboot()`, request lost on the way | `UnknownOutcome` | Nothing: the same kernel, no event |
+| `shutdown()` | `WriteAccepted` after 3 and 43 ms | `SHUTTING_DOWN` at once, powered off after 18 s |
+
+- `WriteAccepted.actorId` is the actor id of Talos's own `SequenceEvent` of that reboot or shutdown, every time.
+- The same reboot takes very different times: Talos needed 10 s to stop the pods, or 30 to 40 s.
+- **Ready is not final.** After a boot `machineStatus` may say running and ready, a second later not ready
+  (`staticPods`: it did not know its static pods before), and ready again 15 s after that. Seen after 2 of 10 reboots. Who waits
+  for a machine to be back should see it ready for a while, not once.
+- While it goes down, apid fails in TLS before its port closes; that is `Unavailable`. QEMU's user network takes
+  connections for a machine that is down, so how a call fails then says little about a real network.
+
+Not shown: hardware, more than one control plane node, a worker, `shutdown(force = true)`, other Talos versions.
+
 ## The test matrix
 
 `.github/workflows/compatibility.yml` creates one throwaway Talos cluster per minor of the table below, in docker on
