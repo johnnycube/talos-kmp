@@ -3,32 +3,45 @@
 
 Standard library only, like matrix.py.
 
-  api_baseline.py check           compares api/*.api of the modules with the baselines; exits with 1 on a break
-  api_baseline.py take VERSION    writes today's dumps as the baseline of VERSION
+  api_baseline.py check [--release]   compares api/ of the modules with the baselines; exits with 1 on a break
+  api_baseline.py take VERSION        writes today's dumps as the baseline of VERSION, the x.y.0 that the build has
 
-compatibility/api-baseline/<version>/ has the JVM dumps of one release. Every baseline with the major version of the
-build is held, so 1.1.0 adds one beside 1.0.0's. From 1.0.0 on each x.y.0 needs its own, and `take` never writes one a
-second time. Before 1.0 there is one, and `take` replaces it: a 0.x release may still change the API.
+compatibility/api-baseline/<version>/ has the dumps of one release. Before 1.0 there is one folder, and `take` replaces it: a
+0.x release may still change the API. From 1.0.0 on each x.y.0 adds its own, none is written again, and the folders of the
+major version are all held. What a release ships is its baseline:
 
-What is held: the JVM dumps of MODULES. Not talos-kmp-protocol and not iOS (no .klib.api is read), as the README's "What
-1.x will keep" says, and not what api-baseline/experimental.txt lists when a baseline is taken. checkKotlinAbi ties the
-dumps in api/ to the compiled code.
+  x.y.0 without its folder    not released, so the API may still grow; `check` holds it to the baselines before. `check
+                              --release`, which publication/bundle.py runs for a release, refuses it
+  x.y.0 with its folder, and  today's dumps are the folder's, line for line. Growth needs the next minor version in the
+  every x.y.z                 build first, and what a patch must not add is noticed
+  always from 1.0.0 on        the folder of every minor before is there, and none of a later version
+
+What is held: the dumps of MODULES, not talos-kmp-protocol, as the README's "What 1.x will keep" says, and not what
+api-baseline/experimental.txt lists. checkKotlinAbi ties the dumps in api/ to the compiled code. There are two kinds:
+
+  .api        the JVM dump, what compiled code links to
+  .klib.api   the dump of the iOS targets, as evidence for the code they share with the JVM, with no promise for iOS: it has
+              what the JVM dump erases, the result of a suspend function, type arguments, nullability and which parameter
+              has a default. Only what the JVM dump of the same baseline has too is looked at
 
 What counts as a break, beside a class or a member that is gone, by the rules of the README:
 
   1  A constructor may turn `synthetic` (hidden) only when a public one takes its parameters, further ones after them, and
-     has defaults. (PublicModelsTest refuses data classes.)
+     has defaults; and it keeps the defaults it had. (PublicModelsTest refuses data classes.)
   2  An interface gets a new abstract member, or a new supertype, only when it is in LIBRARY_ONLY.
   3  An enum may get a constant, none may go.
   4  TalosException gets no new direct kind.
   5  A function with a further parameter is another function: the old one must stay, and stay visible.
 
 A class may get supertypes, lose `final` or `abstract` and move a member up to a supertype; it may not go the other way.
-What a dump does not show is not checked here: the value of a constant, a default, a parameter's name, nullability, the
-order of an enum. For source code there are PublicApi.kt and PositionalCallsTest.kt.
+
+Not seen: what a default or a constant is, the names of parameters, the order of an enum; and of what only the JVM has
+(TalosClients, TalosIdentity) also type arguments, nullability and which parameter of a hidden constructor has a default. For
+source code there are PublicApi.kt and PositionalCallsTest.kt.
 """
 
 import argparse
+import difflib
 import re
 import shutil
 import subprocess
@@ -48,7 +61,14 @@ HEADER = re.compile(r"^((?:\w+ )+)class (\S+)(?: : (.+))? \{$")
 MEMBER = re.compile(r"^\t((?:\w+ )+)(fun|field) (\S+) (\S+)$")
 PARAMETER = re.compile(r"\[*(?:[ZBCSIJFD]|L[^;]+;)")
 MARKER = "Lkotlin/jvm/internal/DefaultConstructorMarker;"
-VERSION = re.compile(r"(\d+)\.(\d+)\.(\d+)")
+VERSION = re.compile(r"(\d+)\.(\d+)\.(\d+)(?:-[\w.]+)?")
+KINDS = (".api", ".klib.api")
+
+# A line of a klib dump: the declaration, and after // its signature, which has the parameters' types and not the result's.
+DECLARATION = re.compile(r"^( *)(\S.*?) // (\S+/[^|]+)\|(.+)$")
+KLIB_HEADER = re.compile(r"^((?:\w+ )*(?:class|interface|object)) \S+(?: : (.+))? \{$")
+# The JVM dump says the same, and by better rules.
+KLIB_MODIFIERS = re.compile(r"^(?:(?:final|open|abstract|sealed) )+")
 
 
 class BaselineError(Exception):
@@ -192,6 +212,101 @@ def compare(old_dumps: dict, new_dumps: dict) -> list:
     return problems
 
 
+class Declaration:
+    def __init__(self, owner, path, rest, text):
+        self.owner, self.path, self.text = owner, path, KLIB_MODIFIERS.sub("", text)
+        self.signature = f"{path}|{rest}"
+        self.in_owner = self.signature[len(owner):]
+        header = KLIB_HEADER.match(text)
+        self.kind = KLIB_MODIFIERS.sub("", header[1]) if header else None
+        self.supertypes = [re.sub("<.*", "", t) for t in split(header[2])] if header and header[2] else []
+
+
+def split(text: str) -> list:
+    """[text] at the commas that stand in no brackets."""
+    parts, depth = [""], 0
+    for char in text.replace("->", "\0"):
+        depth += (char in "<(") - (char in ">)")
+        if char == "," and depth == 0:
+            parts.append("")
+        else:
+            parts[-1] += char
+    return [part.strip().replace("\0", "->") for part in parts]
+
+
+def parse_klib(text: str, source: str) -> dict:
+    """The declarations of a klib dump by signature. Like parse, an error for a line it cannot read."""
+    found, owners = {}, []
+    for number, line in enumerate(text.splitlines(), 1):
+        declaration = DECLARATION.match(line)
+        if line.startswith("//") or not line.strip():
+            continue
+        if line.strip() == "}" and owners:
+            owners.pop()
+        elif declaration:
+            _, text, path, rest = declaration.groups()
+            new = Declaration(owners[-1] if owners else "", path, rest, text)
+            found[new.signature] = new
+            if text.endswith("{"):
+                owners.append(path)
+        else:
+            raise BaselineError(f"{source}:{number}: not a line of a klib dump: {line}")
+    return found
+
+
+def jvm_name(path: str) -> str:
+    """a.b/C.D of a klib dump as the JVM dump has it: a/b/C$D"""
+    package, _, name = path.rpartition("/")
+    return package.replace(".", "/") + "/" + name.replace(".", "$")
+
+
+def on_the_jvm(declaration: Declaration, types: dict) -> bool:
+    """Whether the JVM dump has the class of [declaration], or a top-level function of its name."""
+    if declaration.owner or declaration.kind:
+        return jvm_name(declaration.path if declaration.kind else declaration.owner) in types
+    package, _, name = jvm_name(declaration.path).rpartition("/")
+    name = name.split("$")[0]
+    names = {name, "get" + name[:1].upper() + name[1:]}
+    return any(t.name.rpartition("/")[0] == package and t.name.endswith("Kt") and names & {m.name for m in t.members.values()}
+               for t in types.values())
+
+
+def declaration_problem(old: Declaration, world: dict):
+    new = world.get(old.signature)
+    if new is None and old.owner and "<init>" not in old.path:
+        above, queue = [], [old.owner]
+        classes = {d.path: d for d in world.values() if d.kind}
+        while queue:
+            name = queue.pop(0)
+            above.append(name)
+            queue += [s for s in (classes[name].supertypes if name in classes else []) if s not in above]
+        new = next((d for d in world.values() if d.owner in above and d.in_owner == old.in_owner), None)
+    if new is None:
+        return "gone or with other types"
+    if old.kind or new.kind:
+        return None if new.kind in (old.kind, f"fun {old.kind}") else f"now {new.kind}"
+    if new.text.replace(" = ...", "").removeprefix("const ") != old.text.replace(" = ...", "").removeprefix("const "):
+        return f"now {new.text}"
+    if old.text.startswith("const ") and not new.text.startswith("const "):
+        return "no longer const"
+    before, after = ([p.endswith("= ...") for p in split(d.text[d.text.find("(") + 1:d.text.rfind(")")])] for d in (old, new))
+    if any(had and not has for had, has in zip(before, after)):
+        return "a parameter has lost its default"
+    return None
+
+
+def compare_common(old_klibs: dict, new_klibs: dict, old_dumps: dict) -> list:
+    """What [new_klibs] lack of [old_klibs] (module to declarations), for what [old_dumps], the JVM dumps beside them, have."""
+    world = {signature: d for declarations in new_klibs.values() for signature, d in declarations.items()}
+    problems = []
+    for module, declarations in old_klibs.items():
+        for declaration in declarations.values():
+            problem = declaration_problem(declaration, world) if on_the_jvm(declaration, old_dumps[module]) else None
+            if problem:
+                problems.append(f"{module}: {declaration.path}: {problem}: {declaration.text}")
+    return problems
+
+
 def check_markers(root: Path) -> list:
     """The dumps show no annotation, so the sources have to agree with LIBRARY_ONLY and MARKERS."""
     markers, library_only = set(), set()
@@ -215,7 +330,7 @@ def check_markers(root: Path) -> list:
 
 
 def number(version: str) -> tuple:
-    found = VERSION.match(version)
+    found = VERSION.fullmatch(version)
     if not found:
         raise BaselineError(f"not a version: {version}")
     return tuple(int(part) for part in found.groups())
@@ -232,33 +347,65 @@ class Repository:
             raise BaselineError("build.gradle.kts: no version")
         return found[1]
 
-    def dump(self, module: str) -> Path:
-        return self.root / module / "api" / f"{module}.api"
-
     def taken(self) -> list:
         return sorted((p.name for p in self.baselines.iterdir() if p.is_dir()), key=number)
 
-    def read(self, path) -> dict:
-        types = {}
+    def read(self, directory) -> dict:
+        """The texts of one set of dumps by file name. [directory] gives the folder of a module."""
+        texts = {}
         for module in MODULES:
-            file = path(module)
-            if not file.is_file():
-                raise BaselineError(f"{file.relative_to(self.root)} is missing")
-            types[module] = parse(file.read_text(), str(file.relative_to(self.root)))
-        return types
+            for name in (module + kind for kind in KINDS):
+                file = directory(module) / name
+                if not file.is_file():
+                    raise BaselineError(f"{file.relative_to(self.root)} is missing")
+                texts[name] = file.read_text()
+        return texts
 
-    def check(self) -> list:
-        version = self.version()
-        major, minor, _ = number(version)
-        held = [v for v in self.taken() if number(v)[0] == major]
-        needed = f"{major}.{minor}.0"
-        if not held or (major >= 1 and needed not in held):
-            return [f"version {version} has no baseline: python3 compatibility/api_baseline.py take {needed if major else version}"]
-        today = self.read(self.dump)
+    def today(self) -> dict:
+        return self.read(lambda module: self.root / module / "api")
+
+    def baseline(self, version: str) -> dict:
+        return self.read(lambda _: self.baselines / version)
+
+    def check(self, release: bool = False) -> list:
+        major, minor, patch = number(self.version())
+        own, taken, today = f"{major}.{minor}.0", self.taken(), self.today()
         problems = check_markers(self.root)
-        for baseline in held:
-            old = self.read(lambda module: self.baselines / baseline / f"{module}.api")
-            problems += [f"{baseline}: {p}" for p in compare(old, today)]
+        if major == 0 and not taken:
+            problems.append("there is no baseline")
+        problems += [f"{v}: a baseline later than the build, which is {self.version()}" for v in taken if number(v) > (major, minor, patch)]
+        if major:
+            before = [f"{major}.{m}.0" for m in range(minor)]
+            problems += [f"{v}: the folder of its baseline is gone" for v in before if v not in taken]
+            if own in taken:
+                problems += self.differences(own, today)
+            elif patch or release:
+                problems.append(f"{own} has no baseline")
+            else:
+                print(f"api_baseline.py: {own} has no baseline yet. Take it last, right before the release is tagged.")
+        new = read_dumps(today)
+        for version in taken:
+            # 0.x: there only until 1.0.0 has its own.
+            if number(version)[0] in (major, 0):
+                old = read_dumps(self.baseline(version))
+                found = compare(old[0], new[0]) + compare_common(old[1], new[1], old[0])
+                problems += [f"{version}: {p}" for p in found]
+        return problems
+
+    def differences(self, version: str, today: dict) -> list:
+        """What a release ships is its baseline, without what is experimental."""
+        taken, problems = self.baseline(version), []
+        shipped = without(today, self.experimental())[0]
+        for name, text in taken.items():
+            before, after = ([line for line in dump.splitlines() if line] for dump in (text, shipped[name]))
+            lines = difflib.unified_diff(before, after, lineterm="", n=0)
+            changed = [line for line in list(lines)[2:] if not line.startswith("@@")]
+            if changed:
+                problems.append(
+                    f"{version}: {name} is not what its baseline has. An API that grows needs the next minor version in "
+                    f"build.gradle.kts first; if {version} is not released, delete its folder and take it again:\n    "
+                    + "\n    ".join(changed[:10])
+                )
         return problems
 
     def experimental(self) -> list:
@@ -270,64 +417,68 @@ class Repository:
         return subprocess.run(tag, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
 
     def take(self, version: str) -> None:
-        if not VERSION.fullmatch(version):
-            raise BaselineError(f"not a release's version: {version}")
-        major, _, patch = number(version)
+        build = self.version()
+        if version != build or number(version)[2] or "-" in version:
+            raise BaselineError(f"a baseline is taken for the x.y.0 that the build has, and that is {build}, not {version}")
         directory = self.baselines / version
-        if major >= 1:
-            if patch:
-                raise BaselineError(f"{version} is a patch release, which adds nothing to the API")
-            if self.released(version):
-                raise BaselineError(f"{version} is released: its baseline stays what it is in the tag v{version}")
-            if directory.exists():
-                raise BaselineError(
-                    f"{version} has its baseline, which is never overwritten. If {version} was never released, delete "
-                    f"{directory.relative_to(self.root)} first"
-                )
-        elif any(number(v)[0] >= 1 for v in self.taken()):
-            raise BaselineError("there is a baseline of 1.x already")
-        left_out = self.experimental()
-        unused = set(left_out)
-        written = {}
-        for module in MODULES:
-            text = self.dump(module).read_text()
-            parse(text, module)
-            written[module] = without(text, left_out, unused)
-            parse(written[module], module)
+        if self.released(version):
+            raise BaselineError(f"{version} is released: its baseline stays what it is in the tag v{version}")
+        if directory.exists() and number(version)[0]:
+            raise BaselineError(
+                f"{version} has its baseline, which is never overwritten. If {version} was never released, delete "
+                f"{directory.relative_to(self.root)} first"
+            )
+        texts, unused = without(self.today(), self.experimental())
+        read_dumps(texts)
         if unused:
-            raise BaselineError(f"experimental.txt names what no dump has: {sorted(unused)}")
+            raise BaselineError(f"experimental.txt names what no dump has: {unused}")
         for old in self.taken():
             if number(old)[0] == 0:
                 shutil.rmtree(self.baselines / old)
         directory.mkdir()
-        for module, text in written.items():
-            (directory / f"{module}.api").write_text(text)
+        for name, text in texts.items():
+            (directory / name).write_text(text)
 
 
-def without(text: str, entries: list, unused: set) -> str:
-    """The dump without the classes and members that [entries] name."""
-    kept, owner, dropping = [], "", False
-    for line in text.splitlines(keepends=True):
-        header, member = HEADER.match(line.rstrip("\n")), MEMBER.match(line.rstrip("\n"))
-        names = []
-        if header:
-            owner = header[2]
-            names = [e for e in entries if owner == e or owner.startswith(e + "$")]
-            dropping = bool(names)
-        elif member:
-            names = [e for e in entries if e == f"{owner}.{member[3]} {member[4]}"]
-        unused.difference_update(names)
-        if not dropping and not names:
-            kept.append(line)
-        elif line == "}\n":
-            dropping = False
-    return "".join(kept)
+def read_dumps(texts: dict) -> tuple:
+    """The JVM dumps and the klib dumps of [texts], each by module."""
+    return ({m: parse(texts[f"{m}.api"], f"{m}.api") for m in MODULES},
+            {m: parse_klib(texts[f"{m}.klib.api"], f"{m}.klib.api") for m in MODULES})
+
+
+def without(texts: dict, entries: list) -> tuple:
+    """The dumps without the classes and members that [entries] name, and the entries that name nothing."""
+    unused, kept_texts = set(entries), {}
+    for name, text in texts.items():
+        kept, owner, dropping = [], "", None
+        for line in text.splitlines(keepends=True):
+            bare = line.rstrip("\n")
+            header, member, klib = HEADER.match(bare), MEMBER.match(bare), DECLARATION.match(bare)
+            names = []
+            if klib:
+                path = jvm_name(klib[3])
+                names = [e for e in entries if e == f"{klib[3]}|{klib[4]}" or path == e and klib[2].endswith("{")]
+            elif header:
+                owner = header[2]
+                names = [e for e in entries if owner == e or owner.startswith(e + "$")]
+            elif member:
+                names = [e for e in entries if e == f"{owner}.{member[3]} {member[4]}"]
+            unused.difference_update(names)
+            if dropping is None and names and (header or klib and klib[2].endswith("{")):
+                # Up to the brace that closes it, at its own indentation.
+                dropping = (klib[1] if klib else "") + "}"
+            elif dropping is None and not names:
+                kept.append(line)
+            if bare == dropping:
+                dropping = None
+        kept_texts[name] = "".join(kept)
+    return kept_texts, sorted(unused)
 
 
 def main(arguments: list, root: Path) -> int:
     parser = argparse.ArgumentParser(description="Holds the public API to the dumps of a release.")
     commands = parser.add_subparsers(dest="command", required=True)
-    commands.add_parser("check")
+    commands.add_parser("check").add_argument("--release", action="store_true")
     commands.add_parser("take").add_argument("version")
     options = parser.parse_args(arguments)
     repository = Repository(root)
@@ -336,7 +487,7 @@ def main(arguments: list, root: Path) -> int:
             repository.take(options.version)
             print(f"compatibility/api-baseline/{options.version} has today's dumps. Commit it.")
             return 0
-        problems = repository.check()
+        problems = repository.check(options.release)
     except BaselineError as error:
         print(f"api_baseline.py: {error}", file=sys.stderr)
         return 1
