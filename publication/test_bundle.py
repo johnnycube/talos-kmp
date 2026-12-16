@@ -8,6 +8,7 @@ import tempfile
 import unittest
 import zipfile
 from pathlib import Path
+from unittest import mock
 
 import bundle
 
@@ -156,6 +157,17 @@ class KeyTest(unittest.TestCase):
             with contextlib.redirect_stderr(errors):
                 self.assertEqual(1, bundle.main(arguments))
             self.assertIn("a bundle is signed: name the key with --key FINGERPRINT", errors.getvalue())
+
+
+class ReleaseTest(unittest.TestCase):
+    def test_only_a_clean_tag_of_1_0_or_later_is_a_release(self):
+        for version, tags, changes, release in (
+            ("1.0.0", "v1.0.0", "", True), ("1.0.0", "", "", False), ("1.0.0", "v1.0.1", "", False),
+            ("1.0.0", "v1.0.0", " M README.md", False), ("0.5.0", "v0.5.0", "", False), ("1.0.0-rc.1", "v1.0.0-rc.1", "", False),
+        ):
+            with self.subTest(version=version, tags=tags, changes=changes):
+                with mock.patch.object(bundle, "git", lambda command, *_: tags if command == "tag" else changes):
+                    self.assertEqual(release, bundle.is_release(version))
 
 
 if __name__ == "__main__":
