@@ -2,7 +2,8 @@ package io.github.johnnycube.taloskmp.client
 
 import io.github.johnnycube.taloskmp.writes.ConnectionTrust
 import io.github.johnnycube.taloskmp.writes.TrustKind
-import okhttp3.internal.tls.OkHostnameVerifier
+import okhttp3.ConnectionSpec
+import okhttp3.OkHttpClient
 import okio.ByteString.Companion.toByteString
 import org.bouncycastle.asn1.pkcs.PrivateKeyInfo
 import org.bouncycastle.cert.X509CertificateHolder
@@ -84,7 +85,7 @@ internal class TalosTls(caPem: String, identity: TalosIdentity?) {
     val trust: ConnectionTrust
 
     init {
-        val anchors = parseCertificates(caPem)
+        val anchors = parseCertificates(caPem, "the Talos CA")
         if (anchors.isEmpty()) throw IllegalArgumentException("the Talos CA has no certificate")
         trust = ConnectionTrust(TrustKind.CUSTOM_CA, anchors.map { sha256Hex(it.encoded) })
         val store = KeyStore.getInstance("PKCS12").apply { load(null, null) }
@@ -95,7 +96,7 @@ internal class TalosTls(caPem: String, identity: TalosIdentity?) {
             null -> null
             is TalosIdentity.KeyManager -> arrayOf(BouncyCastleChainKeyManager(identity.keyManager, ::reparse))
             is TalosIdentity.Pem -> {
-                val chain = parseCertificates(identity.certificatePem)
+                val chain = parseCertificates(identity.certificatePem, "the client certificate")
                 if (chain.isEmpty()) throw IllegalArgumentException("the client certificate PEM has no certificate")
                 arrayOf(SingleKeyManager(parsePrivateKey(identity.keyReader()), chain.toTypedArray()))
             }
@@ -111,16 +112,21 @@ internal class TalosTls(caPem: String, identity: TalosIdentity?) {
     private fun reparse(certificate: X509Certificate): X509Certificate =
         certificateFactory.generateCertificate(certificate.encoded.inputStream()) as X509Certificate
 
-    private fun parseCertificates(pem: String): List<X509Certificate> {
+    /** The certificates of [pem]. What the parsers throw for a text they cannot read may quote it, so [what] alone names it. */
+    private fun parseCertificates(pem: String, what: String): List<X509Certificate> {
         val factory = certificateFactory
         val result = mutableListOf<X509Certificate>()
-        PEMParser(StringReader(pem)).use { parser ->
-            while (true) {
-                val item = parser.readObject() ?: break
-                if (item is X509CertificateHolder) {
-                    result += factory.generateCertificate(item.encoded.inputStream()) as X509Certificate
+        try {
+            PEMParser(StringReader(pem)).use { parser ->
+                while (true) {
+                    val item = parser.readObject() ?: break
+                    if (item is X509CertificateHolder) {
+                        result += factory.generateCertificate(item.encoded.inputStream()) as X509Certificate
+                    }
                 }
             }
+        } catch (_: Exception) {
+            throw IllegalArgumentException("$what cannot be read: it is not PEM with X.509 certificates")
         }
         return result
     }
@@ -162,6 +168,8 @@ internal class TalosTls(caPem: String, identity: TalosIdentity?) {
         val encoded = info.encoded
         try {
             return helper.createKeyFactory(algorithm).generatePrivate(PKCS8EncodedKeySpec(encoded))
+        } catch (_: Exception) {
+            throw IllegalArgumentException("the client key cannot be read as an $algorithm key")
         } finally {
             // The copies made here that can be reached. Bouncy Castle's reader and the key specification have their own.
             listOfNotNull(encoded, info.privateKey.octets, parser.content).forEach { it.fill(0) }
@@ -204,6 +212,14 @@ internal class TalosTls(caPem: String, identity: TalosIdentity?) {
         }
 
         /**
+         * The verifier OkHttp has unless told otherwise, taken from a client through its public API: the class itself is
+         * internal to OkHttp, and an app may bring a version that has it elsewhere. The client is for clear text only, so
+         * that it sets up no TLS of its own; it is never used.
+         */
+        private val OKHTTP_VERIFIER: HostnameVerifier =
+            OkHttpClient.Builder().connectionSpecs(listOf(ConnectionSpec.CLEARTEXT)).build().hostnameVerifier
+
+        /**
          * OkHttp's own hostname check, unchanged, except that a server whose certificate does not name the host
          * throws [HostNotNamedException] where OkHttp's answers false: the client can then tell this failure from
          * the others by its type instead of OkHttp's message. OkHttp treats the exception as its own refusal, an
@@ -213,7 +229,7 @@ internal class TalosTls(caPem: String, identity: TalosIdentity?) {
          * never wanted.)
          */
         val HOSTNAME_VERIFIER: HostnameVerifier = HostnameVerifier { host, session: SSLSession ->
-            if (!OkHostnameVerifier.verify(host, session)) throw HostNotNamedException(host, certificateNames(session))
+            if (!OKHTTP_VERIFIER.verify(host, session)) throw HostNotNamedException(host, certificateNames(session))
             true
         }
 

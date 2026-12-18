@@ -255,6 +255,70 @@ class TalosClientTest {
     }
 
     @Test
+    fun `an endpoint that answered with a status is remembered`() = runBlocking<Unit> {
+        // The first endpoint takes connections and never answers the handshake: each try of it costs the connect timeout.
+        val tries = java.util.concurrent.atomic.AtomicInteger()
+        ServerSocket(0, 10, java.net.InetAddress.getByName("127.0.0.1")).use { silent ->
+            kotlin.concurrent.thread(isDaemon = true) {
+                runCatching { while (true) silent.accept().also { tries.incrementAndGet() } }
+            }
+            apid.on("/machine.MachineService/Version") { FakeApid.status(7, "not authorized") }
+            apid.on("/machine.MachineService/Reboot") { FakeApid.status(7, "not authorized") }
+            val identity = identity
+            fun client() = TalosClients.create(
+                listOf(TalosEndpoint("127.0.0.1", silent.localPort), apid.endpoint),
+                TestPki.pem(pki.ca),
+                identity,
+            ) { connectTimeout = 300.milliseconds }
+            client().use { talos ->
+                repeat(3) { assertFailsWith<TalosException.PermissionDenied> { talos.version("n1") } }
+            }
+            assertEquals(1, tries.getAndSet(0), "reads")
+            client().use { talos ->
+                repeat(3) { assertFailsWith<TalosException.PermissionDenied> { talos.writer(SendCheck.Always).reboot("n1") } }
+            }
+            assertEquals(1, tries.get(), "writes")
+        }
+    }
+
+    @Test
+    fun `a CA, certificate or key that cannot be read is an IllegalArgumentException that quotes nothing`() {
+        val ca = TestPki.pem(pki.ca)
+        val certificate = TestPki.pem(clientCertificate)
+        val key = TestPki.goEd25519KeyPem(clientKeys)
+
+        fun pem(type: String, base64: String) = "-----BEGIN $type-----\n$base64\n-----END $type-----\n"
+        // A P-256 key whose curve is an OID nobody has: 1.2.3.4.
+        val unknownCurve = org.bouncycastle.asn1.pkcs.PrivateKeyInfo(
+            org.bouncycastle.asn1.x509.AlgorithmIdentifier(
+                org.bouncycastle.asn1.x9.X9ObjectIdentifiers.id_ecPublicKey,
+                org.bouncycastle.asn1.ASN1ObjectIdentifier("1.2.3.4"),
+            ),
+            org.bouncycastle.asn1.sec.ECPrivateKey(256, java.math.BigInteger.TEN),
+        ).encoded
+        val notDer = pem("CERTIFICATE", "AAAA")
+        val cases = mapOf(
+            "the CA is no DER" to Triple(notDer, certificate, key),
+            "the CA is cut" to Triple(ca.take(ca.length / 2), certificate, key),
+            "the CA is no base64" to Triple(pem("CERTIFICATE", "%SECRET%"), certificate, key),
+            "the certificate is no DER" to Triple(ca, notDer, key),
+            "the certificate is cut" to Triple(ca, certificate.take(certificate.length / 2), key),
+            "the key has an unknown curve" to Triple(ca, certificate, pem("PRIVATE KEY", Base64.getEncoder().encodeToString(unknownCurve))),
+            "the key is cut" to Triple(ca, certificate, key.take(key.length / 2)),
+            "the key is no Ed25519 key" to Triple(ca, certificate, pem("PRIVATE KEY", "MAgCAQAwBQYDK2VwBAA=")),
+        )
+        for ((case, input) in cases) {
+            val (caPem, certificatePem, keyPem) = input
+            val thrown = runCatching {
+                TalosClients.create(listOf(apid.endpoint), caPem, TalosIdentity.Pem(certificatePem, keyPem)).close()
+            }.exceptionOrNull()
+            assertTrue(thrown is IllegalArgumentException, "$case: $thrown")
+            assertEquals(null, thrown.cause, case)
+            assertTrue(thrown.message!!.startsWith(if ("CA" in case) "the Talos CA" else "the client "), "$case: ${thrown.message}")
+        }
+    }
+
+    @Test
     fun `a server outside the Talos CA is refused`() = runBlocking<Unit> {
         val other = TestPki()
         val talos = TalosClients.create(listOf(apid.endpoint), TestPki.pem(other.ca), identity) { callTimeout = 5.seconds }

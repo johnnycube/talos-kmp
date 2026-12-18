@@ -63,6 +63,15 @@ class ClientWritesApiTest {
     private fun transportTypes(dump: List<String>): List<String> =
         dump.filterNot { it.startsWith("//") }.filter { TRANSPORT_TYPES.containsMatchIn(it) }
 
+    @Test
+    fun theMainCodeUsesNoInternalClassOfAnotherLibrary() {
+        // An app may bring a newer OkHttp, Wire or Okio than this build has: what they call internal may be gone there, and
+        // only a call at run time would show it.
+        val found = sources.flatMap { (name, text) -> text.lines().filter(OTHERS_INTERNAL::containsMatchIn).map { "$name: ${it.trim()}" } }
+        assertEquals(emptyList(), found)
+        assertTrue(OTHERS_INTERNAL.containsMatchIn("import okhttp3.internal.tls.OkHostnameVerifier"))
+    }
+
     /** The client's main sources, by file name, and its build file. */
     private val sources: Map<String, String> = File(
         System.getProperty("taloskmp.client.srcDir") ?: fail("taloskmp.client.srcDir is not set"),
@@ -518,6 +527,7 @@ class ClientWritesApiTest {
             "GrpcTalosClient.kt: private val REBOOT = GrpcMethod(\"/machine.MachineService/Reboot\", RebootRequest.ADAPTER, RebootResponse.ADAPTER)",
             "GrpcTalosClient.kt: private val SHUTDOWN = GrpcMethod(\"/machine.MachineService/Shutdown\", ShutdownRequest.ADAPTER, ShutdownResponse.ADAPTER)",
         )
+        val OTHERS_INTERNAL = Regex("""\b(okhttp3|okio|com\.squareup\.wire|kotlinx\.coroutines)\.internal\b""")
         val WRITER_CONSTRUCTION = Regex("""\bWriter\(""")
         val WRITER_SITES = setOf(
             "GrpcTalosClient.kt: internal fun newWriter(check: SendCheck): TalosWriter = Writer(check)",
