@@ -10,7 +10,7 @@ plugins {
 
 allprojects {
     group = "io.github.johnnycube"
-    version = "0.6.0"
+    version = "0.7.0"
 }
 
 // Set by publication/bundle.py alone: 1.0 publishes the JVM artifacts, see publication/publication.gradle.kts.

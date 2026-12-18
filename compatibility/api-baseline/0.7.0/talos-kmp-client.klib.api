@@ -567,7 +567,10 @@ sealed class io.github.johnnycube.taloskmp.client/TalosException : kotlin/Except
     }
 
     final class TlsVersionUnsupported : io.github.johnnycube.taloskmp.client/TalosException.Unavailable { // io.github.johnnycube.taloskmp.client/TalosException.TlsVersionUnsupported|null[0]
-        constructor <init>(kotlin/String, kotlin/Throwable? = ...) // io.github.johnnycube.taloskmp.client/TalosException.TlsVersionUnsupported.<init>|<init>(kotlin.String;kotlin.Throwable?){}[0]
+        constructor <init>(io.github.johnnycube.taloskmp.client/TalosEndpoint, kotlin/String, kotlin/Throwable? = ...) // io.github.johnnycube.taloskmp.client/TalosException.TlsVersionUnsupported.<init>|<init>(io.github.johnnycube.taloskmp.client.TalosEndpoint;kotlin.String;kotlin.Throwable?){}[0]
+
+        final val endpoint // io.github.johnnycube.taloskmp.client/TalosException.TlsVersionUnsupported.endpoint|{}endpoint[0]
+            final fun <get-endpoint>(): io.github.johnnycube.taloskmp.client/TalosEndpoint // io.github.johnnycube.taloskmp.client/TalosException.TlsVersionUnsupported.endpoint.<get-endpoint>|<get-endpoint>(){}[0]
     }
 
     final class Unauthenticated : io.github.johnnycube.taloskmp.client/TalosException { // io.github.johnnycube.taloskmp.client/TalosException.Unauthenticated|null[0]

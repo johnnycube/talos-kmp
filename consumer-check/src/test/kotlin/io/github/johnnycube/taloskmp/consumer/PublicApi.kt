@@ -485,6 +485,7 @@ private class FailuresApi {
         unknownType: TalosException.UnknownResourceType,
     ) {
         val unavailable: List<TalosException.Unavailable> = listOf(clientClosed, tlsVersion, serverName)
+        val unsupported: TalosEndpoint = tlsVersion.endpoint
         val notFound: TalosException.NotFound = unknownType
         val failures: List<TalosException> = unavailable + notFound
         val exceptions: List<Exception> = failures
@@ -496,8 +497,8 @@ private class FailuresApi {
         TalosException.Unavailable(message = "x", cause = cause),
         TalosException.ClientClosed(message = "x"),
         TalosException.ClientClosed(message = "x", cause = cause),
-        TalosException.TlsVersionUnsupported(message = "x"),
-        TalosException.TlsVersionUnsupported(message = "x", cause = cause),
+        TalosException.TlsVersionUnsupported(endpoint = endpoint, message = "x"),
+        TalosException.TlsVersionUnsupported(endpoint = endpoint, message = "x", cause = cause),
         TalosException.ServerNameMismatch(endpoint = endpoint, certificateNames = listOf("y"), message = "x"),
         TalosException.ServerNameMismatch(endpoint = endpoint, certificateNames = listOf("y"), message = "x", cause = cause),
         TalosException.Unauthenticated(message = "x"),

@@ -92,6 +92,8 @@ final class io.github.johnnycube.taloskmp.writes/OutgoingWrite { // io.github.jo
     final val trust // io.github.johnnycube.taloskmp.writes/OutgoingWrite.trust|{}trust[0]
         final fun <get-trust>(): io.github.johnnycube.taloskmp.writes/ConnectionTrust // io.github.johnnycube.taloskmp.writes/OutgoingWrite.trust.<get-trust>|<get-trust>(){}[0]
 
+    final fun equals(kotlin/Any?): kotlin/Boolean // io.github.johnnycube.taloskmp.writes/OutgoingWrite.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // io.github.johnnycube.taloskmp.writes/OutgoingWrite.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // io.github.johnnycube.taloskmp.writes/OutgoingWrite.toString|toString(){}[0]
 }
 

@@ -39,7 +39,12 @@ public sealed class TalosException(message: String, cause: Throwable? = null) : 
      * failure, with those of the other endpoints as suppressed exceptions.
      */
     @OptIn(TalosExceptionSubclass::class)
-    public class TlsVersionUnsupported(message: String, cause: Throwable? = null) : Unavailable(message, cause)
+    public class TlsVersionUnsupported(
+        /** The endpoint dialled, whose server or whatever stands before it is the one to look at. */
+        public val endpoint: TalosEndpoint,
+        message: String,
+        cause: Throwable? = null,
+    ) : Unavailable(message, cause)
 
     /**
      * The certificate of [endpoint] does not name its host, [TalosEndpoint.host]: the hostname check failed after the

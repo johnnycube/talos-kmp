@@ -1002,7 +1002,7 @@ private fun IOException.serverNameRefusal(): ServerNameRefusedException? =
 internal const val MAX_CAUSES: Int = 16
 
 private fun tlsVersionUnsupported(endpoint: TalosEndpoint, cause: IOException) =
-    TalosException.TlsVersionUnsupported("$endpoint does not speak TLS 1.3, the only version this client accepts", cause)
+    TalosException.TlsVersionUnsupported(endpoint, "$endpoint does not speak TLS 1.3, the only version this client accepts", cause)
 
 private fun serverNameMismatch(endpoint: TalosEndpoint, cause: IOException): TalosException.ServerNameMismatch {
     val names = cause.serverNameRefusal()?.certificateNames.orEmpty()

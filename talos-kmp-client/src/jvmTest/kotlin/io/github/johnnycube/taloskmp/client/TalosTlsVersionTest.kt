@@ -107,6 +107,7 @@ class TalosTlsVersionTest {
         val apid = apid(protocols = listOf("TLSv1.2"))
         apid.answer("/machine.MachineService/Version", version)
         val error = assertFailsWith<TalosException.TlsVersionUnsupported> { client(apid.endpoint).use { it.version() } }
+        assertEquals(apid.endpoint, error.endpoint)
         assertEquals("${apid.endpoint} does not speak TLS 1.3, the only version this client accepts", error.message)
         assertTrue(apid.requests.isEmpty())
     }
@@ -141,7 +142,8 @@ class TalosTlsVersionTest {
         val closed = ServerSocket(0).use { TalosEndpoint("127.0.0.1", it.localPort) }
         // In both orders: an endpoint that is out of reach says less than one that speaks the wrong TLS.
         assertFailsWith<TalosException.TlsVersionUnsupported> { client(old.endpoint, closed).use { it.version() } }
-        assertFailsWith<TalosException.TlsVersionUnsupported> { client(closed, old.endpoint).use { it.version() } }
+        val second = assertFailsWith<TalosException.TlsVersionUnsupported> { client(closed, old.endpoint).use { it.version() } }
+        assertEquals(old.endpoint, second.endpoint, "the one to fix, not the first or the last tried")
     }
 
     @Test
