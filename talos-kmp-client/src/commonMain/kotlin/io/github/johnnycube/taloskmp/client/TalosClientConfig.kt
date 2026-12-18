@@ -31,7 +31,7 @@ public class TalosClientConfig internal constructor() {
      * before the one that answers costs its own time, [connectTimeout] at most for connecting and for the handshake. When it is up the call
      * is [TalosException.DeadlineExceeded], a write [TalosException.UnknownOutcome].
      *
-     * The client runs 64 reads at a time per endpoint, for all nodes together. A further one waits until another ends, and
+     * The client runs 64 reads at a time, for all endpoints and nodes together. A further one waits until another ends, and
      * the wait counts too. A write never waits.
      *
      * A followed log stream has none; one that is not followed may pause for this

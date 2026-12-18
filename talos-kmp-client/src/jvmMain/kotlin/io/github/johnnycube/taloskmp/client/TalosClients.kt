@@ -91,9 +91,9 @@ public object TalosClients {
             // TLS 1.3 only, as the sockets already are: OkHttp's default spec would also allow TLS 1.2.
             .connectionSpecs(listOf(TLS_13))
             .eventListener(NeutralConnects)
-            // As many reads at a time as OkHttp runs at all, not its five per endpoint: every read of every node goes to one
-            // endpoint, and the time a call waits in OkHttp's queue is part of its timeout, so a few nodes that do not answer
-            // would let the calls for the others fail. HTTP/2 carries them on one connection.
+            // As many reads of one endpoint at a time as OkHttp runs for all of them, 64, not five: every read of every node
+            // goes to one endpoint, and the time a call waits in OkHttp's queue is part of its timeout, so a few nodes that do
+            // not answer would let the calls for the others fail. HTTP/2 carries them on one connection.
             .dispatcher(Dispatcher().apply { maxRequestsPerHost = maxRequests })
             // The path allow-list, first of all interceptors so a refused request goes nowhere: a read method of the
             // client, or a write method with the write gate that only GrpcTalosClient's write attaches. The gate is

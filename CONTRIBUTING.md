@@ -235,9 +235,12 @@ Trust:
 ## Network and TLS
 
 - Every call targets one node by the `node` metadata. No `nodes` fan-out: it hides which node failed.
-- Failover only on an unreachable endpoint. A gRPC status is the answer, and so is what the client cannot read or does not take
-  (`Answers.kt`): `Protocol`, for a write `UnknownOutcome`. A message has 32 MiB at most, and none is unpacked.
-- A read can wait for one of the 64 places per endpoint, and the wait is part of its `callTimeout`.
+- Failover only on an unreachable endpoint. A gRPC status is the answer, and so is a complete message that the client
+  cannot decode or does not take (`Answers.kt`): `Protocol`, for a write `UnknownOutcome`. A message has 32 MiB at most, and
+  none is unpacked. An answer that breaks off, has no `grpc-status` or is an HTTP error is a broken connection, and what a proxy
+  says to CONNECT is no answer of the endpoint.
+- A client has 64 places for reads, for all its endpoints together. A read can wait for one, and the wait is part of its
+  `callTimeout`.
 - No internal class of another library (`ClientWritesApiTest`): an app may bring another version of it.
 - Whatever `close` refuses or cuts short is `TalosException.ClientClosed`: check `closed` before a failure is reported as the
   network's.
@@ -277,6 +280,9 @@ run. It checks the list of the artifacts, the POMs, the checksums, the signature
 `publication/consumer`, a build of its own, takes the artifacts by their coordinates, with Gradle's metadata and with the POMs
 alone, compiles `PublicApi.kt`, makes a call, and asks for each artifact at a higher version, which has to raise all of them.
 It uploads nothing.
+
+A single missing constraint does not fail that last check, because the others still raise the module by another way. What finds it
+is `module_problems` in `bundle.py`, which wants every constraint in each library variant of the metadata.
 
 Every artifact has the others as constraints (`publication.gradle.kts`). There is no BOM: Gradle needs none with the
 constraints, and for Maven, which ignores the constraints of a dependency, one version property does the same as importing one.

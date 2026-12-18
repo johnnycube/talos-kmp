@@ -263,7 +263,7 @@ class TalosWriteCheckTest {
     private companion object {
         const val VERSION = "/machine.MachineService/Version"
 
-        /** How many reads of one endpoint run at a time, `TalosClients`'s number. */
+        /** How many reads of a client run at a time, `TalosClients`'s number. */
         const val READ_PLACES = 64
     }
 }

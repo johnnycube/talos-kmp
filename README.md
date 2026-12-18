@@ -79,16 +79,19 @@ ASCII or has a comma is an `IllegalArgumentException`.
 
 Endpoints are tried in order and the one that answered is remembered; only an unreachable endpoint (connection or TLS
 failure) moves on to the next, a gRPC error is the answer. So `TalosException.Unavailable` has two meanings: no endpoint could
-be reached, or one answered with the status `UNAVAILABLE`, for example because it cannot reach the node. An answer the client
-cannot read is `TalosException.Protocol`, for a write `UnknownOutcome`; no other endpoint is asked.
+be reached, or one answered with the status `UNAVAILABLE`, for example because it cannot reach the node. A complete
+message the client cannot decode or does not take is `TalosException.Protocol`, for a write `UnknownOutcome`; no other endpoint
+is asked. An answer that breaks off, has no `grpc-status` or is an HTTP error counts as a broken connection: the next endpoint
+is asked, and a write is `UnknownOutcome`.
 
 An answer is read into memory whole. One message may have 32 MiB, Talos's own limit, which `talosctl` has too; a larger one is
 refused before it is read. The client asks for no compressed answer and refuses one, so that a small answer cannot unpack to a
 large one.
 
-A client runs up to 64 reads at a time per endpoint, for all nodes together. A further one waits for a place, and the wait
-counts towards its `callTimeout`. The calls share one HTTP/2 connection; only those that start before there is one each open
-their own, and all but one of these are closed again: make one call first when many are to follow.
+A client runs up to 64 reads at a time, for all endpoints and nodes together. A further one waits for a place, and the wait
+counts towards its `callTimeout`. The calls share one HTTP/2 connection, but those that start before there is one each open
+their own. So an app that starts many reads at once on a new client does well to make one call first: 64 parallel first calls
+open 64 TLS connections, and 63 of them are closed again.
 
 Every text in an answer is what the node sent, unchecked (any length, control characters, right-to-left marks): show
 it as untrusted text.
