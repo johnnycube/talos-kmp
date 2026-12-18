@@ -86,6 +86,10 @@ GRADLE_USER_HOME=$tmp/gradle KONAN_DATA_DIR=$tmp/konan ./gradlew --no-daemon \
 rm -rf "$tmp"
 ```
 
+`publication/consumer` reads POMs that no other build reads. Its sums come from the same file: run
+`python3 publication/bundle.py --throwaway-key -- --write-verification-metadata sha256` with an empty Gradle home too, and take
+over what it adds to the copy in `build/publication/consumer/gradle/`, except the trust in our own group.
+
 The command adds entries and keeps the old ones. To drop entries that are no longer used, empty `<components>` first (keep
 `<configuration>`), then run it. When a build fails the verification, Gradle writes what it found to
 `build/reports/dependency-verification/`. Never add an entry without knowing why the file changed.
@@ -147,9 +151,11 @@ The rules a user can rely on are in the README, ["What 1.x will keep"](README.md
   and which parameter has a default. For what only the JVM has (`TalosClients`, `TalosIdentity`) nothing shows those but
   `PublicApi.kt`, and no dump shows the value of a default or a constant, or the name of a parameter.
 - The baseline of a release is what it ships. Before 1.0 a deliberate break is let through by setting the version that will
-  have it and `python3 compatibility/api_baseline.py take 0.6.0`. From 1.0.0 on an x.y.0 without a baseline may still grow,
+  have it and `python3 compatibility/api_baseline.py take 0.7.0`. From 1.0.0 on an x.y.0 without a baseline may still grow,
   and the baseline is the last step before the full build of the tag; with it the dumps have to equal it, in a patch too.
   So after a release the first growth sets the next minor version in `build.gradle.kts`.
+- The main code compiles against the class library of Java 17 (`-Xjdk-release`, in the root `build.gradle.kts`), because the
+  README promises Java 17 and Android API level 30. Nothing here runs on either: an app that uses the library does.
 - The published modules are compiled for Kotlin 2.3 (language, API and standard library), by the build's newer compiler.
   `compileWithOlderKotlin` in `consumer-check` compiles `PublicApi.kt` with Kotlin 2.2.10. Kotlin 2.5 gives no warning about
   2.3, the oldest level it does not call deprecated. Nobody has announced when 2.3 goes; if Kotlin goes on as it did, 2.6
@@ -229,7 +235,10 @@ Trust:
 ## Network and TLS
 
 - Every call targets one node by the `node` metadata. No `nodes` fan-out: it hides which node failed.
-- Failover only on an unreachable endpoint. A gRPC status is the answer.
+- Failover only on an unreachable endpoint. A gRPC status is the answer, and so is what the client cannot read or does not take
+  (`Answers.kt`): `Protocol`, for a write `UnknownOutcome`. A message has 32 MiB at most, and none is unpacked.
+- A read can wait for one of the 64 places per endpoint, and the wait is part of its `callTimeout`.
+- No internal class of another library (`ClientWritesApiTest`): an app may bring another version of it.
 - Whatever `close` refuses or cuts short is `TalosException.ClientClosed`: check `closed` before a failure is reported as the
   network's.
 - Log streams are read at the node's pace into a bounded buffer that drops its oldest lines: a collector must never stall
@@ -264,8 +273,13 @@ From 1.0.0 on the JVM artifacts also go to Maven Central, as an archive uploaded
 [portal](https://central.sonatype.com). Central's rules are [here](https://central.sonatype.org/publish/requirements/).
 
 `python3 publication/bundle.py --throwaway-key` rehearses the archive with a key it makes and deletes; CI does so on every
-run. It checks the list of the artifacts, the POMs, the checksums, the signatures and that nothing names iOS, and uploads
-nothing.
+run. It checks the list of the artifacts, the POMs, the checksums, the signatures and that nothing names iOS. Then
+`publication/consumer`, a build of its own, takes the artifacts by their coordinates, with Gradle's metadata and with the POMs
+alone, compiles `PublicApi.kt`, makes a call, and asks for each artifact at a higher version, which has to raise all of them.
+It uploads nothing.
+
+Every artifact has the others as constraints (`publication.gradle.kts`). There is no BOM: Gradle needs none with the
+constraints, and for Maven, which ignores the constraints of a dependency, one version property does the same as importing one.
 
 **Once, before 1.0.0:**
 

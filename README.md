@@ -6,6 +6,19 @@ shutdown, in pure Kotlin, without the `talosctl` binary.
 talos-kmp is an independent project. It is not affiliated with, endorsed by or supported by Sidero Labs, the maker of Talos
 Linux; see "Trademarks" at the end.
 
+## Getting started
+
+```kotlin
+// build.gradle.kts
+dependencies {
+    implementation("io.github.johnnycube:talos-kmp-client:0.6.0")
+}
+```
+
+Nothing is published before 1.0: until then the line needs the included build that "Status" describes. A project needs
+Kotlin 2.2.10 or newer and Java 17, an Android app a `minSdk` of 30 and what "Android" below says. Every call is a suspend
+function, so the example stands in a coroutine, off the UI thread because `fromContext` blocks for a moment:
+
 ```kotlin
 val context = Talosconfig.parse(File("talosconfig").readText()).context()
 TalosClients.fromContext(context).use { talos ->
@@ -61,9 +74,21 @@ published in 1.0.
 | `shutdown(node, force)` | `talosctl shutdown`, with `--force` |
 
 Two writes and nothing else, see "Writes". Every call targets one node (the `node` gRPC metadata, like
-`talosctl -n`); null asks the endpoint itself, except for a write, which needs a node. Endpoints are tried in order and the one that answered is remembered; only an unreachable
-endpoint (connection or TLS failure) moves on to the next, a gRPC error is the answer. Wire sets no maximum size for a
-gRPC message: an answer is read into memory whole, for every call.
+`talosctl -n`); null asks the endpoint itself, except for a write, which needs a node. A node that is empty, not printable
+ASCII or has a comma is an `IllegalArgumentException`.
+
+Endpoints are tried in order and the one that answered is remembered; only an unreachable endpoint (connection or TLS
+failure) moves on to the next, a gRPC error is the answer. So `TalosException.Unavailable` has two meanings: no endpoint could
+be reached, or one answered with the status `UNAVAILABLE`, for example because it cannot reach the node. An answer the client
+cannot read is `TalosException.Protocol`, for a write `UnknownOutcome`; no other endpoint is asked.
+
+An answer is read into memory whole. One message may have 32 MiB, Talos's own limit, which `talosctl` has too; a larger one is
+refused before it is read. The client asks for no compressed answer and refuses one, so that a small answer cannot unpack to a
+large one.
+
+A client runs up to 64 reads at a time per endpoint, for all nodes together. A further one waits for a place, and the wait
+counts towards its `callTimeout`. The calls share one HTTP/2 connection; only those that start before there is one each open
+their own, and all but one of these are closed again: make one call first when many are to follow.
 
 Every text in an answer is what the node sent, unchecked (any length, control characters, right-to-left marks): show
 it as untrusted text.
@@ -91,9 +116,8 @@ With `os:admin`, and with no other role, `resource` and `resources` return the s
 `yamlSpec` and `protoSpec`: private keys of the cluster's certificate authorities, tokens. Do not log, cache or show
 such a spec unawares.
 
-A list holds at most 10,000 resources and 32 MiB (the specs' protobuf bytes and YAML characters, and the characters of
-labels and annotations); beyond either it
-fails with `Protocol`. A single resource has no bound: Wire sets no maximum size for a gRPC message.
+A list, `clusterMembers` included, holds at most 10,000 resources and 32 MiB as the node sent them; beyond either it fails
+with `Protocol`. A single resource is one message, with the 32 MiB of any other.
 
 ## Log streams
 
@@ -136,7 +160,9 @@ The KDoc of `TalosClient` has the details.
 
 ```kotlin
 // build.gradle.kts of the one module that writes
-implementation("io.github.johnnycube:talos-kmp-writes:0.6.0")
+dependencies {
+    implementation("io.github.johnnycube:talos-kmp-writes:0.6.0")
+}
 kotlin { compilerOptions { optIn.add("io.github.johnnycube.taloskmp.writes.TalosWriteApi") } }
 ```
 
@@ -309,17 +335,108 @@ something of them. For source code, `consumer-check`'s `PublicApi.kt` uses every
    same version as `talos-kmp-client` and ready to change with it.
 7. The promise covers the JVM artifacts, which Android uses. The iOS targets are compiled in the build and are not
    published in 1.0; they come after it.
+8. The JVM artifacts need Java 17 and, on Android, API level 30 (Android 11), the lowest level they are tested on, by an app
+   that uses them. The build compiles against the class library of Java 17. Either level rises only in a minor release, with a
+   note, never in a patch. The Talos versions are the three newest minors, by the
+   [support policy](docs/COMPATIBILITY.md#3-support-policy): a Talos version is dropped only in a minor release too.
+9. Use all talos-kmp artifacts at one version. An interface in one of them is implemented in another, so a mix may lack a
+   method that a caller compiled against. Gradle sees to it: each artifact has constraints on the others, so the highest
+   version asked for is the version of all. Maven does not read the constraints of a dependency: a Maven build names every
+   talos-kmp artifact it uses, with one version property.
 
 A consumer needs Kotlin 2.2.10 or newer, which the Android Gradle plugin 9.5.3 brings. Before Kotlin 2.3 the three
 properties of the type `kotlin.time.Instant` (`ServiceStatus.lastHealthChange`, `ResourceMetadata.created` and `updated`)
 ask for `@OptIn(ExperimentalTime::class)`.
 
+## Android
+
 Bouncy Castle does the TLS with a node, and each of its jars has the same licence file. So every Android app needs
-`packaging { resources { pickFirsts += "META-INF/LICENSE.md" } }`. One that shrinks with R8 also needs
-`-dontwarn org.bouncycastle.**`, and `-keep` rules for the classes its providers load by name
-(`org.bouncycastle.jcajce.provider.**`, and of `org.bouncycastle.jce.provider` and `org.bouncycastle.jsse.provider` what
-they create by reflection). A rule that is missing may not crash: TLS then offers less, or another provider takes its
-place. So connect to a node with the shrunk app.
+`packaging { resources { pickFirsts += "META-INF/LICENSE.md" } }`.
+
+An app that shrinks with R8 also needs rules for the classes Bouncy Castle's providers load by name. They are not in the jar
+of the library: copy these. They are for Bouncy Castle 1.87, the version of this release, and come from an app that runs this
+client shrunk, with a test that fails without each of them; look here again when you raise talos-kmp. A rule that is missing
+may not crash: TLS then offers less, or another provider takes its place. So connect to a node with the shrunk app.
+
+```proguard
+-dontwarn org.bouncycastle.**
+
+# Ed25519, the keys and certificates of Talos up to 1.14, and X25519; X448 decides what the ClientHello offers.
+-keep class org.bouncycastle.jcajce.provider.asymmetric.EdEC$Mappings,
+            org.bouncycastle.jcajce.provider.asymmetric.edec.KeyFactorySpi$Ed25519,
+            org.bouncycastle.jcajce.provider.asymmetric.edec.KeyFactorySpi$X25519,
+            org.bouncycastle.jcajce.provider.asymmetric.edec.KeyPairGeneratorSpi$X25519,
+            org.bouncycastle.jcajce.provider.asymmetric.edec.KeyAgreementSpi$X25519,
+            org.bouncycastle.jcajce.provider.asymmetric.edec.KeyAgreementSpi$X448,
+            org.bouncycastle.jcajce.provider.asymmetric.edec.SignatureSpi$Ed25519 { public <init>(); }
+
+# ML-KEM, the post-quantum half of the key exchange. Without it TLS falls back to X25519 alone, and says nothing.
+-keep class org.bouncycastle.jcajce.provider.asymmetric.MLKEM$Mappings,
+            org.bouncycastle.jcajce.provider.asymmetric.mlkem.MLKEMKeyPairGeneratorSpi,
+            org.bouncycastle.jcajce.provider.asymmetric.mlkem.MLKEMKeyFactorySpi$MLKEM768,
+            org.bouncycastle.jcajce.provider.asymmetric.mlkem.MLKEMKeyFactorySpi$MLKEM1024,
+            org.bouncycastle.jcajce.provider.asymmetric.mlkem.MLKEMKeyGeneratorSpi$MLKEM768,
+            org.bouncycastle.jcajce.provider.asymmetric.mlkem.MLKEMKeyGeneratorSpi$MLKEM1024 { public <init>(); }
+
+# ECDSA: the certificates of Talos 1.15, and the NIST curves.
+-keep class org.bouncycastle.jcajce.provider.asymmetric.EC$Mappings,
+            org.bouncycastle.jcajce.provider.asymmetric.ec.KeyFactorySpi$EC,
+            org.bouncycastle.jcajce.provider.asymmetric.ec.KeyPairGeneratorSpi$EC,
+            org.bouncycastle.jcajce.provider.asymmetric.ec.KeyAgreementSpi$DH,
+            org.bouncycastle.jcajce.provider.asymmetric.ec.SignatureSpi$ecDSAnone,
+            org.bouncycastle.jcajce.provider.asymmetric.ec.SignatureSpi$ecDSA256,
+            org.bouncycastle.jcajce.provider.asymmetric.ec.SignatureSpi$ecDSA384,
+            org.bouncycastle.jcajce.provider.asymmetric.ec.SignatureSpi$ecDSA512,
+            org.bouncycastle.jcajce.provider.asymmetric.ec.AlgorithmParametersSpi { public <init>(); }
+
+# RSA: client keys and CAs of your own.
+-keep class org.bouncycastle.jcajce.provider.asymmetric.RSA$Mappings,
+            org.bouncycastle.jcajce.provider.asymmetric.rsa.KeyFactorySpi,
+            org.bouncycastle.jcajce.provider.asymmetric.rsa.DigestSignatureSpi$SHA256,
+            org.bouncycastle.jcajce.provider.asymmetric.rsa.DigestSignatureSpi$SHA384,
+            org.bouncycastle.jcajce.provider.asymmetric.rsa.DigestSignatureSpi$SHA512,
+            org.bouncycastle.jcajce.provider.asymmetric.rsa.PSSSignatureSpi$SHA256withRSA,
+            org.bouncycastle.jcajce.provider.asymmetric.rsa.PSSSignatureSpi$SHA384withRSA,
+            org.bouncycastle.jcajce.provider.asymmetric.rsa.PSSSignatureSpi$SHA512withRSA,
+            org.bouncycastle.jcajce.provider.asymmetric.rsa.AlgorithmParametersSpi$PSS { public <init>(); }
+
+# The parser of certificates.
+-keep class org.bouncycastle.jcajce.provider.asymmetric.X509$Mappings,
+            org.bouncycastle.jcajce.provider.asymmetric.x509.CertificateFactory { public <init>(); }
+
+# SHA-2, with the HMAC of TLS 1.3. The outer classes too: the names are built from theirs.
+-keep class org.bouncycastle.jcajce.provider.digest.SHA256,
+            org.bouncycastle.jcajce.provider.digest.SHA256$Mappings,
+            org.bouncycastle.jcajce.provider.digest.SHA256$Digest,
+            org.bouncycastle.jcajce.provider.digest.SHA256$HashMac,
+            org.bouncycastle.jcajce.provider.digest.SHA384,
+            org.bouncycastle.jcajce.provider.digest.SHA384$Mappings,
+            org.bouncycastle.jcajce.provider.digest.SHA384$Digest,
+            org.bouncycastle.jcajce.provider.digest.SHA384$HashMac,
+            org.bouncycastle.jcajce.provider.digest.SHA512,
+            org.bouncycastle.jcajce.provider.digest.SHA512$Mappings,
+            org.bouncycastle.jcajce.provider.digest.SHA512$Digest { public <init>(); }
+
+# The ciphers of TLS 1.3.
+-keep class org.bouncycastle.jcajce.provider.symmetric.AES,
+            org.bouncycastle.jcajce.provider.symmetric.AES$Mappings,
+            org.bouncycastle.jcajce.provider.symmetric.AES$ECB,
+            org.bouncycastle.jcajce.provider.symmetric.AES$AlgParamsGCM,
+            org.bouncycastle.jcajce.provider.symmetric.ChaCha,
+            org.bouncycastle.jcajce.provider.symmetric.ChaCha$Mappings,
+            org.bouncycastle.jcajce.provider.symmetric.ChaCha$Base7539,
+            org.bouncycastle.jcajce.provider.symmetric.Poly1305,
+            org.bouncycastle.jcajce.provider.symmetric.Poly1305$Mappings,
+            org.bouncycastle.jcajce.provider.symmetric.Poly1305$Mac { public <init>(); }
+
+# The path from the node's certificate to the CA. Without it the platform's own path builder decides, and says nothing.
+-keep class org.bouncycastle.jce.provider.PKIXCertPathBuilderSpi_8,
+            org.bouncycastle.jce.provider.CertStoreCollectionSpi { public <init>(...); }
+
+# The trust manager and the session of the JSSE provider. Without them it has ones that know no endpoint.
+-keep class org.bouncycastle.jsse.provider.ExportX509TrustManager_7,
+            org.bouncycastle.jsse.provider.ExportSSLSession_8 { <init>(...); }
+```
 
 ## Modules
 
