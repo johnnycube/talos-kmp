@@ -124,6 +124,7 @@ class WritesArtifactTest {
         assertEquals(
             setOf(
                 "<init>",
+                "equals",
                 "getAction",
                 "getAttempt",
                 "getEndpoint",
@@ -131,6 +132,7 @@ class WritesArtifactTest {
                 "getNode",
                 "getRebootMode",
                 "getTrust",
+                "hashCode",
                 "toString",
             ),
             jvmMembers("$WRITES/OutgoingWrite"),

@@ -10,6 +10,7 @@ public final class io/github/johnnycube/taloskmp/writes/ConnectionTrust {
 
 public final class io/github/johnnycube/taloskmp/writes/OutgoingWrite {
 	public fun <init> (Lio/github/johnnycube/taloskmp/writes/WriteAction;Ljava/lang/String;Ljava/lang/String;Lio/github/johnnycube/taloskmp/writes/ConnectionTrust;Lio/github/johnnycube/taloskmp/writes/RebootMode;ZI)V
+	public fun equals (Ljava/lang/Object;)Z
 	public final fun getAction ()Lio/github/johnnycube/taloskmp/writes/WriteAction;
 	public final fun getAttempt ()I
 	public final fun getEndpoint ()Ljava/lang/String;
@@ -17,6 +18,7 @@ public final class io/github/johnnycube/taloskmp/writes/OutgoingWrite {
 	public final fun getNode ()Ljava/lang/String;
 	public final fun getRebootMode ()Lio/github/johnnycube/taloskmp/writes/RebootMode;
 	public final fun getTrust ()Lio/github/johnnycube/taloskmp/writes/ConnectionTrust;
+	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
 

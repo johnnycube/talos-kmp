@@ -66,6 +66,27 @@ class OutgoingWriteTest {
     }
 
     @Test
+    fun twoThatSendTheSameAreEqual() {
+        fun base() = write(WriteAction.REBOOT, rebootMode = RebootMode.DEFAULT)
+        assertEquals(base(), base())
+        assertEquals(base().hashCode(), base().hashCode())
+        assertEquals(write(WriteAction.SHUTDOWN, endpoint = "A.LAN:1"), write(WriteAction.SHUTDOWN, endpoint = "a.lan:1"))
+        val unknown = ConnectionTrust(TrustKind.UNKNOWN)
+        val others = listOf(
+            write(WriteAction.REBOOT, rebootMode = RebootMode.POWERCYCLE),
+            write(WriteAction.REBOOT, rebootMode = RebootMode.DEFAULT, node = "10.5.0.3"),
+            write(WriteAction.REBOOT, rebootMode = RebootMode.DEFAULT, endpoint = "10.5.0.3:50000"),
+            write(WriteAction.REBOOT, rebootMode = RebootMode.DEFAULT, attempt = 2),
+            OutgoingWrite(WriteAction.REBOOT, "10.5.0.2", "10.5.0.2:50000", unknown, RebootMode.DEFAULT, false, 1),
+            write(WriteAction.SHUTDOWN),
+            write(WriteAction.SHUTDOWN, force = true),
+        )
+        val all = others + base()
+        assertEquals(all.size, all.toSet().size, "each property counts")
+        assertEquals(all.size, all.map { it.hashCode() }.toSet().size, "in the hash too")
+    }
+
+    @Test
     fun alwaysAllowsEveryWrite() {
         val writes = listOf(
             write(WriteAction.REBOOT, rebootMode = RebootMode.POWERCYCLE),

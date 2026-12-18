@@ -60,6 +60,12 @@ public class OutgoingWrite(
         }
     }
 
+    override fun equals(other: Any?): Boolean = other is OutgoingWrite && other.action == action && other.node == node &&
+        other.endpoint == endpoint && other.trust == trust && other.rebootMode == rebootMode && other.force == force &&
+        other.attempt == attempt
+
+    override fun hashCode(): Int = listOf(action, node, endpoint, trust, rebootMode, force, attempt).hashCode()
+
     override fun toString(): String = buildString {
         append("OutgoingWrite(").append(action).append(" of ").append(node).append(" at ").append(endpoint)
         append(", ").append(trust.kind)
