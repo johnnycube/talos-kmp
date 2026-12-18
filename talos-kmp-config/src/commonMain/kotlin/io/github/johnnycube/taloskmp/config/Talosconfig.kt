@@ -2,6 +2,10 @@ package io.github.johnnycube.taloskmp.config
 
 import it.krzeminski.snakeyaml.engine.kmp.api.Load
 import it.krzeminski.snakeyaml.engine.kmp.api.LoadSettings
+import it.krzeminski.snakeyaml.engine.kmp.api.lowlevel.Parse
+import it.krzeminski.snakeyaml.engine.kmp.events.CollectionEndEvent
+import it.krzeminski.snakeyaml.engine.kmp.events.CollectionStartEvent
+import it.krzeminski.snakeyaml.engine.kmp.events.Event
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
 
@@ -38,21 +42,21 @@ public class Talosconfig(
          * Parses a talosconfig. The certificates and the key are decoded from base64 to PEM text. Of a context's
          * `auth`, only which methods it names is kept ([TalosContext.signIn]); its `cluster` is kept as it is.
          *
-         * @throws TalosconfigException on malformed YAML, a wrong type or bad base64. Messages never quote the input.
+         * @throws TalosconfigException on malformed or deeply nested YAML, a wrong type or bad base64. Messages never quote the input.
          */
         public fun parse(yaml: String): Talosconfig {
             if (yaml.length > MAX_SIZE) throw TalosconfigException("the talosconfig is larger than $MAX_SIZE characters")
+            val settings = LoadSettings(
+                label = "talosconfig",
+                codePointLimit = MAX_SIZE,
+                allowDuplicateKeys = false,
+                maxAliasesForCollections = 0,
+                parseComments = false,
+                envConfig = null,
+            )
             val root = try {
-                Load(
-                    LoadSettings(
-                        label = "talosconfig",
-                        codePointLimit = MAX_SIZE,
-                        allowDuplicateKeys = false,
-                        maxAliasesForCollections = 0,
-                        parseComments = false,
-                        envConfig = null,
-                    ),
-                ).loadOne(yaml)
+                checkDepth(Parse(settings).parse(yaml))
+                Load(settings).loadOne(yaml)
             } catch (e: Exception) {
                 // Parser messages quote the input, which holds a private key: none of it is kept.
                 throw TalosconfigException("the talosconfig is not valid YAML")
@@ -68,6 +72,21 @@ public class Talosconfig(
             }
             return Talosconfig(stringOrNull(top["context"], "context"), contexts)
         }
+
+        /**
+         * Refuses a text nested deeper than [MAX_DEPTH]. The parser hands out its [events] one after the other, but loading calls
+         * itself for each level, and a few kilobytes of brackets would end in a stack overflow, which no caller expects.
+         */
+        private fun checkDepth(events: Iterable<Event>) {
+            var depth = 0
+            for (event in events) {
+                if (event is CollectionEndEvent) depth--
+                if (event is CollectionStartEvent && ++depth > MAX_DEPTH) throw TalosconfigException("nested too deeply")
+            }
+        }
+
+        /** A talosconfig has five levels. */
+        private const val MAX_DEPTH = 32
 
         private fun readContext(name: String, value: Any?): TalosContext {
             val map = value as? Map<*, *> ?: throw TalosconfigException("context \"$name\" is not a mapping")

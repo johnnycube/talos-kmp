@@ -52,6 +52,30 @@ class TalosconfigTest {
     }
 
     @Test
+    fun deepNestingIsRefusedBeforeItOverflowsTheStack() {
+        val depth = 5000
+        val blocks = (0 until 1000).joinToString("\n") { " ".repeat(it) + "a:" }
+        val nested = listOf(
+            "[".repeat(depth) + "]".repeat(depth),
+            "{a: ".repeat(depth) + "}".repeat(depth),
+            "- ".repeat(depth) + "a",
+            blocks,
+            // Below `auth` nothing is looked at, but the parser reads it.
+            "contexts:\n  c:\n    auth: " + "[".repeat(depth) + "]".repeat(depth),
+            // Without an end, too.
+            "[".repeat(depth),
+        )
+        for ((index, text) in nested.withIndex()) {
+            val error = assertFailsWith<TalosconfigException>("case $index") { Talosconfig.parse(text) }
+            assertEquals("the talosconfig is not valid YAML", error.message, "case $index")
+        }
+        // What a later Talos may nest is well within it, and many contexts are not depth.
+        val deep = "[".repeat(20) + "]".repeat(20)
+        val many = (1..500).joinToString("") { "  c$it:\n    endpoints: [h]\n" }
+        assertEquals(501, Talosconfig.parse("contexts:\n$many  last:\n    later: $deep\n").contexts.size)
+    }
+
+    @Test
     fun choosesTheOnlyContextWhenNoneIsCurrent() {
         val config = Talosconfig.parse("context: \"\"\ncontexts:\n  solo:\n    endpoints: [h]\n")
         assertEquals("solo", config.context().name)
