@@ -33,6 +33,9 @@ internal fun toDisk(id: String, spec: DiskSpec) = Disk(
     firmwareVersion = spec.firmware_version.ifEmpty { null },
 )
 
+/** What ethtool says for a speed it does not know, a 32-bit -1, and Talos sends without the sign. */
+private const val UNKNOWN_SPEED = 0xFFFFFFFFL
+
 internal fun toNetworkLink(id: String, spec: LinkStatusSpec) = NetworkLink(
     id = id,
     index = spec.index,
@@ -57,7 +60,7 @@ internal fun toNetworkLink(id: String, spec: LinkStatusSpec) = NetworkLink(
         }
     },
     carrier = spec.link_state,
-    speedMegabits = spec.speed_megabits.takeIf { it > 0 },
+    speedMegabits = spec.speed_megabits.takeIf { it in 1 until UNKNOWN_SPEED },
     masterIndex = spec.master_index.takeIf { it != 0 },
     driver = spec.driver,
 )

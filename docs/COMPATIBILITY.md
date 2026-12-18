@@ -34,6 +34,10 @@ plugin 9.5.3.
 | next (`main`) | not supported | expected (9) | expected (9) | expected (9) |
 <!-- compatibility matrix: end -->
 
+"tested" covers the call of `disks`, not the decoding of a disk: the nodes of these runs are in docker and have none, so each
+returned an empty list. A unit test decodes one from bytes written by hand with Talos's field numbers, and `LiveVmWriteTest`
+looks at the disk of its virtual machine; that check was written after the last run on one and has not run yet.
+
 The table is generated: `python3 compatibility/matrix.py` rewrites it from the result files in
 `docs/compatibility/<version>/` and `compatibility/rows.json`, and `./gradlew check` runs it with `--check`, so a
 cell cannot say "tested" without a committed file that says so. The rows of 0.2.0, 0.4.1, 0.4.2, 0.5.0 and 0.6.0 have

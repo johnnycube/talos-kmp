@@ -156,6 +156,20 @@ class LiveVmWriteTest {
     @Test
     fun bPowerCycleGoesThroughTheFirmware() = reboots(RebootMode.POWERCYCLE, expectReset = true)
 
+    /** The one disk `talos_vm.py` gives the machine. A node in docker has none, so LiveTalosTest never sees one decoded. */
+    @Test
+    fun aaTheDiskIsTheOneTheMachineWasGiven() = runBlocking<Unit> {
+        client(port).first.use { talos ->
+            settled(talos)
+            val disk = talos.disks(VmWriteGuard.NODE).single { it.transport == "virtio" }
+            say("disk $disk")
+            assertEquals("vda", disk.id)
+            assertEquals("/dev/vda", disk.devPath)
+            assertEquals(12L * 1024 * 1024 * 1024, disk.sizeBytes)
+            assertEquals(listOf(false, false), listOf(disk.readOnly, disk.cdrom))
+        }
+    }
+
     /**
      * Talos accepts a second reboot right after the first: it cancels the first sequence and starts the second, so the
      * machine reboots once. (A guard that cannot read etcd any more would refuse the second; right after the first it can.)

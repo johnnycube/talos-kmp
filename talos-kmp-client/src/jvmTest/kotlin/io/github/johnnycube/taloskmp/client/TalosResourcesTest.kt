@@ -186,6 +186,64 @@ class TalosResourcesTest {
     }
 
     @Test
+    fun `a speed Talos does not know is none`() = runBlocking<Unit> {
+        // ethtool's "unknown" is a 32-bit -1, which Talos sends without its sign: every virtio network card has it.
+        val speeds = listOf(4_294_967_295, -1, 0, 1, 400_000)
+        val links = speeds.mapIndexed { index, speed ->
+            FakeCosiState.resource("network", "LinkStatuses.net.talos.dev", "eth$index", LinkStatusSpec(speed_megabits = speed))
+        }
+        serve(*links.toTypedArray())
+        assertEquals(listOf<Long?>(null, null, null, 1, 400_000), client().use { it.networkLinks() }.map { it.speedMegabits })
+    }
+
+    @Test
+    fun `a disk is read by the field numbers Talos writes`() = runBlocking<Unit> {
+        // The bytes by hand, with the numbers of DiskSpec in Talos v1.14.7 (api/resource/definitions/block/block.proto):
+        // elsewhere the tests encode with the files the client decodes with, so they cannot see a wrong number.
+        val spec = Buffer()
+
+        fun varint(number: Int, value: Long) = ProtoWriter(spec).run {
+            writeVarint32(number shl 3)
+            writeVarint64(value)
+        }
+
+        fun text(number: Int, value: String) = ProtoWriter(spec).run {
+            writeVarint32(number shl 3 or 2)
+            writeVarint32(value.length)
+            writeString(value)
+        }
+        varint(1, 12_884_901_888)
+        varint(2, 512)
+        varint(3, 512)
+        varint(4, 1)
+        text(5, "Samsung SSD 870")
+        text(6, "S6PNNX0T")
+        text(7, "scsi:t-0x00")
+        text(8, "naa.5002538f")
+        text(9, "/pci0000:00/0000:00:1f.2")
+        text(10, "/sys/class/block")
+        text(11, "sata")
+        varint(12, 1)
+        varint(13, 1)
+        text(14, "/dev/sda")
+        text(15, "13 GB")
+        text(16, "dm-0")
+        text(17, "0b1a")
+        text(18, "/dev/disk/by-id/x")
+        text(19, "SVT02B6Q")
+        serve(FakeCosiState.resource("runtime", "Disks.block.talos.dev", "sda", spec.readByteArray()))
+        assertEquals(
+            listOf(
+                Disk(
+                    "sda", "/dev/sda", 12_884_901_888, "Samsung SSD 870", "S6PNNX0T", "naa.5002538f", "sata",
+                    readOnly = true, rotational = true, cdrom = true, firmwareVersion = "SVT02B6Q",
+                ),
+            ),
+            client().use { it.disks() },
+        )
+    }
+
+    @Test
     fun `a link type or state newer than the protocol files is kept or unknown`() = runBlocking<Unit> {
         val spec = withVarint(
             LinkStatusSpec(index = 7, operational_state = NethelpersOperationalState.OPER_STATE_UP),
@@ -398,7 +456,9 @@ class TalosResourcesTest {
         assertEquals("the resources listed exceed 33554432 bytes", error.message)
         // Counted as sent, each with its id and the numbers of its fields: 32 times a MiB of YAML is more than 32 MiB.
         serve(*versions(32))
-        assertEquals(32, client().use { it.resources("runtime", "Versions.runtime.talos.dev") }.size)
+        assertFailsWith<TalosException.Protocol> { client().use { it.resources("runtime", "Versions.runtime.talos.dev") } }
+        serve(*versions(31))
+        assertEquals(31, client().use { it.resources("runtime", "Versions.runtime.talos.dev") }.size)
     }
 
     @Test

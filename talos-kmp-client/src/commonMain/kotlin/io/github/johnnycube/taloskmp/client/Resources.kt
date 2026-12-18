@@ -99,7 +99,7 @@ public class NetworkLink(
     public val operationalState: LinkOperationalState,
     /** Whether the link has a carrier (`talosctl` column "Link State"). */
     public val carrier: Boolean,
-    /** The speed the driver reports; null when it reports none. */
+    /** The speed the driver reports; null when it reports none or does not know it, as for a virtio network card. */
     public val speedMegabits: Long?,
     /** The [index] of the bond or bridge this link is part of; null when it is part of none. */
     public val masterIndex: Int?,
