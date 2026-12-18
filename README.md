@@ -11,7 +11,7 @@ Linux; see "Trademarks" at the end.
 ```kotlin
 // build.gradle.kts
 dependencies {
-    implementation("io.github.johnnycube:talos-kmp-client:0.6.0")
+    implementation("io.github.johnnycube:talos-kmp-client:0.7.0")
 }
 ```
 
@@ -164,7 +164,7 @@ The KDoc of `TalosClient` has the details.
 ```kotlin
 // build.gradle.kts of the one module that writes
 dependencies {
-    implementation("io.github.johnnycube:talos-kmp-writes:0.6.0")
+    implementation("io.github.johnnycube:talos-kmp-writes:0.7.0")
 }
 kotlin { compilerOptions { optIn.add("io.github.johnnycube.taloskmp.writes.TalosWriteApi") } }
 ```
@@ -294,7 +294,7 @@ What a virtual machine did after each call, with times: `docs/COMPATIBILITY.md`,
 
 ## Testing your code
 
-`talos-kmp-testing`, on a test classpath only (`testImplementation("io.github.johnnycube:talos-kmp-testing:0.6.0")`), has
+`talos-kmp-testing`, on a test classpath only (`testImplementation("io.github.johnnycube:talos-kmp-testing:0.7.0")`), has
 `FakeTalosClient`: a `TalosClient` without a network. Override the reads
 a test needs; every other one throws with its name. No opt-in is needed, and a fake written today still compiles when
 `TalosClient` gets a member, unless it has a member of that name and those parameters already: Kotlin then asks for an
@@ -512,11 +512,18 @@ close and is then closed outright. On Android this is not checked here: check it
 
 ## Status
 
-Version 0.6.0 (tag `v0.6.0`), not published to a Maven repository: consume it as an included build. Its API is the one
-meant for 1.0, but until then any 0.x release may still change it; `api/` in each module records it. Tested against Talos
-1.12 to 1.14, see [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md); the run of 0.6.0 was made on a development machine, not
-on GitHub. To use it, check out the tag next to your project and add `includeBuild("../talos-kmp")` to your
+Version 0.7.0 (tag `v0.7.0`), not published to a Maven repository: consume it as an included build. Its API is the one
+meant for 1.0, but until then any 0.x release may still change it; `api/` in each module records it. It is
+meant for Talos 1.12 to 1.14, see [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md). **OPEN before v0.7.0:** that it was tested
+against them, and where. To use it, check out the tag next to your project and add `includeBuild("../talos-kmp")` to your
 `settings.gradle.kts`.
+
+0.7.0 has what the reviews before 1.0 found: [docs/releases/v0.7.0.md](docs/releases/v0.7.0.md) has a table of what a user
+changes.
+
+- `TlsVersionUnsupported` names its endpoint, and an endpoint's host and port are checked strictly.
+- What a node may send has a bound, an answer that cannot be decoded is `Protocol`, and 64 reads run at a time.
+- All artifacts are raised together, and the README has the rules for R8.
 
 0.6.0, notes in [docs/releases/v0.6.0.md](docs/releases/v0.6.0.md), the API unchanged:
 

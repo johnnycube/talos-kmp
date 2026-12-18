@@ -1,6 +1,6 @@
 # Compatibility
 
-Which talos-kmp version can talk to which Talos version. As of 16 December 2026.
+Which talos-kmp version can talk to which Talos version. As of 18 December 2026.
 
 A cell of the matrix has one of four states:
 
@@ -38,6 +38,9 @@ plugin 9.5.3.
 returned an empty list. A unit test decodes one from bytes written by hand with Talos's field numbers, and `LiveVmWriteTest`
 looks at the disk of its virtual machine; that check was written after the last run on one and has not run yet.
 
+**OPEN before v0.7.0:** the row of 0.7.0 with its result files and its note (13). The places that name the runs of a release
+follow: this page (below the table, "The test matrix" and "Plan"), the README ("Status", twice), the roadmap and the notes.
+
 The table is generated: `python3 compatibility/matrix.py` rewrites it from the result files in
 `docs/compatibility/<version>/` and `compatibility/rows.json`, and `./gradlew check` runs it with `--check`, so a
 cell cannot say "tested" without a committed file that says so. The rows of 0.2.0, 0.4.1, 0.4.2, 0.5.0 and 0.6.0 have
@@ -48,7 +51,7 @@ keep the wording they had, and the rows of 0.3.0, 0.3.1 and 0.4.0 say "expected 
 The three numbered columns are the three newest Talos minors: the window talos-kmp tests (see
 "Support policy"). A minor that leaves the window keeps its column, closed, so the rows of the versions tested on it keep
 their results (see "Moving the window"). Older versions are outside the tested range; nothing is promised for them.
-1.14 is the newest minor released (release tags of the upstream repository, 16 December 2026); the vendored protocol
+1.14 is the newest minor released (release tags of the upstream repository, 18 December 2026); the vendored protocol
 files are v1.14.7. The workflow warns when a newer minor is released. 1.15 has prereleases only and is a preview, see
 below.
 
@@ -162,7 +165,7 @@ replaces this with a recorded version per run.
    committed. 0.4.1 changes the code of
    0.4.0 only in how a TLS version alert after a written request is reported (see its notes), which `LiveTalosTest`
    does not provoke; so the run of 0.4.1 says much, but not "tested", of 0.4.0.
-9. next (`main`) is 0.6.0 plus whatever has been committed since. The recorded runs of those commits are in the table
+9. next (`main`) is 0.7.0 plus whatever has been committed since. The recorded runs of those commits are in the table
    "Runs since the last release".
 10. 0.4.2 on 1.12, 1.13 and 1.14: **a run on the development machine, not on GitHub,** because GitHub Actions still did
    not run for this repository. On 15 December 2026 the steps of `compatibility.yml` were followed by hand as for 0.4.1

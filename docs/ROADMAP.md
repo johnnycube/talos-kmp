@@ -19,11 +19,12 @@ build.
 Decided with 0.5.0: only this library implements `TalosClient`, `TalosWriter` and `TalosWriterProvider`, so that they can
 get members in 1.x. Kotlin asks anybody else for an opt-in, and tests have `FakeTalosClient` of `talos-kmp-testing`.
 
-**Left for 1.0 after 0.6.0.** The table's right column has the details:
+**Left for 1.0 after 0.7.0.** The table's right column has the details:
 
 - An app moved to the API of 0.5.0 and used with it, so that what it shows to be wrong changes before the freeze.
 - The baseline of 1.0.0 (the build that holds the API to it is there).
-- The security, the API and the architecture review, and the decisions on their findings ("The gate for 1.0").
+- The reports of the three reviews in `docs/reviews/`, and the decision on every finding ("The gate for 1.0"); 0.7.0 has the
+  fixes.
 - A run of the test matrix on GitHub.
 - The publication of the JVM artifacts to Maven Central.
 
