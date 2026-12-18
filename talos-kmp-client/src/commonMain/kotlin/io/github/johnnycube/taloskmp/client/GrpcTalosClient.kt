@@ -708,6 +708,8 @@ internal class GrpcTalosClient(
             } catch (e: TalosException) {
                 throw e
             } catch (e: GrpcException) {
+                // A status is an answer too.
+                preferred = index
                 throw e.toTalosException(endpoint)
             } catch (e: IOException) {
                 e.refusedPath()?.let { throw notAllowed(it, e) }
@@ -792,6 +794,7 @@ internal class GrpcTalosClient(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: GrpcException) {
+                preferred = index
                 val failure = e.toTalosException(endpoint)
                 if (e.grpcStatus !in REFUSAL_STATUSES) {
                     throw TalosException.UnknownOutcome(

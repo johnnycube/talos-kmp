@@ -27,6 +27,7 @@ import dev.talos.api.resource.definitions.enums.RuntimeMachineStage
 import dev.talos.api.resource.definitions.runtime.MachineStatusSpec
 import dev.talos.api.resource.definitions.runtime.MachineStatusStatus
 import io.github.johnnycube.taloskmp.config.Talosconfig
+import io.github.johnnycube.taloskmp.writes.SendCheck
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
