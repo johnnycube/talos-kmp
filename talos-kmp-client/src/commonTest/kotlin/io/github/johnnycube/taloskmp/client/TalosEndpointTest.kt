@@ -68,6 +68,19 @@ class TalosEndpointTest {
     }
 
     @Test
+    fun aPortIsDigitsAfterAColon() {
+        val refused = listOf(
+            "[::1]443", "[::1]x", "[::1]]", "[::1]:", "[::1]::443", "[::1]:+443", "[::1]:-1",
+            "h:", "h:+443", "h:-443", "h: 443", "h:\uff14\uff14\uff13", "h:\u0664\u0664\u0663", "h:99999999999",
+        )
+        for (bad in refused) {
+            assertFailsWith<IllegalArgumentException>(bad) { TalosEndpoint.parse(bad) }
+            assertFailsWith<IllegalArgumentException>(bad) { TalosEndpoint.parse("https://$bad") }
+        }
+        assertEquals(443, TalosEndpoint.parse("h:0443").port)
+    }
+
+    @Test
     fun aHostHasOnlyTheCharactersOfANameOrAnAddress() {
         // OkHttp ends a host at a backslash, decodes a percent escape and maps letters of other scripts: each would dial
         // another host than the one this endpoint, and the check of a write, name.

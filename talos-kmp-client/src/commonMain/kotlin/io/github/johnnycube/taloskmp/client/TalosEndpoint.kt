@@ -46,7 +46,10 @@ public class TalosEndpoint private constructor(
         /**
          * Parses `host`, `host:port`, `[v6]` or `[v6]:port`, the forms a talosconfig's endpoints use, each also as a
          * URL, `https://host[:port]` ([writtenAsUrl]). As in `talosctl`, a port that is not given is 443 in a URL and
-         * [DEFAULT_PORT], 50000, otherwise.
+         * [DEFAULT_PORT], 50000, otherwise. A port is ASCII digits alone, after a colon: `[::1]443` and `host:+443` are
+         * refused.
+         *
+         * @throws IllegalArgumentException for anything else.
          */
         public fun parse(text: String): TalosEndpoint {
             val trimmed = text.trim()
@@ -58,12 +61,13 @@ public class TalosEndpoint private constructor(
                 val close = value.indexOf(']')
                 require(close > 1) { "invalid Talos endpoint \"$text\"" }
                 val rest = value.substring(close + 1)
-                val port = if (rest.isEmpty()) defaultPort else rest.removePrefix(":").toIntOrNull() ?: invalid(text)
+                if (rest.isNotEmpty() && rest[0] != ':') invalid(text)
+                val port = if (rest.isEmpty()) defaultPort else port(rest.drop(1), text)
                 return TalosEndpoint(value.substring(1, close), port, url)
             }
             return when (value.count { it == ':' }) {
                 0 -> TalosEndpoint(value, defaultPort, url)
-                1 -> TalosEndpoint(value.substringBefore(':'), value.substringAfter(':').toIntOrNull() ?: invalid(text), url)
+                1 -> TalosEndpoint(value.substringBefore(':'), port(value.substringAfter(':'), text), url)
                 else -> TalosEndpoint(value, defaultPort, url) // a bare IPv6 literal
             }
         }
@@ -74,6 +78,10 @@ public class TalosEndpoint private constructor(
 
         /** The port of a URL endpoint that names none: https's, as `talosctl` dials it. */
         private const val URL_DEFAULT_PORT = 443
+
+        /** [digits] as a number; [String.toIntOrNull] alone also takes a sign and the digits of other scripts. */
+        private fun port(digits: String, text: String): Int =
+            digits.takeIf { all -> all.all { it in '0'..'9' } }?.toIntOrNull() ?: invalid(text)
 
         private fun invalid(text: String): Nothing = throw IllegalArgumentException("invalid Talos endpoint \"$text\"")
     }
