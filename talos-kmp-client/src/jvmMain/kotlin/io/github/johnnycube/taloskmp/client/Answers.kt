@@ -101,12 +101,16 @@ internal class CheckedGrpcClient(private val client: GrpcClient) : GrpcClient() 
     override fun <S : Any, R : Any> newServerStreamingCall(method: GrpcMethod<S, R>) = client.newServerStreamingCall(checked(method))
 }
 
-/** A call for one message. Wire says with a [ProtocolException] that the answer has none, or more than one. */
+/**
+ * A call for one message. Wire says with a [ProtocolException] that the answer has none, or more than one. OkHttp throws one too,
+ * for a proxy that answers CONNECT with something else than HTTP: nothing was sent then, and the endpoint answered nothing.
+ */
 private class CheckedCall<S : Any, R : Any>(private val call: GrpcCall<S, R>) : GrpcCall<S, R> by call {
     override suspend fun execute(request: S): R = try {
         call.execute(request)
     } catch (e: IOException) {
-        if (generateSequence<Throwable>(e) { it.cause }.take(MAX_CAUSES).none { it is ProtocolException }) throw e
+        val causes = generateSequence<Throwable>(e) { it.cause }.take(MAX_CAUSES).toList()
+        if (causes.none { it is ProtocolException } || causes.any { it is RequestNotSentException }) throw e
         throw AnswerRefusedException("the answer is not one message", e)
     }
 }

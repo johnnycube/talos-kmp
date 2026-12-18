@@ -4,6 +4,8 @@ import cosi.resource.ListResponse
 import cosi.resource.Resource
 import cosi.resource.Spec
 import dev.talos.api.common.Data
+import dev.talos.api.machine.Reboot
+import dev.talos.api.machine.RebootResponse
 import dev.talos.api.machine.Version
 import dev.talos.api.machine.VersionInfo
 import dev.talos.api.machine.VersionResponse
@@ -16,6 +18,7 @@ import okhttp3.Headers.Companion.headersOf
 import okio.Buffer
 import okio.GzipSink
 import okio.buffer
+import java.net.ProxySelector
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.TimeUnit
 import kotlin.test.AfterTest
@@ -42,10 +45,10 @@ class AnswersTest {
         Thread.setDefaultUncaughtExceptionHandler { _, e -> uncaught += e }
     }
 
-    private fun client(): TalosClient {
+    private fun client(first: TalosEndpoint = apid.endpoint): TalosClient {
         val (keys, certificate) = pki.client("os:admin")
         val identity = TalosIdentity.Pem(TestPki.pem(certificate), TestPki.goEd25519KeyPem(keys))
-        return TalosClients.create(listOf(apid.endpoint, other.endpoint), TestPki.pem(pki.ca), identity) { callTimeout = 10.seconds }
+        return TalosClients.create(listOf(first, other.endpoint), TestPki.pem(pki.ca), identity) { callTimeout = 10.seconds }
     }
 
     @AfterTest
@@ -119,6 +122,40 @@ class AnswersTest {
         }
         assertEquals(answers.size, apid.requests.size)
         assertTrue(other.requests.isEmpty() && uncaught.isEmpty())
+    }
+
+    /**
+     * [call] on a client whose first endpoint is behind a proxy that answers CONNECT with no HTTP. OkHttp throws a
+     * ProtocolException for it, as Wire does for an answer without a message, but nothing has left for the endpoint: the next
+     * one is asked, once.
+     */
+    private suspend fun <T> behindABrokenProxy(call: suspend (TalosClient) -> T): T {
+        val host = "apid.proxied.invalid"
+        val before = ProxySelector.getDefault()
+        ConnectProxy(target = null, refusal = "NONSENSE\r\n\r\n").use { proxy ->
+            ProxySelector.setDefault(proxy.selectorFor(host, before))
+            try {
+                return client(TalosEndpoint(host)).use { call(it) }
+            } finally {
+                ProxySelector.setDefault(before)
+                assertEquals(1, proxy.requests.size)
+                assertTrue(uncaught.isEmpty())
+            }
+        }
+    }
+
+    @Test
+    fun `a read goes on to the next endpoint after a broken proxy`() = runBlocking<Unit> {
+        other.answer(VERSION, VersionResponse(listOf(Version(version = VersionInfo(tag = "v1")))))
+        assertEquals("v1", behindABrokenProxy { it.version("n1") }.tag)
+        assertEquals(1, other.requests.size)
+    }
+
+    @Test
+    fun `a write goes on to the next endpoint after a broken proxy, and is sent once`() = runBlocking<Unit> {
+        other.answer(FakeWrites.REBOOT, RebootResponse(listOf(Reboot())))
+        behindABrokenProxy { it.writer(SendCheck.Always).reboot("n1") }
+        assertEquals(listOf(FakeWrites.REBOOT), other.requests.map { it.url.encodedPath })
     }
 
     @Test

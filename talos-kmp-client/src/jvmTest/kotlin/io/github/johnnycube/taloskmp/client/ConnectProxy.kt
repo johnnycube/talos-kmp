@@ -15,9 +15,12 @@ import kotlin.concurrent.thread
 
 /**
  * An HTTP proxy that takes one CONNECT per connection and tunnels it to [target] whatever it names, or refuses it
- * with 403 when [target] is null. [requests] holds the lines of each CONNECT request.
+ * with [refusal] when [target] is null. [requests] holds the lines of each CONNECT request.
  */
-internal class ConnectProxy(private val target: InetSocketAddress?) : AutoCloseable {
+internal class ConnectProxy(
+    private val target: InetSocketAddress?,
+    private val refusal: String = "HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\n\r\n",
+) : AutoCloseable {
     private val server = ServerSocket(0, 50, java.net.InetAddress.getLoopbackAddress())
     private val sockets = CopyOnWriteArrayList<Socket>()
     val requests = CopyOnWriteArrayList<List<String>>()
@@ -55,7 +58,7 @@ internal class ConnectProxy(private val target: InetSocketAddress?) : AutoClosea
             requests += lines
             val output = client.getOutputStream()
             if (target == null) {
-                output.write("HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\n\r\n".toByteArray())
+                output.write(refusal.toByteArray())
                 output.flush()
                 client.close()
                 return
