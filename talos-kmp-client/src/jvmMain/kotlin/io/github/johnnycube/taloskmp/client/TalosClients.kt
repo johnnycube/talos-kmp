@@ -108,6 +108,7 @@ public object TalosClients {
                 }
                 chain.proceed(if (gate == null) request else request.newBuilder().removeHeader(WRITE_GATE_HEADER).build())
             }
+            .addInterceptor(CheckedAnswers)
             // A handshake refused for its version becomes a failure of its own, see TalosException.TlsVersionUnsupported,
             // and so does a certificate that does not name the host, see TalosException.ServerNameMismatch: both only
             // for a call that did not reach its request.
@@ -183,7 +184,7 @@ public object TalosClients {
             .build()
 
         fun grpc(client: OkHttpClient, endpoint: TalosEndpoint) =
-            GrpcClient.Builder().client(client).baseUrl(endpoint.baseUrl).minMessageToCompress(Long.MAX_VALUE).build()
+            CheckedGrpcClient(GrpcClient.Builder().client(client).baseUrl(endpoint.baseUrl).minMessageToCompress(Long.MAX_VALUE).build())
         val transports = endpoints.map {
             TalosTransport(it, calls = grpc(http, it), streams = grpc(streamHttp, it)).apply {
                 guarded = true

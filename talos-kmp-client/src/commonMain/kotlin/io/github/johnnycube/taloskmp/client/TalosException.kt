@@ -110,7 +110,10 @@ public sealed class TalosException(message: String, cause: Throwable? = null) : 
     /** Any other gRPC status. [status] is the gRPC status name, for example `INTERNAL`. */
     public class Failed(public val status: String, message: String) : TalosException(message)
 
-    /** The server answered with something this library cannot decode. */
+    /**
+     * The server answered with something this library cannot read or does not take: bytes it cannot decode, a value out of
+     * its range, a compressed answer, a message or a list of more than 32 MiB. No other endpoint is asked.
+     */
     public class Protocol(message: String, cause: Throwable? = null) : TalosException(message, cause)
 
     /**
@@ -125,7 +128,7 @@ public sealed class TalosException(message: String, cause: Throwable? = null) : 
      * - A status that is not a refusal given before the node acted (see "Writes" in `TalosWriter`): [status] is its
      *   name, for example `UNAVAILABLE`, `DEADLINE_EXCEEDED` or `INTERNAL`, [cause] the failure a read would have
      *   reported.
-     * - An answer that cannot be trusted (none, more than one message, an error in its metadata): [status] is null,
+     * - An answer that cannot be read or trusted (none, more than one message, an error in its metadata): [status] is null,
      *   [cause] the [Protocol] or [Failed].
      *
      * Neither success nor failure. The library never repeats a write; a consumer that does so blindly may reboot a
@@ -208,6 +211,13 @@ internal class TlsVersionRefusedException(cause: Throwable) : okio.IOException("
  */
 internal class ServerNameRefusedException(val certificateNames: List<String>, cause: Throwable) :
     okio.IOException("the certificate does not name the host dialled", cause)
+
+/**
+ * A transport's word for an answer the client does not take: one it cannot decode, a compressed one, or one with a message
+ * that is too large. The endpoint answered, so the client reports [TalosException.Protocol] and asks no other one; the outcome
+ * of a write is unknown. The message never quotes the answer.
+ */
+internal class AnswerRefusedException(message: String, cause: Throwable? = null) : okio.IOException(message, cause)
 
 /**
  * A transport's word that a call failed before its request went out: no connection, or its TLS handshake failed.

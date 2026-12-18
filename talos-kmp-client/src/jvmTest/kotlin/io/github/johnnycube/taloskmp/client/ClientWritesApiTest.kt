@@ -195,7 +195,7 @@ class ClientWritesApiTest {
      *   ones of the main code, also split;
      * - `GrpcMethod` in any form (a type, a type argument, an alias), `newCall`, `newStreamingCall` or `newWebSocket`
      *   anywhere but at their sites today ([TRANSPORT_SITES]): the import, write's parameter and its one `newCall`,
-     *   and the two declarations. The reads go through the generated clients of talos-kmp-protocol;
+     *   and the two declarations, and those of the wrapper that checks the answers ([WRAPPER_SITES]). The reads go through the generated clients of talos-kmp-protocol;
      * - a `typealias` of a Wire type, or a Wire type imported under another name;
      * - `runBlocking`: the main code never blocks, so no function that is not `suspend` runs a call;
      * - the Writer built anywhere but in `newWriter`. The compiler refuses that too, as the Writer carries the marker.
@@ -249,13 +249,19 @@ class ClientWritesApiTest {
                 }
                 if (TRANSPORT_TOKENS.containsMatchIn(bare)) {
                     val inWrite = site in WRITE_SITES && index in write
-                    if (!(site in TRANSPORT_SITES && (site !in WRITE_SITES || inWrite))) found += "$name:${index + 1}: ${bare.trim()}"
+                    val listed = site in WRAPPER_SITES || (site in TRANSPORT_SITES && (site !in WRITE_SITES || inWrite))
+                    if (!listed) found += "$name:${index + 1}: ${bare.trim()}"
                 }
                 if ("runBlocking" in bare) found += "$name:${index + 1}: ${bare.trim()}"
                 if (WRITER_CONSTRUCTION.containsMatchIn(bare) && site !in WRITER_SITES) found += "$name:${index + 1}: ${bare.trim()}"
             }
             val sites = code.count { TRANSPORT_TOKENS.containsMatchIn(it.substringBefore("//")) }
-            if (client && sites != TRANSPORT_SITES.size) found += "$name: $sites sites of the transport, not ${TRANSPORT_SITES.size}"
+            val wanted = when (name) {
+                "GrpcTalosClient.kt" -> TRANSPORT_SITES.size
+                "Answers.kt" -> WRAPPER_SITES.size
+                else -> sites
+            }
+            if (sites != wanted) found += "$name: $sites sites of the transport, not $wanted"
         }
         return found
     }
@@ -521,6 +527,17 @@ class ClientWritesApiTest {
         val WRITE_SITES = setOf(
             "GrpcTalosClient.kt: method: GrpcMethod<S, R>,",
             "GrpcTalosClient.kt: val grpcCall = transport.streams.newCall(method)",
+        )
+
+        /** The wrapper around Wire's client that checks how an answer is decoded: it passes every call on, and opens none. */
+        val WRAPPER_SITES = setOf(
+            "Answers.kt: import com.squareup.wire.GrpcMethod",
+            "Answers.kt: private fun <S : Any, R : Any> checked(method: GrpcMethod<S, R>) =",
+            "Answers.kt: GrpcMethod(method.path, method.requestAdapter, CheckedAdapter(method.responseAdapter))",
+            "Answers.kt: override fun <S : Any, R : Any> newCall(method: GrpcMethod<S, R>): GrpcCall<S, R> = CheckedCall(client.newCall(checked(method)))",
+            "Answers.kt: override fun <S : Any, R : Any> newStreamingCall(method: GrpcMethod<S, R>) = client.newStreamingCall(checked(method))",
+            "Answers.kt: override fun <S : Any, R : Any> newClientStreamingCall(method: GrpcMethod<S, R>) = client.newClientStreamingCall(checked(method))",
+            "Answers.kt: override fun <S : Any, R : Any> newServerStreamingCall(method: GrpcMethod<S, R>) = client.newServerStreamingCall(checked(method))",
         )
         val TRANSPORT_SITES = WRITE_SITES + setOf(
             "GrpcTalosClient.kt: import com.squareup.wire.GrpcMethod",

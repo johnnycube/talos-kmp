@@ -394,10 +394,9 @@ class TalosResourcesTest {
             count: Int,
         ) = Array(count) { FakeCosiState.resource("runtime", "Versions.runtime.talos.dev", "v$it", ByteArray(0), mib) }
         serve(*versions(31), FakeCosiState.resource("runtime", "Versions.runtime.talos.dev", "w", ByteArray(1024 * 1024 - 1), mib))
-        // 31 MiB of YAML, then 1 MiB less a byte of protobuf and 1 MiB of YAML: over the budget.
         val error = assertFailsWith<TalosException.Protocol> { client().use { it.resources("runtime", "Versions.runtime.talos.dev") } }
         assertEquals("the resources listed exceed 33554432 bytes", error.message)
-        // 32 MiB exactly is within it.
+        // Counted as sent, each with its id and the numbers of its fields: 32 times a MiB of YAML is more than 32 MiB.
         serve(*versions(32))
         assertEquals(32, client().use { it.resources("runtime", "Versions.runtime.talos.dev") }.size)
     }

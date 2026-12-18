@@ -143,6 +143,7 @@ class LiveWriteSourceTest {
 
         /** Against `FakeApid`. */
         val CONNECTING = setOf(
+            "${CLIENT_TESTS}AnswersTest.kt",
             "${CLIENT_TESTS}CallerThreadTest.kt",
             "${CLIENT_TESTS}ClientClosedTest.kt",
             "${CLIENT_TESTS}ClientSettingsTest.kt",
@@ -175,6 +176,7 @@ class LiveWriteSourceTest {
 
         /** Against `FakeApid` or a fake client, the fakes themselves, the scans of the API, and the guarded writers. */
         val WRITING = setOf(
+            "${CLIENT_TESTS}AnswersTest.kt",
             "${CLIENT_TESTS}ClientClosedTest.kt",
             "${CLIENT_TESTS}ClientWritesApiTest.kt",
             "${CLIENT_TESTS}LiveWriters.kt",
@@ -182,6 +184,7 @@ class LiveWriteSourceTest {
             "${CLIENT_TESTS}PathGuardTest.kt",
             "${CLIENT_TESTS}ReadEntriesTest.kt",
             "${CLIENT_TESTS}ServerNameTest.kt",
+            "${CLIENT_TESTS}TalosClientTest.kt",
             "${CLIENT_TESTS}TalosResourcesTest.kt",
             "${CLIENT_TESTS}TalosTlsVersionTest.kt",
             "${CLIENT_TESTS}TalosWriteCheckTest.kt",
