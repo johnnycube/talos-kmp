@@ -19,8 +19,10 @@ of Gradle's arguments after `--` a release takes only -D, -P, --max-workers= and
 
 What is checked of every publication: that the files are exactly those of expected_files, each with its checksums and a good
 signature by the key; that no file, POM, Gradle metadata or jar names an iOS target; that the jars have classes, sources and
-the licences; the fields Central requires in a POM; and that the writes and the protocol types reach nobody's compile classpath
-through another module.
+the licences; the fields Central requires in a POM; that the writes and the protocol types reach nobody's compile classpath
+through another module; and that every artifact has the others of its version as constraints. Then a build of its own,
+publication/consumer, takes the artifacts by their coordinates, once by Gradle's metadata and once by the POMs alone, compiles
+PublicApi.kt against them, makes a call, and asks for each at a higher version, which has to raise all.
 """
 
 import argparse
@@ -84,7 +86,8 @@ def pom_problems(text: str, artifact: str, version: str) -> list:
     wanted = ["Apache-2.0"] + ["MPL-2.0"] * is_protocol(artifact)
     if licences != wanted:
         problems.append(f"the licences are {licences}, not {wanted}")
-    for dependency in pom.iter(POM + "dependency"):
+    # Not those of dependencyManagement, the constraints: they bring nothing.
+    for dependency in pom.iterfind(f"{POM}dependencies/{POM}dependency"):
         name, wanted, scope = (dependency.findtext(POM + tag) or "" for tag in ("artifactId", "version", "scope"))
         if not wanted or "SNAPSHOT" in wanted:
             problems.append(f"the dependency on {name} has the version {wanted!r}")
@@ -93,9 +96,16 @@ def pom_problems(text: str, artifact: str, version: str) -> list:
     return problems
 
 
-def module_problems(text: str) -> list:
+def module_problems(text: str, artifact: str, version: str) -> list:
     problems = []
+    others = {module: version for module in MODULES if module != artifact.removesuffix("-jvm")}
     for variant in json.loads(text)["variants"]:
+        # A variant that is in another artifact has its constraints there, and documentation has none.
+        if "available-at" not in variant and variant["attributes"].get("org.gradle.category") == "library":
+            constraints = {c["module"]: c["version"].get("requires")
+                           for c in variant.get("dependencyConstraints", []) if c["group"] == GROUP}
+            if constraints != others:
+                problems.append(f"the variant {variant['name']} has the constraints {constraints}, not {others}")
         platform = variant["attributes"].get("org.jetbrains.kotlin.platform.type")
         if platform not in ("jvm", "common"):
             problems.append(f"the variant {variant['name']} is for {platform}")
@@ -151,9 +161,58 @@ def repository_problems(repository: Path, version: str, signed_by_key) -> list:
             if file.suffix == ".pom":
                 here += pom_problems(text, file.parent.parent.name, version)
             if file.suffix == ".module":
-                here += module_problems(text)
+                here += module_problems(text, file.parent.parent.name, version)
         problems += [f"{name}: {problem}" for problem in here]
     return problems
+
+
+def raised(value, version: str, higher: str):
+    """The Gradle metadata [value] of this library at [version] as that of [higher]."""
+    if isinstance(value, list):
+        return [raised(item, version, higher) for item in value]
+    if not isinstance(value, dict):
+        return value
+    value = {name: raised(item, version, higher) for name, item in value.items()}
+    if value.get("group") == GROUP:
+        value["version"] = {"requires": higher} if isinstance(value["version"], dict) else higher
+    if "url" in value:
+        value["url"] = value["url"].replace(f"/{version}/", f"/{higher}/").replace(f"-{version}", f"-{higher}")
+    return value
+
+
+def write_next(repository: Path, version: str, directory: Path) -> str:
+    """A copy of [repository] in [directory] as the minor version after [version], which a consumer can ask for; its version."""
+    major, minor = re.match(r"(\d+)\.(\d+)\.", version).groups()
+    higher = f"{major}.{int(minor) + 1}.0"
+    for name in expected_files(version):
+        if name.endswith((".module", ".pom", ".jar")) and not name.endswith(("-sources.jar", "-javadoc.jar")):
+            content = (repository / name).read_bytes()
+            if name.endswith(".module"):
+                content = json.dumps(raised(json.loads(content), version, higher)).encode()
+            if name.endswith(".pom"):
+                ours = rf"(<groupId>{GROUP}</groupId>\s*<artifactId>[^<]*</artifactId>\s*<version>){re.escape(version)}<"
+                content = re.sub(ours, rf"\g<1>{higher}<", content.decode()).encode()
+            file = directory / name.replace(f"/{version}/", f"/{higher}/").replace(f"-{version}", f"-{higher}")
+            file.parent.mkdir(parents=True, exist_ok=True)
+            file.write_bytes(content)
+    return higher
+
+
+def consume(root: Path, version: str, gradle_arguments: list) -> None:
+    """Builds and runs publication/consumer of [root] against the repository that publish made there."""
+    consumer = root / "build/publication/consumer"
+    shutil.copytree(root / "publication/consumer", consumer, ignore=shutil.ignore_patterns("build", ".gradle", ".kotlin"))
+    shutil.copy(root / "consumer-check/src/test/kotlin/io/github/johnnycube/taloskmp/consumer/PublicApi.kt", consumer / "src")
+    (consumer / "gradle").mkdir()
+    shutil.copy(root / "gradle/libs.versions.toml", consumer / "gradle")
+    # The same sums as in the main build, and none for what that has just made.
+    sums = (root / "gradle/verification-metadata.xml").read_text()
+    trusted = f'<trusted-artifacts>\n         <trust group="{GROUP}"/>'
+    (consumer / "gradle/verification-metadata.xml").write_text(sums.replace("<trusted-artifacts>", trusted, 1))
+    higher = write_next(consumer.parent / "repository", version, consumer.parent / "next")
+    command = ["./gradlew", "-p", str(consumer), *gradle_arguments, f"-Ptaloskmp.version={version}", f"-Ptaloskmp.next={higher}", "check"]
+    if subprocess.run(command, cwd=root).returncode:
+        raise BundleError("a project that takes the artifacts by their coordinates fails: see publication/consumer")
 
 
 def write_archive(repository: Path, version: str, archive: Path) -> None:
@@ -264,6 +323,7 @@ def publish(root: Path, gpg: Gpg, gradle_arguments: list) -> Path:
     problems = repository_problems(directory / "repository", version_of_build(root), gpg.signed)
     if problems:
         raise BundleError("the publication is not what it should be:\n" + "\n".join(f"  {p}" for p in problems))
+    consume(root, version_of_build(root), gradle_arguments)
     return directory / "repository"
 
 

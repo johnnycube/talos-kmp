@@ -32,9 +32,13 @@ def pom(artifact):
     return POM.format(artifact=artifact, more=MPL if "protocol" in artifact else "").encode()
 
 
-def variant(name="jvmApiElements", platform="jvm", usage="java-api", dependencies=("talos-kmp-config",)):
-    attributes = {"org.jetbrains.kotlin.platform.type": platform, "org.gradle.usage": usage}
-    return {"name": name, "attributes": attributes, "dependencies": [{"module": module} for module in dependencies]}
+def variant(artifact="talos-kmp-client", name="jvmApiElements", platform="jvm", usage="java-api", dependencies=("talos-kmp-config",),
+            version=VERSION):
+    attributes = {"org.jetbrains.kotlin.platform.type": platform, "org.gradle.usage": usage, "org.gradle.category": "library"}
+    constraints = [{"group": bundle.GROUP, "module": module, "version": {"requires": version}}
+                   for module in bundle.MODULES if module != artifact.removesuffix("-jvm")]
+    return {"name": name, "attributes": attributes, "dependencies": [{"module": module} for module in dependencies],
+            "dependencyConstraints": constraints}
 
 
 CONTENT = {"META-INF/LICENSE": "l", "META-INF/NOTICE": "at the tag v1.0.0, in", "META-INF/LICENSE-MPL-2.0": "m",
@@ -62,7 +66,7 @@ class RepositoryTest(unittest.TestCase):
             if name.endswith(".pom"):
                 self.put(name, pom(artifact))
             elif name.endswith(".module"):
-                self.put(name, json.dumps({"variants": [variant()]}).encode())
+                self.put(name, json.dumps({"variants": [variant(artifact)]}).encode())
             else:
                 self.put(name, jar() if name.endswith(".jar") else b"{}")
         self.write("io/github/johnnycube/talos-kmp-client/maven-metadata.xml", b"<metadata/>")
@@ -109,7 +113,7 @@ class RepositoryTest(unittest.TestCase):
         self.assertIn("talos-kmp-client-1.0.1.jar: missing", "\n".join(problems))
 
     def test_ios_in_the_metadata(self):
-        self.put(self.path("talos-kmp-client", ".module"), json.dumps({"variants": [variant("iosArm64ApiElements", "native", "kotlin-api")]}).encode())
+        self.put(self.path("talos-kmp-client", ".module"), json.dumps({"variants": [variant("talos-kmp-client", "iosArm64ApiElements", "native", "kotlin-api")]}).encode())
         self.finds("names an iOS target", "the variant iosArm64ApiElements is for native")
 
     def test_ios_in_a_pom_the_tooling_metadata_and_a_jar(self):
@@ -157,8 +161,40 @@ class RepositoryTest(unittest.TestCase):
     def test_the_writes_on_a_compile_classpath(self):
         file = self.path("talos-kmp-client-jvm", ".pom")
         self.put(file, pom("talos-kmp-client-jvm").replace(b"runtime", b"compile"))
-        self.put(self.path("talos-kmp-testing-jvm", ".module"), json.dumps({"variants": [variant(dependencies=("talos-kmp-writes",))]}).encode())
+        self.put(self.path("talos-kmp-testing-jvm", ".module"), json.dumps({"variants": [variant("talos-kmp-testing", dependencies=("talos-kmp-writes",))]}).encode())
         self.finds("talos-kmp-writes-jvm has the scope 'compile'", "jvmApiElements exports talos-kmp-writes")
+
+    def test_a_constraint_is_no_dependency(self):
+        managed = b"<dependencyManagement><dependencies><dependency><artifactId>talos-kmp-writes</artifactId><version>1.0.0</version>" \
+                  b"<scope>compile</scope></dependency></dependencies></dependencyManagement><dependencies>"
+        self.put(self.path("talos-kmp-client-jvm", ".pom"), pom("talos-kmp-client-jvm").replace(b"<dependencies>", managed))
+        self.finds()
+
+    def test_every_artifact_raises_the_others(self):
+        without = variant("talos-kmp-config")
+        del without["dependencyConstraints"][0]
+        elsewhere = {"name": "jvm-published", "attributes": without["attributes"], "available-at": {}}
+        documentation = {"name": "sources", "attributes": {"org.gradle.category": "documentation", "org.jetbrains.kotlin.platform.type": "jvm"}}
+        self.put(self.path("talos-kmp-config-jvm", ".module"), json.dumps({"variants": [without, elsewhere, documentation]}).encode())
+        self.put(self.path("talos-kmp-writes", ".module"), json.dumps({"variants": [variant("talos-kmp-writes", version="0.9.0")]}).encode())
+        self.finds("the variant jvmApiElements has the constraints", "the variant jvmApiElements has the constraints")
+
+    def test_the_next_version_is_the_same_files_under_its_number(self):
+        root = {"component": {"group": bundle.GROUP, "module": "talos-kmp-client", "version": VERSION}, "variants": [variant()],
+                "files": [{"url": f"../../talos-kmp-client-jvm/{VERSION}/talos-kmp-client-jvm-{VERSION}.module"}]}
+        other = {"group": "org.example", "module": "x", "version": {"requires": VERSION}}
+        root["variants"][0]["dependencies"] = [other]
+        self.put(self.path("talos-kmp-client", ".module"), json.dumps(root).encode())
+        self.put(self.path("talos-kmp-client", ".pom"), pom("talos-kmp-client"))
+        directory = self.repository / "next"
+        self.assertEqual("1.1.0", bundle.write_next(self.repository, VERSION, directory))
+        client = directory / "io/github/johnnycube/talos-kmp-client/1.1.0"
+        module = json.loads((client / "talos-kmp-client-1.1.0.module").read_text())
+        self.assertEqual("1.1.0", module["component"]["version"])
+        self.assertEqual("../../talos-kmp-client-jvm/1.1.0/talos-kmp-client-jvm-1.1.0.module", module["files"][0]["url"])
+        self.assertEqual({"1.1.0"}, {c["version"]["requires"] for c in module["variants"][0]["dependencyConstraints"]})
+        self.assertEqual([other], module["variants"][0]["dependencies"])
+        self.assertIn("<artifactId>talos-kmp-client</artifactId>\n<version>1.1.0</version>", (client / "talos-kmp-client-1.1.0.pom").read_text())
 
     def test_a_dependency_on_a_snapshot(self):
         file = self.path("talos-kmp-client-jvm", ".pom")

@@ -38,6 +38,13 @@ subprojects {
             }
         }
 
+        // Whichever artifact a build asks for at a higher version raises the others: TalosWriter is in one and implemented in
+        // another, and a mix would lack the methods a later version adds. A constraint is no dependency: talos-kmp-writes still
+        // brings the standard library alone.
+        dependencies.constraints {
+            (descriptions.keys - project.name).forEach { add("commonMainApi", project(":$it")) }
+        }
+
         val publishing = extensions.getByType<PublishingExtension>()
         publishing.repositories.maven {
             name = "bundle"
