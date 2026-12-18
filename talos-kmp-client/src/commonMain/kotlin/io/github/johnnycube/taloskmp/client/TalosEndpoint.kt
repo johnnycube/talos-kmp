@@ -4,6 +4,10 @@ package io.github.johnnycube.taloskmp.client
  * An address of the Talos API: a host name or IP literal and a port (50000 unless given; 443 for a URL that names
  * none, see [parse]).
  *
+ * A name has ASCII letters, digits, `.`, `-` and `_`; one of another script is given in its `xn--` form. An IPv6 literal has
+ * hex digits, `:` and `.`, without brackets and without a zone (`fe80::1%eth0` is refused). Anything else could be dialled as
+ * another host than this endpoint names, so it is an `IllegalArgumentException`.
+ *
  * Two endpoints are equal when they dial the same address: [writtenAsUrl] is how the talosconfig wrote it, not part of
  * the address.
  */
@@ -21,7 +25,8 @@ public class TalosEndpoint private constructor(
     public constructor(host: String, port: Int = DEFAULT_PORT) : this(host, port, writtenAsUrl = false)
 
     init {
-        require(host.isNotEmpty() && host.none { it.isWhitespace() || it in "/?#@" }) { "invalid Talos endpoint host" }
+        val allowed = if (':' in host) ADDRESS_CHARACTERS else NAME_CHARACTERS
+        require(host.isNotEmpty() && host.all { it in allowed }) { "invalid Talos endpoint host" }
         require(port in 1..65535) { "invalid Talos endpoint port" }
     }
 
@@ -64,6 +69,8 @@ public class TalosEndpoint private constructor(
         }
 
         private const val HTTPS = "https://"
+        private val NAME_CHARACTERS = (('a'..'z') + ('A'..'Z') + ('0'..'9') + listOf('.', '-', '_')).toSet()
+        private val ADDRESS_CHARACTERS = (('a'..'f') + ('A'..'F') + ('0'..'9') + listOf(':', '.')).toSet()
 
         /** The port of a URL endpoint that names none: https's, as `talosctl` dials it. */
         private const val URL_DEFAULT_PORT = 443

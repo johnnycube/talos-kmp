@@ -68,6 +68,24 @@ class TalosEndpointTest {
     }
 
     @Test
+    fun aHostHasOnlyTheCharactersOfANameOrAnAddress() {
+        // OkHttp ends a host at a backslash, decodes a percent escape and maps letters of other scripts: each would dial
+        // another host than the one this endpoint, and the check of a write, name.
+        val refused = listOf(
+            "localhost\\good.example", "127.0.0.1%32", "fe80::1%eth0", "\u24d4vil.example", "127\u30020.0.1", "b\u00fccher.example",
+            "a\u0000b", "a\u007fb", "a,b", "a[b", "a]b", "a b", "fd00::g", "fd00::1]", "a\"b", "a;b", "a$" + "b",
+        )
+        for (host in refused) {
+            assertFailsWith<IllegalArgumentException>(host) { TalosEndpoint(host, 50000) }
+            assertFailsWith<IllegalArgumentException>(host) { TalosEndpoint.parse(host) }
+            assertFailsWith<IllegalArgumentException>(host) { TalosEndpoint.parse("https://$host:50000") }
+        }
+        for (host in listOf("cp-1.Example.org", "node_1", "xn--bcher-kva.example", "192.0.2.1", "FD00::1", "::ffff:192.0.2.1")) {
+            assertEquals(host, TalosEndpoint(host).host)
+        }
+    }
+
+    @Test
     fun ipTextFollowsRfc5952() {
         fun ip(vararg bytes: Int) = ipText(ByteArray(bytes.size) { bytes[it].toByte() }.toByteString())
         assertEquals("192.0.2.201", ip(192, 0, 2, 201))
