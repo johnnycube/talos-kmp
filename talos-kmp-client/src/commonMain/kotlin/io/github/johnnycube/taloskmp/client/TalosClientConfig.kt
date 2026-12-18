@@ -31,6 +31,9 @@ public class TalosClientConfig internal constructor() {
      * before the one that answers costs its own time, [connectTimeout] at most for connecting and for the handshake. When it is up the call
      * is [TalosException.DeadlineExceeded], a write [TalosException.UnknownOutcome].
      *
+     * The client runs 64 reads at a time per endpoint, for all nodes together. A further one waits until another ends, and
+     * the wait counts too. A write never waits.
+     *
      * A followed log stream has none; one that is not followed may pause for this
      * long, and waits this long for a place ([maxLogStreams]).
      *
@@ -62,7 +65,7 @@ public class TalosClientConfig internal constructor() {
     /**
      * How many log streams ([TalosClient.logs], [TalosClient.dmesg]) run at a time, 64 unless set; a further one waits
      * for a place. Each holds one thread while it runs. They share the connections of the other calls but not the limit
-     * of five concurrent calls per endpoint, so streams never hold up the other calls.
+     * of concurrent reads, see [callTimeout], so streams never hold up the other calls.
      *
      * @throws IllegalArgumentException for less than 1.
      */

@@ -91,6 +91,10 @@ public object TalosClients {
             // TLS 1.3 only, as the sockets already are: OkHttp's default spec would also allow TLS 1.2.
             .connectionSpecs(listOf(TLS_13))
             .eventListener(NeutralConnects)
+            // As many reads at a time as OkHttp runs at all, not its five per endpoint: every read of every node goes to one
+            // endpoint, and the time a call waits in OkHttp's queue is part of its timeout, so a few nodes that do not answer
+            // would let the calls for the others fail. HTTP/2 carries them on one connection.
+            .dispatcher(Dispatcher().apply { maxRequestsPerHost = maxRequests })
             // The path allow-list, first of all interceptors so a refused request goes nowhere: a read method of the
             // client, or a write method with the write gate that only GrpcTalosClient's write attaches. The gate is
             // taken off here and never leaves. The streams' client below is built from this one and keeps it. A gRPC
@@ -167,11 +171,11 @@ public object TalosClients {
         // A followed log may be quiet for hours, and the node sends the response headers only with the first
         // message: neither a read timeout nor OkHttp's call timeout (which runs until the headers) fits. A stream
         // also keeps its place in the dispatcher for as long as it runs, so the streams get a dispatcher of their
-        // own: with the shared one, five of them to one endpoint would hold up every other call.
+        // own: with the shared one, 64 of them would hold up every other call.
         // The client itself lets only maxLogStreams run; a limit here would queue calls where a collector that
         // leaves cannot take them out again.
         // The writes run here too, for the same reason and one more: a write's SendCheck is asked right before the
-        // call is handed over, and a write queued behind five reads on the shared dispatcher would leave seconds
+        // call is handed over, and a write queued behind the reads on the shared dispatcher would leave seconds
         // after its check said yes. Here no call waits for a place.
         val streamDispatcher = Dispatcher().apply {
             maxRequests = Int.MAX_VALUE

@@ -202,9 +202,9 @@ class TalosWriteCheckTest {
 
     @Test
     fun `a write never leaves after its check lapsed while reads held the endpoint`() = runBlocking<Unit> {
-        // Five reads that the node answers only after four seconds take all five places OkHttp's shared dispatcher
-        // gives one endpoint. A call that queued behind them would leave about four seconds later. The write's check
-        // says yes once, and what allowed it lapses one second after that.
+        // Reads that the node answers only after four seconds take every place the reads of one endpoint have. A call that
+        // queued behind them would leave about four seconds later. The write's check says yes once, and what allowed it
+        // lapses one second after that.
         val readArrivals = CopyOnWriteArrayList<Long>()
         apid.on(VERSION) {
             readArrivals += System.nanoTime()
@@ -221,9 +221,9 @@ class TalosWriteCheckTest {
             (allowedAt == 0L).also { first -> if (first) allowedAt = System.nanoTime() }
         }
         client(callTimeout = 20.seconds).use { talos ->
-            val reads = List(5) { async(Dispatchers.IO) { talos.version("n1") } }
-            withTimeout(10.seconds) { while (readArrivals.size < 5) delay(10) }
-            // A sixth read, the control: it waits for one of the five to end.
+            val reads = List(READ_PLACES) { async(Dispatchers.IO) { talos.version("n1") } }
+            withTimeout(15.seconds) { while (readArrivals.size < READ_PLACES) delay(10) }
+            // One more read, the control: it waits for one of the others to end.
             val control = async(Dispatchers.IO) { talos.version("n1") }
 
             val accepted = talos.writer(check).reboot("n1")
@@ -239,9 +239,31 @@ class TalosWriteCheckTest {
         assertEquals(1, apid.requests.count { it.url.encodedPath == FakeWrites.REBOOT })
     }
 
+    @Test
+    fun `nodes that do not answer keep no call for another node waiting`() = runBlocking<Unit> {
+        val held = CopyOnWriteArrayList<String>()
+        apid.on(VERSION) { request ->
+            val node = request.headers["node"]!!
+            val answer = FakeApid.ok(VersionResponse(listOf(Version(version = VersionInfo(tag = node)))))
+            if (node == "healthy") return@on answer
+            held += node
+            answer.newBuilder().headersDelay(30, TimeUnit.SECONDS).build()
+        }
+        client(callTimeout = 3.seconds).use { talos ->
+            // What an app has under way that shows three machines without power, seven calls for each.
+            val hanging = List(21) { async(Dispatchers.IO) { runCatching { talos.version("off-${it % 3}") }.exceptionOrNull() } }
+            withTimeout(2.seconds) { while (held.size < hanging.size) delay(10) }
+            assertEquals("healthy", talos.version("healthy").tag)
+            assertTrue(hanging.awaitAll().all { it is TalosException.DeadlineExceeded })
+        }
+    }
+
     private fun OutgoingWrite.fields() = listOf(action, node, endpoint, rebootMode, force, attempt)
 
     private companion object {
         const val VERSION = "/machine.MachineService/Version"
+
+        /** How many reads of one endpoint run at a time, `TalosClients`'s number. */
+        const val READ_PLACES = 64
     }
 }

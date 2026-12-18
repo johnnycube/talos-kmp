@@ -751,8 +751,8 @@ internal class GrpcTalosClient(
      *
      * Every write goes over the transport's [TalosTransport.streams], which queues no call behind others: once [check]
      * has allowed an attempt, nothing but the connect and the TLS handshake comes before the request leaves. Over
-     * [TalosTransport.calls], whose dispatcher runs five calls per endpoint at a time, a write could wait behind
-     * reads after the check said yes. That client has no read or call timeout of its own;
+     * [TalosTransport.calls], whose dispatcher runs a limited number of calls per endpoint at a time, a write could wait
+     * behind reads after the check said yes. That client has no read or call timeout of its own;
      * the [callTimeout] bounds every write.
      */
     private suspend fun <S : Any, R : Any> write(
