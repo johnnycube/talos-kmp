@@ -17,7 +17,9 @@ public sealed class TalosException(message: String, cause: Throwable? = null) : 
     }
 
     /**
-     * No endpoint could be reached, or TLS failed (for example an untrusted server certificate).
+     * No endpoint could be reached, or TLS failed (for example an untrusted server certificate); or an endpoint answered
+     * with the gRPC status `UNAVAILABLE`, for example because it cannot reach the node. That status is an answer like any
+     * other: no other endpoint is tried then, and [cause] is null.
      *
      * Three cases have their own type, [TlsVersionUnsupported], [ServerNameMismatch] and [ClientClosed]; test for them
      * before this one. When every endpoint failed, this is the failure of one of them (the first [TlsVersionUnsupported] if there is
@@ -177,7 +179,7 @@ public sealed class TalosException(message: String, cause: Throwable? = null) : 
     }
 }
 
-/** Why a write was not sent, see [TalosException.NotSent]. */
+/** Why a write was not sent, see [TalosException.NotSent]. A minor release may add a constant: give a `when` an `else`. */
 public enum class NotSentReason {
     /** The check answered false. */
     REFUSED,

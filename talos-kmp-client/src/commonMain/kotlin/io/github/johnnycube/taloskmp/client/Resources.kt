@@ -61,7 +61,10 @@ public class Disk(
             "readOnly=$readOnly, rotational=$rotational, cdrom=$cdrom, firmwareVersion=$firmwareVersion)"
 }
 
-/** The operational state of a network link (RFC 2863), as the kernel reports it. */
+/**
+ * The operational state of a network link (RFC 2863), as the kernel reports it.
+ * A minor release may add a constant: give a `when` an `else`.
+ */
 public enum class LinkOperationalState {
     UP,
     DOWN,
@@ -141,10 +144,10 @@ public class NetworkLink(
             "speedMegabits=$speedMegabits, masterIndex=$masterIndex, driver=$driver)"
 }
 
-/** The address family of a [NetworkAddress]. */
+/** The address family of a [NetworkAddress]. A minor release may add a constant: give a `when` an `else`. */
 public enum class AddressFamily { IPV4, IPV6, UNKNOWN }
 
-/** Where a [NetworkAddress] is valid, as the kernel scopes it. */
+/** Where a [NetworkAddress] is valid, as the kernel scopes it. A minor release may add a constant: give a `when` an `else`. */
 public enum class AddressScope {
     GLOBAL,
     SITE,

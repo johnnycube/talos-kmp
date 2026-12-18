@@ -693,9 +693,8 @@ internal class GrpcTalosClient(
             stopIfOver(unreachable)
             try {
                 val answer = withTimeout(callTimeout) { ask(client) }
-                val result = offCaller { map(answer) }
                 preferred = index
-                return result
+                return offCaller { map(answer) }
             } catch (e: TimeoutCancellationException) {
                 // A timeout the caller put around the call cancels this coroutine and arrives as the same exception.
                 // It is the caller's, not a deadline of the call.

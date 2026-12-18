@@ -28,7 +28,7 @@ public class TalosVersion(
     override fun toString(): String = "TalosVersion(tag=$tag, sha=$sha, os=$os, arch=$arch, platform=$platform)"
 }
 
-/** Lifecycle stage of a machine, from its `MachineStatus` resource. */
+/** Lifecycle stage of a machine, from its `MachineStatus` resource. A minor release may add a constant: give a `when` an `else`. */
 public enum class MachineStage {
     UNKNOWN,
     BOOTING,
@@ -66,7 +66,7 @@ public class MachineStatus(
     override fun toString(): String = "MachineStatus(stage=$stage, ready=$ready, unmetConditions=$unmetConditions)"
 }
 
-/** Health of a service as its health check reports it. */
+/** Health of a service as its health check reports it. A minor release may add a constant: give a `when` an `else`. */
 public enum class ServiceHealth {
     HEALTHY,
     UNHEALTHY,
@@ -186,7 +186,7 @@ public class EtcdMemberStatus(
             "dbSizeInUseBytes=$dbSizeInUseBytes, raftIndex=$raftIndex, raftTerm=$raftTerm, isLearner=$isLearner, errors=$errors)"
 }
 
-/** Role of a cluster member. */
+/** Role of a cluster member. A minor release may add a constant: give a `when` an `else`. */
 public enum class MachineType { UNKNOWN, INIT, CONTROL_PLANE, WORKER }
 
 /** A node of the cluster, from the discovery `Members` resources (`talosctl get members`). */

@@ -21,9 +21,11 @@ public class Talosconfig(
     public val contexts: Map<String, TalosContext>,
 ) {
     /**
-     * The context named [name], or the current context when [name] is null.
+     * The context named [name]; when it is null the current context, or the only one when the file names no current one.
+     * [currentContext] says whether it does.
      *
-     * @throws TalosconfigException when there is no such context, or no name and no current context.
+     * @throws TalosconfigException when there is no such context, or no name, no current context and not exactly one to
+     *   choose.
      */
     public fun context(name: String? = null): TalosContext {
         val wanted = name ?: currentContext?.takeIf { it.isNotEmpty() }
@@ -192,7 +194,8 @@ public class TalosContext(
 
 /**
  * How a talosconfig context signs in besides, or instead of, a client certificate: the keys of its `auth` mapping.
- * Only the kind; the identity and any user name or password are never kept or shown. A new kind goes last.
+ * Only the kind; the identity and any user name or password are never kept or shown. A new kind goes last: a minor
+ * release may add a constant, so give a `when` an `else`.
  */
 public enum class TalosSignIn {
     /** No `auth`, or an empty one: the client certificate alone, the way of a talosconfig `talosctl` makes. */

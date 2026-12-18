@@ -1,6 +1,9 @@
 package io.github.johnnycube.taloskmp.writes
 
-/** How the connection of a write verifies the node it goes to, see [ConnectionTrust]. */
+/**
+ * How the connection of a write verifies the node it goes to, see [ConnectionTrust].
+ * A minor release may add a constant: give a `when` an `else`.
+ */
 public enum class TrustKind {
     /**
      * Only the certificates of the client's Talos CA, [ConnectionTrust.caCertificatesSha256], verify the server: what

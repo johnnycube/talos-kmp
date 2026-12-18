@@ -9,7 +9,8 @@ import kotlinx.coroutines.flow.Flow
  *
  * Calls throw [TalosException]. A [TalosFenceRefusedException] (an [IllegalStateException], not a [TalosException]) is a fault of the
  * library: the path guard of a `TalosClients` transport refused the call's request; nothing was sent and nothing
- * retries it.
+ * retries it. A node that is empty, not printable ASCII or has a comma is an [IllegalArgumentException], for every call and
+ * before anything is sent: check a name that comes from a file or from discovery, or catch it.
  *
  * Only this library implements it: it may get members in a minor release ([TalosClientImplementation]). For tests there
  * is `FakeTalosClient` in talos-kmp-testing.
@@ -44,10 +45,9 @@ import kotlinx.coroutines.flow.Flow
  *
  * Talos keeps its state as resources of a type in a namespace, which `talosctl get` reads. [disks],
  * [networkLinks], [networkAddresses] and [mounts] read one type each and decode it; [resource] and [resources] read
- * any type the caller names and leave its spec undecoded. A list is read whole and sorted by id; more than 10,000
- * resources, or more than 32 MiB together (the specs' protobuf bytes and YAML characters, and the characters of labels
- * and annotations), are [TalosException.Protocol]. One resource is not bounded: an answer is read into memory whole, for every call, and
- * nothing here protects against a node that sends too much in one message. The `os:reader` role reads every type but
+ * any type the caller names and leave its spec undecoded. A list, [clusterMembers] included, is read whole; more than
+ * 10,000 resources, or more than 32 MiB together as the node sent them, are [TalosException.Protocol]. So is any single
+ * message of more than 32 MiB, Talos's own limit, for every call. The `os:reader` role reads every type but
  * the sensitive ones (the secrets namespace, for example), for which the node answers
  * [TalosException.PermissionDenied]. A type the node does not have is [TalosException.UnknownResourceType], a missing
  * resource [TalosException.NotFound].

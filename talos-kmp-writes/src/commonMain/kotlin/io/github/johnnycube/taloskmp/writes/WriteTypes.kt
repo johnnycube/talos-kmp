@@ -1,7 +1,8 @@
 package io.github.johnnycube.taloskmp.writes
 
 /**
- * How a node restarts, for [TalosWriter.reboot]: the modes of `talosctl reboot --mode`.
+ * How a node restarts, for [TalosWriter.reboot]: the modes of `talosctl reboot --mode`. A minor release may add a constant:
+ * give a `when` an `else`.
  */
 public enum class RebootMode {
     /** Talos's default: into the new kernel by kexec when the machine allows it, otherwise through the firmware. */
