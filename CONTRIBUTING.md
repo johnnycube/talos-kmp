@@ -151,7 +151,7 @@ The rules a user can rely on are in the README, ["What 1.x will keep"](README.md
   and which parameter has a default. For what only the JVM has (`TalosClients`, `TalosIdentity`) nothing shows those but
   `PublicApi.kt`, and no dump shows the value of a default or a constant, or the name of a parameter.
 - The baseline of a release is what it ships. Before 1.0 a deliberate break is let through by setting the version that will
-  have it and `python3 compatibility/api_baseline.py take 0.7.0`. From 1.0.0 on an x.y.0 without a baseline may still grow,
+  have it and `python3 compatibility/api_baseline.py take 0.9.0`. From 1.0.0 on an x.y.0 without a baseline may still grow,
   and the baseline is the last step before the full build of the tag; with it the dumps have to equal it, in a patch too.
   So after a release the first growth sets the next minor version in `build.gradle.kts`.
 - The main code compiles against the class library of Java 17 (`-Xjdk-release`, in the root `build.gradle.kts`), because the
