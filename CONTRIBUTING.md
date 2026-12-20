@@ -105,8 +105,9 @@ Renovate proposes updates (`renovate.json`): a version that is a week old, a sec
 itself. It may not write the sums; then its pull request fails until you have written them as above.
 
 `gradle/shipped-dependencies.gradle.kts` reads what the published modules bring to their users. A library under a licence that
-is not in its list fails the build, and so does one that the code does not use. `writeSbom` lists them in
-`<module>/build/sbom/`. The workflow "Vulnerabilities" looks them up, and what the build itself uses, on pull requests and each
+is not in its list fails the build, and so does one that the code does not use, or a jar that is added as a file. `writeSbom`
+lists them in `<module>/build/sbom/`, in the versions Gradle resolves: with Maven a user may get the older `kotlin-stdlib` that a
+POM names. The workflow "Vulnerabilities" looks them up, and what the build itself uses, on pull requests and each
 week. The same by hand:
 
 ```
