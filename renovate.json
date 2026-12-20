@@ -1,0 +1,31 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended",
+    "helpers:pinGitHubActionDigests",
+    ":semanticCommitsDisabled"
+  ],
+  "automerge": false,
+  "minimumReleaseAge": "7 days",
+  "internalChecksFilter": "strict",
+  "osvVulnerabilityAlerts": true,
+  "vulnerabilityAlerts": {
+    "minimumReleaseAge": null,
+    "labels": ["security"]
+  },
+  "schedule": ["before 6am on monday"],
+  "prConcurrentLimit": 5,
+  "packageRules": [
+    {
+      "description": "The Kotlin of a consumer is the oldest one the library is tested with, and raised by hand (CONTRIBUTING.md)",
+      "matchPackageNames": ["org.jetbrains.kotlin:**"],
+      "matchCurrentVersion": "<2.5.0",
+      "enabled": false
+    },
+    {
+      "description": "ktlint stands in gradle/libs.versions.toml and in mise.toml",
+      "matchPackageNames": ["com.pinterest.ktlint:**", "ktlint", "ktlint/ktlint", "pinterest/ktlint"],
+      "groupName": "ktlint"
+    }
+  ]
+}
