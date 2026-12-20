@@ -11,6 +11,8 @@ okhttp = "5.5.1"
 bouncycastle = "1.87"
 snakeyaml-engine-kmp = "5.0.0"
 ktlint = "1.8.0"
+detekt = "2.0.0-alpha.8"
+kover = "0.9.11"
 
 [libraries]
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
@@ -24,6 +26,10 @@ bouncycastle-pkix = { module = "org.bouncycastle:bcpkix-jdk18on", version.ref = 
 bouncycastle-tls = { module = "org.bouncycastle:bctls-jdk18on", version.ref = "bouncycastle" }
 snakeyaml-engine-kmp = { module = "it.krzeminski:snakeyaml-engine-kmp", version.ref = "snakeyaml-engine-kmp" }
 ktlint-cli = { module = "com.pinterest.ktlint:ktlint-cli", version.ref = "ktlint" }
+# Newer than what detekt and Kover ask for, see build.gradle.kts.
+guava = { module = "com.google.guava:guava", version = "33.7.2-jre" }
+freemarker = { module = "org.freemarker:freemarker", version = "2.3.35" }
+detekt-cli = { module = "dev.detekt:detekt-cli", version.ref = "detekt" }
 # The compiler the build already runs, for consumer-check's test that compiles code which must not compile.
 kotlin-compiler-embeddable = { module = "org.jetbrains.kotlin:kotlin-compiler-embeddable", version.ref = "kotlin" }
 # A consumer's older compiler, for consumer-check's compileWithOlderKotlin.
@@ -32,3 +38,4 @@ kotlin-compiler-older = { module = "org.jetbrains.kotlin:kotlin-compiler-embedda
 [plugins]
 kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
 wire = { id = "com.squareup.wire", version.ref = "wire" }
+kover = { id = "org.jetbrains.kotlinx.kover", version.ref = "kover" }

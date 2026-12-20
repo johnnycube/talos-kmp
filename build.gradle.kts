@@ -1,12 +1,22 @@
+import kotlinx.kover.gradle.plugin.dsl.KoverProjectExtension
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
 import org.jetbrains.kotlin.gradle.dsl.abi.ExperimentalAbiValidation
+import org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType
 import org.jetbrains.kotlin.gradle.targets.jvm.KotlinJvmTarget
+
+buildscript {
+    dependencies {
+        // Kover makes its HTML report with it. The version Kover asks for has known faults.
+        constraints { classpath(libs.freemarker) }
+    }
+}
 
 plugins {
     base
     alias(libs.plugins.kotlin.multiplatform) apply false
     alias(libs.plugins.wire) apply false
+    alias(libs.plugins.kover) apply false
 }
 
 allprojects {
@@ -52,6 +62,26 @@ subprojects {
         }
         // So that `./gradlew updateKotlinAbi build` checks the dumps just written.
         tasks.named { it == "checkKotlinAbi" }.configureEach { mustRunAfter("updateKotlinAbi") }
+    }
+}
+
+// The percentage of its lines that the tests of a module have to run (`./gradlew koverVerify`, part of `check`): a little below
+// what they ran on 20 December 2026. Raise one when the tests got better; lower none without a reason in the commit. The
+// protocol types are generated and have none.
+val coverage = mapOf(
+    "talos-kmp-config" to 95,
+    "talos-kmp-writes" to 95,
+    "talos-kmp-client" to 90,
+    "talos-kmp-testing" to 96,
+)
+
+subprojects {
+    val bound = coverage[name] ?: return@subprojects
+    apply(plugin = "org.jetbrains.kotlinx.kover")
+    extensions.configure<KoverProjectExtension> {
+        // The classes of the libraries run as they are: looking at them too costs every test seconds.
+        currentProject.instrumentation.includedClasses.add("io.github.johnnycube.*")
+        reports.total.verify.rule { minBound(bound) }
     }
 }
 
@@ -105,6 +135,74 @@ tasks.register<JavaExec>("ktlintFormat") {
     maxHeapSize = "1g"
     workingDir = rootDir
     args(listOf("--relative", "--format") + ktlintPatterns)
+}
+
+// detekt looks for faults, with the rules of config/detekt.yml. It runs as ktlint does, from its Maven Central artifact, once
+// over the main code of all published modules, with their classpath: most of its rules need the types. That takes a while, so
+// `check` leaves it out; CI runs `./gradlew build detektCheck`.
+val detekt: Configuration = configurations.create("detekt") {
+    isCanBeConsumed = false
+    attributes {
+        attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage.JAVA_RUNTIME))
+        attribute(Category.CATEGORY_ATTRIBUTE, objects.named(Category.LIBRARY))
+        attribute(Bundling.BUNDLING_ATTRIBUTE, objects.named(Bundling.EXTERNAL))
+        attribute(LibraryElements.LIBRARY_ELEMENTS_ATTRIBUTE, objects.named(LibraryElements.JAR))
+        attribute(TargetJvmEnvironment.TARGET_JVM_ENVIRONMENT_ATTRIBUTE, objects.named(TargetJvmEnvironment.STANDARD_JVM))
+    }
+}
+
+dependencies {
+    detekt(libs.detekt.cli)
+    // The versions detekt's Kotlin analysis asks for have known faults: guava is raised, and lz4 is not needed here.
+    constraints { detekt(libs.guava) }
+}
+detekt.exclude(group = "org.lz4", module = "lz4-java")
+
+val published = subprojects.filter { it.name.startsWith("${rootProject.name}-") }
+
+// What the main code of the published modules is compiled against, the modules themselves included.
+val detektClasspath: Configuration = configurations.create("detektClasspath") {
+    isCanBeConsumed = false
+    attributes {
+        attribute(KotlinPlatformType.attribute, KotlinPlatformType.jvm)
+        attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage.JAVA_RUNTIME))
+        attribute(Category.CATEGORY_ATTRIBUTE, objects.named(Category.LIBRARY))
+        attribute(TargetJvmEnvironment.TARGET_JVM_ENVIRONMENT_ATTRIBUTE, objects.named(TargetJvmEnvironment.STANDARD_JVM))
+    }
+}
+
+dependencies {
+    published.forEach { detektClasspath(it) }
+}
+
+tasks.register<JavaExec>("detektCheck") {
+    group = LifecycleBasePlugin.VERIFICATION_GROUP
+    description = "Looks for faults in the main code with detekt."
+    val sources =
+        files(published.flatMap { listOf(it.file("src/commonMain/kotlin"), it.file("src/jvmMain/kotlin")) }.filter { it.isDirectory })
+    val config = layout.projectDirectory.file("config/detekt.yml")
+    val baseline = layout.projectDirectory.file("config/detekt-baseline.xml")
+    val report = layout.buildDirectory.file("reports/detekt/detekt.md")
+    inputs.files(sources).withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.files(config, baseline).withPathSensitivity(PathSensitivity.NAME_ONLY)
+    inputs.files(detektClasspath).withNormalizer(ClasspathNormalizer::class.java)
+    outputs.file(report)
+    outputs.cacheIf { true }
+    classpath = detekt
+    mainClass.set("dev.detekt.cli.Main")
+    // detekt embeds the Kotlin compiler, which still uses sun.misc.Unsafe.
+    jvmArgs("--sun-misc-unsafe-memory-access=allow")
+    maxHeapSize = "1g"
+    workingDir = rootDir
+    argumentProviders.add(
+        CommandLineArgumentProvider {
+            listOf("--input", sources.joinToString(":"), "--config", config.asFile.path, "--baseline", baseline.asFile.path) +
+                listOf("--analysis-mode", "full", "--classpath", detektClasspath.asPath, "--jvm-target", "17") +
+                listOf("--base-path", rootDir.path, "--report", "markdown:${report.get().asFile}") +
+                // For the compiler: the common and the JVM code are one module here.
+                listOf("--", "-Xmulti-platform")
+        },
+    )
 }
 
 tasks.named("check") {

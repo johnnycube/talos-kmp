@@ -86,11 +86,11 @@ jobs:
         with:
           cache-provider: basic
 
-      # build runs the JVM tests, the ABI check (checkKotlinAbi), ktlint, detekt, the coverage bounds and the iOS klib
-      # compilations, which Kotlin cross-compiles on Linux. Every dependency is checked against
-      # gradle/verification-metadata.xml.
+      # build runs the JVM tests, the ABI check (checkKotlinAbi), ktlint, the coverage bounds and the iOS klib
+      # compilations, which Kotlin cross-compiles on Linux; detektCheck looks for faults. Every dependency is checked
+      # against gradle/verification-metadata.xml.
       - name: Build
-        run: ./gradlew build --continue --stacktrace
+        run: ./gradlew build detektCheck --continue --stacktrace
 
       # What a release uploads to Maven Central, signed with a key made and deleted in this step. Uploads nothing.
       - name: Rehearse the publication

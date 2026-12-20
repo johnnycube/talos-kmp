@@ -1,0 +1,20 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>DoubleMutabilityForCollection:LogLines.kt:LineSplitter$var lines: MutableList&lt;SplitLine>? = null</ID>
+    <ID>SuspendFunSwallowedCancellation:GrpcTalosClient.kt:GrpcTalosClient$catch (e: CancellationException) { // The caller's, unless the close cancelled the call: that must not look like the caller leaving. stopIfOver(unreachable) throw e }</ID>
+    <ID>SuspendFunSwallowedCancellation:GrpcTalosClient.kt:GrpcTalosClient$catch (e: CancellationException) { // The collector left. A cancellation that is not ours is the call's: it must not look like the end. currentCoroutineContext().ensureActive() if (closed.isCompleted) clientClosed(unreachable) else TalosException.Unavailable("the stream from $endpoint was cancelled") }</ID>
+    <ID>SuspendFunSwallowedCancellation:GrpcTalosClient.kt:GrpcTalosClient$catch (e: CancellationException) { if (!currentCoroutineContext().isActive) { // The collector left. if (taken) streamPlaces.release() throw e } if (taken) return null return when { closed.isCompleted -> clientClosed() else -> TalosException.DeadlineExceeded("no log stream became free within $wait: $maxLogStreams are running") } }</ID>
+    <ID>SwallowedException:GrpcTalosClient.kt:GrpcTalosClient$e: CancellationException</ID>
+    <ID>SwallowedException:GrpcTalosClient.kt:GrpcTalosClient$e: GrpcException</ID>
+    <ID>SwallowedException:GrpcTalosClient.kt:GrpcTalosClient$e: TalosException</ID>
+    <ID>SwallowedException:GrpcTalosClient.kt:GrpcTalosClient$e: TalosException.NotFound</ID>
+    <ID>SwallowedException:GrpcTalosClient.kt:GrpcTalosClient$e: TalosException.PermissionDenied</ID>
+    <ID>SwallowedException:GrpcTalosClient.kt:GrpcTalosClient$e: TimeoutCancellationException</ID>
+    <ID>SwallowedException:Talosconfig.kt:Talosconfig.Companion$e: CharacterCodingException</ID>
+    <ID>SwallowedException:Talosconfig.kt:Talosconfig.Companion$e: Exception</ID>
+    <ID>SwallowedException:Talosconfig.kt:Talosconfig.Companion$e: IllegalArgumentException</ID>
+    <ID>UnsafeCallOnNullableType:TalosIdentity.kt:TalosIdentity.Pem$keyBytes!!</ID>
+  </CurrentIssues>
+</SmellBaseline>
