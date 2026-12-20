@@ -3,8 +3,8 @@
 A Kotlin Multiplatform client for the [Talos](https://www.talos.dev) API: what `talosctl` reads, and reboot and
 shutdown, in pure Kotlin, without the `talosctl` binary.
 
-Its write calls reboot and shut down real machines, and the caller is responsible for what they do; talos-kmp is provided as
-is, without warranty.
+Its write calls reboot and shut down real machines, and the caller is responsible for what they do. talos-kmp is provided as
+is, without warranty. It is developed with the best intentions and with security in mind, but no guarantees are given.
 
 talos-kmp is an unofficial library. It is not affiliated with or endorsed by Sidero Labs or the Kubernetes project.
 

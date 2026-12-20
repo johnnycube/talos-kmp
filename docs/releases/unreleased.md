@@ -5,4 +5,7 @@
 
 # talos-kmp, unreleased
 
-Nothing yet.
+## Documentation
+
+- The README and `SECURITY.md` say that the library is provided as is: developed with the best intentions and with security in
+  mind, but without guarantees.

@@ -39,3 +39,8 @@ In scope: everything in this repository, including the TLS trust and client iden
 
 Out of scope: vulnerabilities in Talos, in Bouncy Castle, OkHttp or Wire themselves. Report those upstream, but do
 tell us if talos-kmp uses a dependency in a way that makes it exploitable.
+
+## Warranty
+
+talos-kmp is provided as is, without warranty. It is developed with the best intentions and with security in mind,
+but no guarantees are given.
