@@ -5,7 +5,8 @@ package io.github.johnnycube.taloskmp.client
  * none, see [parse]).
  *
  * A name has labels of 1 to 63 ASCII letters, digits, `-` and `_` with a `.` between them, 253 characters in all; one of another
- * script is given in its `xn--` form. One `.` may end it, as in DNS. An IPv4 address has four numbers from 0 to 255, without
+ * script is given in its `xn--` form. A label `xn--` that does not decode, or would be dialled as another name, is refused:
+ * `xn--127-` would be dialled as `127`. One `.` may end a name, as in DNS. An IPv4 address has four numbers from 0 to 255, without
  * leading zeros. An IPv6 address is as RFC 4291 writes it, at its end also with an IPv4 address (`::ffff:10.0.0.1`), without
  * brackets and without a zone (`fe80::1%eth0` is refused). Anything else is no host, or could be dialled as another one than
  * this endpoint names, so it is an `IllegalArgumentException`: `a..b`, `::::`, and also `10.0.0`, `010.0.0.1` and `10.0.0.256`,

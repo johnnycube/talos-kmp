@@ -480,7 +480,8 @@ use; check `signIn` to say why instead of "no certificate". `TalosEndpoint.parse
 literal with or without brackets, and each of them as `https://` URL (`writtenAsUrl`). As in `talosctl`, a port that
 is not given is 443 in a URL and 50000 otherwise; show the address dialled (`TalosEndpoint.toString`). What can be no host
 (`a..b`, `::::`, `10.0.0.256`) is an `IllegalArgumentException`, and so is an IPv4 address in another notation than four decimal
-numbers (`10.1`, `010.0.0.1`, `0x7f.1`), which the system would dial as another address than is written. A URL endpoint
+numbers (`10.1`, `010.0.0.1`, `0x7f.1`), which the system would dial as another address than is written. So is an `xn--` label that does not decode or that OkHttp
+would dial as another name (`xn--127-.0.0.1` as 127.0.0.1). A URL endpoint
 speaks the same mutual TLS with the context's CA. See [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md), "What
 `talosctl` does".
 

@@ -15,6 +15,9 @@
 - It also refuses a name of numbers alone that is no IPv4 address of four decimal numbers: `10.1`, `010.0.0.1`, `2130706433` and
   `0x7f.1`, which the system's resolver can read as another address than is written, and `10.0.0.256`. `talosctl` reaches nothing
   under the decimal ones either.
+- And a name with an `xn--` label that does not decode (`xn--c.lab`), or that stands for another text than it shows: OkHttp decodes such
+  a label and encodes it again, so `xn--127-.0.0.1` was dialled as 127.0.0.1 and `xn--evil-.example` as evil.example, while a write's
+  check was told the name as written. The `xn--` form of a real name (`xn--bcher-kva.example`) stays valid.
 
 ## Compatibility
 
@@ -26,4 +29,5 @@
 | Was | Now |
 | --- | --- |
 | `TalosEndpoint("10.1")`, dialled at 10.0.0.1 | `IllegalArgumentException`. Write the address in full, `10.0.0.1` |
+| `TalosEndpoint("xn--evil-.example")`, dialled as evil.example | `IllegalArgumentException`. Write the name itself |
 | `TalosEndpoint("a..b")`, `TalosEndpoint("::::")`, which failed later | `IllegalArgumentException` at once. An app that stored such an address has to catch it when it reads it again |

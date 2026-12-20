@@ -121,6 +121,19 @@ class TalosEndpointTest {
         refused("10.0.0.256", "10.0.0.1.", "1.2.3.4.5", "10.0.0.1000", "4294967296", "10..0.1", "00.0.0.0")
     }
 
+    /** OkHttp decodes and encodes these labels: it would dial the first as 127.0.0.1, and gives up on one that does not decode. */
+    @Test
+    fun aPunycodeLabelIsOneThatStaysAsWritten() {
+        taken("xn--bcher-kva.example", "XN--BCHER-KVA", "xn--p1ai", "cp-1.xn--fiqs8s.", "xn--ls8h.example", "axn--127-", "xn-127-")
+        refused(
+            "xn--127-.0.0.1", "xn--evil-.example", "XN--localhost-", "xn--", "a.xn--", "xn---abc", "xn--c.lab", "xn--a_b-kva",
+            "xn--99999999",
+        )
+        // "e" and a combining accent: not the composed form, which is xn--9ca.
+        refused("xn--e-xbb")
+        taken("xn--9ca")
+    }
+
     @Test
     fun aHostWithAColonIsAnIpv6Address() {
         taken(
