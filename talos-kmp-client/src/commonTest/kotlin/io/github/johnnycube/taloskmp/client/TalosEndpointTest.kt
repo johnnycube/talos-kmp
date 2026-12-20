@@ -129,6 +129,8 @@ class TalosEndpointTest {
             "xn--127-.0.0.1", "xn--evil-.example", "XN--localhost-", "xn--", "a.xn--", "xn---abc", "xn--c.lab", "xn--a_b-kva",
             "xn--99999999",
         )
+        // A number beyond every code point, which would run over, and the halves of a surrogate pair, alone and after an "a".
+        refused("xn--a-999999999999999999a", "xn--ib9b", "xn--a-qo7g")
         // "e" and a combining accent: not the composed form, which is xn--9ca.
         refused("xn--e-xbb")
         taken("xn--9ca")
