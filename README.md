@@ -478,7 +478,9 @@ Only a client certificate signs in. A talosconfig context with `auth` (`TalosCon
 SideroV1 keys of Omni, `basic` or a method `talosctl` does not know) has no CA, certificate or key this client could
 use; check `signIn` to say why instead of "no certificate". `TalosEndpoint.parse` reads `host`, `host:port`, an IPv6
 literal with or without brackets, and each of them as `https://` URL (`writtenAsUrl`). As in `talosctl`, a port that
-is not given is 443 in a URL and 50000 otherwise; show the address dialled (`TalosEndpoint.toString`). A URL endpoint
+is not given is 443 in a URL and 50000 otherwise; show the address dialled (`TalosEndpoint.toString`). What can be no host
+(`a..b`, `::::`, `10.0.0.256`) is an `IllegalArgumentException`, and so is an IPv4 address in another notation than four decimal
+numbers (`10.1`, `010.0.0.1`, `0x7f.1`), which the system would dial as another address than is written. A URL endpoint
 speaks the same mutual TLS with the context's CA. See [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md), "What
 `talosctl` does".
 

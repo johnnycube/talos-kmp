@@ -89,6 +89,14 @@ class UrlEndpointTest {
     }
 
     @Test
+    fun `a name that ends with a dot is dialled as written, and the certificate names it without the dot`() = runBlocking<Unit> {
+        val (_, proxy) = apidBehindProxy()
+        ProxySelector.setDefault(proxy.selectorFor("$host.", previous))
+        TalosClients.fromContext(context("$host.")) { callTimeout = 5.seconds }.use { it.version() }
+        assertEquals("CONNECT $host.:50000 HTTP/1.1", proxy.requests.single().first())
+    }
+
+    @Test
     fun `a URL endpoint trusts the context's CA alone, never the system's`() = runBlocking<Unit> {
         // A server of another CA at the URL: refused in the handshake, as at any endpoint.
         val (apid, proxy) = apidBehindProxy(server = TestPki())

@@ -4,12 +4,15 @@ package io.github.johnnycube.taloskmp.client
  * An address of the Talos API: a host name or IP literal and a port (50000 unless given; 443 for a URL that names
  * none, see [parse]).
  *
- * A name has ASCII letters, digits, `.`, `-` and `_`; one of another script is given in its `xn--` form. An IPv6 literal has
- * hex digits, `:` and `.`, without brackets and without a zone (`fe80::1%eth0` is refused). Anything else could be dialled as
- * another host than this endpoint names, so it is an `IllegalArgumentException`.
+ * A name has labels of 1 to 63 ASCII letters, digits, `-` and `_` with a `.` between them, 253 characters in all; one of another
+ * script is given in its `xn--` form. One `.` may end it, as in DNS. An IPv4 address has four numbers from 0 to 255, without
+ * leading zeros. An IPv6 address is as RFC 4291 writes it, at its end also with an IPv4 address (`::ffff:10.0.0.1`), without
+ * brackets and without a zone (`fe80::1%eth0` is refused). Anything else is no host, or could be dialled as another one than
+ * this endpoint names, so it is an `IllegalArgumentException`: `a..b`, `::::`, and also `10.0.0`, `010.0.0.1` and `10.0.0.256`,
+ * names of numbers alone that are no IPv4 address. Nothing is looked up.
  *
  * Two endpoints are equal when they dial the same address: [writtenAsUrl] is how the talosconfig wrote it, not part of
- * the address.
+ * the address. The [host] is compared as it is written: `::1` is not equal to `0:0:0:0:0:0:0:1`, nor `cp-1` to `CP-1`.
  */
 public class TalosEndpoint private constructor(
     public val host: String,
@@ -25,8 +28,7 @@ public class TalosEndpoint private constructor(
     public constructor(host: String, port: Int = DEFAULT_PORT) : this(host, port, writtenAsUrl = false)
 
     init {
-        val allowed = if (':' in host) ADDRESS_CHARACTERS else NAME_CHARACTERS
-        require(host.isNotEmpty() && host.all { it in allowed }) { "invalid Talos endpoint host" }
+        require(isHost(host)) { "invalid Talos endpoint host" }
         require(port in 1..65535) { "invalid Talos endpoint port" }
     }
 
@@ -73,8 +75,6 @@ public class TalosEndpoint private constructor(
         }
 
         private const val HTTPS = "https://"
-        private val NAME_CHARACTERS = (('a'..'z') + ('A'..'Z') + ('0'..'9') + listOf('.', '-', '_')).toSet()
-        private val ADDRESS_CHARACTERS = (('a'..'f') + ('A'..'F') + ('0'..'9') + listOf(':', '.')).toSet()
 
         /** The port of a URL endpoint that names none: https's, as `talosctl` dials it. */
         private const val URL_DEFAULT_PORT = 443
