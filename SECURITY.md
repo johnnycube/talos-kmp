@@ -28,8 +28,9 @@ Only the latest release receives security fixes. The library is at 0.x: there ar
 ## Releases
 
 Every release is made by hand, on the maintainer's machine; no workflow builds or publishes one. A release is a git
-tag signed with the maintainer's SSH key, and its notes. There are no binaries and no artifacts in a Maven repository:
-whoever uses the library builds it from the source of the tag. GitHub shows whether a tag's signature is valid.
+tag signed with the maintainer's SSH key, and its notes. There are no binaries on GitHub: whoever uses the library
+builds it from the source of the tag. From 1.0.0 on the artifacts can follow on Maven Central, built by the maintainer from the
+same tag and signed with a GnuPG key. GitHub shows whether a tag's signature is valid.
 
 ## Scope
 

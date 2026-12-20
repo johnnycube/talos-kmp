@@ -17,7 +17,9 @@ dependencies {
 }
 ```
 
-Nothing is published before 1.0: until then the line needs the included build that "Status" describes. A project needs
+From 1.0.0 on the artifacts go to Maven Central, some time after the
+tag. As long as a version is not there, the line needs the included build that "Status" describes: a checkout of the tag beside
+your project, and one line in its `settings.gradle.kts`. A project needs
 Kotlin 2.2.10 or newer and Java 17, an Android app a `minSdk` of 30 and what "Android" below says. Every call is a suspend
 function, so the example stands in a coroutine, off the UI thread because `fromContext` blocks for a moment:
 
@@ -517,7 +519,7 @@ close and is then closed outright. On Android this is not checked here: check it
 
 ## Status
 
-Version 0.8.0 (tag `v0.8.0`), not published to a Maven repository: consume it as an included build. Its API is the one
+Version 0.8.0 (tag `v0.8.0`), not in a Maven repository: consume it as an included build. Its API is the one
 meant for 1.0, but until then any 0.x release may still change it; `api/` in each module records it. Tested
 against Talos 1.12 to 1.14, see [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md); the run of 0.8.0 was made on a development
 machine, not on GitHub. To use it, check out the tag next to your project and add `includeBuild("../talos-kmp")` to your

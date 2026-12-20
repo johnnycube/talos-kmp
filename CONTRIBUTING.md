@@ -300,9 +300,37 @@ Trust:
 
 ## Releasing
 
-The maintainer makes every release by hand. Until 1.0 a release is a signed tag and its notes, and nothing is published.
-From 1.0.0 on the JVM artifacts also go to Maven Central, as an archive uploaded by hand in its
-[portal](https://central.sonatype.com). Central's rules are [here](https://central.sonatype.org/publish/requirements/).
+The maintainer makes every release by hand. A release is a signed tag, its notes and a GitHub release with them. From 1.0.0
+on the JVM artifacts also go to Maven Central. That is a part of its own, made from the tag, and can come later.
+
+### The tag
+
+1. Set the version in `build.gradle.kts`.
+2. Run the live test on each supported Talos minor and commit the results, see `docs/COMPATIBILITY.md`, "The matrix is
+   generated". Finish the notes, and what the README ("Status"), `SECURITY.md` and the roadmap say of the version.
+3. For an x.y.0 from 1.0.0 on take the baseline, as the last change: `python3 compatibility/api_baseline.py take 1.0.0`.
+   Run `./gradlew build detektCheck` and commit. From 1.0.0 on also rehearse the archive for Maven Central on that commit, with
+   `python3 publication/bundle.py --throwaway-key`: what does not pack can no longer be changed under the tag. Push, and
+   wait until CI and the workflow "Compatibility" are green on that commit. The second starts by itself only when the push changes the library, its build or the test setup; otherwise start it by hand.
+4. Make the signed tag, look at its signature, and push it:
+
+   ```
+   git tag -s v1.0.0 -m "talos-kmp 1.0.0"
+   git tag -v v1.0.0
+   git push origin v1.0.0
+   ```
+
+5. Publish the notes: `gh release create v1.0.0 --title "talos-kmp 1.0.0" --verify-tag --notes-file docs/releases/v1.0.0.md`.
+
+A tag never moves. A mistake is corrected by the next version.
+
+What the tag says of Maven Central must be true before the upload and after it, as the upload changes nothing in the tag.
+
+### The upload to Maven Central
+
+It can come any time after the tag; until then the library is used as an included build (README, "Status"). The JVM artifacts go
+there as an archive uploaded by hand in the [portal](https://central.sonatype.com). Central's rules are
+[here](https://central.sonatype.org/publish/requirements/).
 
 `python3 publication/bundle.py --throwaway-key` rehearses the archive with a key it makes and deletes; CI does so on every
 run. It checks the list of the artifacts, the POMs, the SBOM beside each JVM artifact, the checksums, the signatures and that
@@ -316,7 +344,7 @@ is `module_problems` in `bundle.py`, which wants every constraint in each librar
 Every artifact has the others as constraints (`publication.gradle.kts`). There is no BOM: Gradle needs none with the
 constraints, and for Maven, which ignores the constraints of a dependency, one version property does the same as importing one.
 
-**Once, before 1.0.0:**
+**Once, before the first upload:**
 
 1. Sign in to the portal with the GitHub account `johnnycube`. That verifies the namespace `io.github.johnnycube`; without
    it nothing can be uploaded.
@@ -326,26 +354,21 @@ constraints, and for Maven, which ignores the constraints of a dependency, one v
    it. A lost key can be replaced by a new one; one that somebody else has must be revoked.
 4. Send the public key to a key server Central reads: `gpg --keyserver keyserver.ubuntu.com --send-keys FINGERPRINT`.
    Before the key expires, extend it and send it again.
-5. Make the repository public before the upload: the POMs, the documentation jars and the license of the protocol types
-   lead to it.
 
-**At each release:**
+**At each upload:**
 
-1. Set the version in `build.gradle.kts`.
-2. Finish the notes and the compatibility results. For 1.0.0 also change what the README ("Status"), `SECURITY.md`
-   ("Releases") and the roadmap say about artifacts: Gradle builds name `io.github.johnnycube:talos-kmp-client`, Maven builds
-   `talos-kmp-client-jvm`.
-3. For an x.y.0 from 1.0.0 on take the baseline, as the last change: `python3 compatibility/api_baseline.py take 1.0.0`.
-   Run `./gradlew build`, commit, push, and wait for CI. Make the signed tag `v1.0.0` and push it.
-4. With the script of the tag: `python3 publication/bundle.py --key FINGERPRINT --release 1.0.0 --tag-key FILE`. FILE is the
-   public SSH key that signs the tags. It clones the tag, checks its signature, runs the full build there and only then
-   makes `build/publication/talos-kmp-1.0.0.zip`; an archive that ends in `-rehearsal` is not for upload.
-5. Upload it in the portal ("Publish Component"). When the portal has validated it, look at the list of the artifacts once
+1. Check out the tag, so that its own script runs: `git checkout --detach v1.0.0`. Then
+   `python3 publication/bundle.py --key FINGERPRINT --release 1.0.0 --tag-key FILE`. FILE is the public SSH key that signs the
+   tags. It clones the tag, checks its signature, runs the full build there and only then makes
+   `build/publication/talos-kmp-1.0.0.zip`; an archive that ends in `-rehearsal` is not for upload.
+2. Upload it in the portal ("Publish Component"). When the portal has validated it, look at the list of the artifacts once
    more and publish it, or drop it.
-6. When Central serves the version, build a project outside this repository against it, and publish the notes.
+3. When Central serves the version, build a project outside this repository against it: Gradle builds name
+   `io.github.johnnycube:talos-kmp-client`, Maven builds `talos-kmp-client-jvm`. Then say on `main`, in the README and the roadmap,
+   which version is there, and add a line to the notes of the GitHub release.
 
-**What cannot be undone:** a version on Central can never be changed, replaced or deleted. A mistake is corrected by the
-next version. Until "Publish" is pressed an upload can be dropped. A tag whose version was published never moves.
+**What cannot be undone:** a version on Central can never be changed, replaced or deleted. Until "Publish" is pressed an upload
+can be dropped.
 
 ## Style
 

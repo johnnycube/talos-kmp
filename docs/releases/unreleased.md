@@ -8,8 +8,8 @@
 ## Build
 
 - `detektCheck` looks for faults. `build` also holds the line coverage of each module, and checks the licences of what the
-  library brings and that the code uses it. `writeSbom` lists it for each module, as CycloneDX. From 1.0.0 on the list is published
-  beside each JVM artifact, with the classifier `cyclonedx`.
+  library brings and that the code uses it. `writeSbom` lists it for each module, as CycloneDX. Once the
+  artifacts are published, the list is beside each JVM artifact, with the classifier `cyclonedx`.
 - `mise.toml` names the JDK and the tools of a developer and of CI. `.pre-commit-config.yaml` has the checks of a commit.
 
 ## Documentation

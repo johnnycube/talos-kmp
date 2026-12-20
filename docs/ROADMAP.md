@@ -11,25 +11,28 @@ What talos-kmp needs for 1.0, what comes after it, and what is left open. The ve
 | Write calls: reboot, shutdown | Since 0.3.0: `reboot` and `shutdown` on the client's writer in `talos-kmp-writes`, asking the caller's `SendCheck` before every endpoint attempt, one node each, sent at most once, `UnknownOutcome` when the outcome cannot be known; the roles Talos 1.12 to 1.14 require looked up in their sources. Reset, machine config and etcd operations are out on purpose, `upgrade` left with 0.5.0 and comes after 1.0, see below. The live test sends each to every node of a docker cluster with `os:reader`, `os:operator` and `os:admin`; Talos refuses them there (container mode). Since 0.5.0 both were carried out on a throwaway Talos machine in QEMU (`LiveVmWriteTest`, `docs/COMPATIBILITY.md`) | Following a write through the event stream, if a consumer needs more than polling `machineStatus` |
 | Tested against the three newest Talos minors | `LiveTalosTest`, one test per call, in CI against a docker cluster (one control plane, one worker, `os:reader`) of each of the three newest Talos minors (`compatibility.yml`: weekly, on pushes to `main` that change the library, by hand), with the `talosctl` of each release pinned by SHA-256 and the Talos images by digest from `compatibility/versions.json` (the Kubernetes component images inside the nodes come by tag); each run records its result per minor as an artifact and in its job summary. Green on GitHub for 0.2.0, whose results are committed in `docs/compatibility/0.2.0/`; for 0.4.1, 0.4.2, 0.5.0, 0.6.0, 0.7.0 and 0.8.0 every test passed on every minor in a run on the development machine, results in `docs/compatibility/<version>/`. The matrix of `docs/COMPATIBILITY.md` is generated from the committed results and checked by `./gradlew check` | A run of the current code on GitHub; a release workflow that calls the matrix as its gate |
 | Frozen API | Explicit API mode, `api/` dumps and `checkKotlinAbi`; `checkApiBaseline` holds the dumps to those of 0.8.0 in `compatibility/api-baseline/`, so that a break does not pass as soon as `updateKotlinAbi` has run; the API may change in any 0.x release | The freeze: from 1.0 a breaking change needs a new major version. 0.5.0 has the API that is to be frozen (`docs/releases/v0.5.0.md`), 0.6.0 left it as it is, 0.7.0 has what the reviews changed, and 0.8.0 left it as it is. With the 1.0 release: its dumps as the baseline, `python3 compatibility/api_baseline.py take 1.0.0` |
-| Publication to Maven Central | Not published; consumers use a composite (included) build. `publication/bundle.py` makes and checks the archive for the upload: the JVM artifacts of `talos-kmp-config`, `talos-kmp-writes`, `talos-kmp-client`, `talos-kmp-testing` and `talos-kmp-protocol`, with no iOS artifact and no metadata that names one, and takes them into a project of its own, by Gradle's metadata and by the POMs. CI rehearses it with a throwaway key | Published with 1.0, not earlier: the account, the signing key and the upload, see "Releasing" in `CONTRIBUTING.md` |
 
-The library is published to Maven Central with its 1.0, not earlier. Until then consumers use a composite (included)
-build.
+1.0.0 goes to Maven Central from its tag, some time after it
+([decision 0007](decisions/0007-maven-central-after-the-tag.md)). Until then consumers use a composite (included) build.
 
 Decided with 0.5.0: only this library implements `TalosClient`, `TalosWriter` and `TalosWriterProvider`, so that they can
 get members in 1.x. Kotlin asks anybody else for an opt-in, and tests have `FakeTalosClient` of `talos-kmp-testing`.
 
-**Left for 1.0 after 0.8.0.** The table's right column has the details:
+**Left for 1.0 after 0.8.0:**
 
-- An app moved to the API of 0.5.0 and used with it, so that what it shows to be wrong changes before the freeze.
 - The baseline of 1.0.0 (the build that holds the API to it is there).
-- The reports of the three reviews in `docs/reviews/`, and the decision on every finding ("The gate for 1.0"); 0.7.0 and
-  0.8.0 have fixes.
 - A run of the test matrix on GitHub.
-- The publication of the JVM artifacts to Maven Central.
+
+An app, [poctos](https://github.com/johnnycube/poctos), has used the API of 0.5.0 and later since its 0.7.0.
 
 ## After 1.0
 
+- **Maven Central:** 1.0.0 follows there from its tag, with no date set: the JVM artifacts of `talos-kmp-config`,
+  `talos-kmp-writes`, `talos-kmp-client`, `talos-kmp-testing` and `talos-kmp-protocol`. `publication/bundle.py` makes and checks the
+  archive for the upload, with no iOS artifact and no metadata that names one, and takes the artifacts into a project of its
+  own, by Gradle's metadata and by the POMs; CI rehearses it with a throwaway key. See "The upload to Maven Central" in
+  `CONTRIBUTING.md`.
+- **The rules for R8 in the jar of the client,** so that an Android app need not copy them from the README.
 - **Upgrade**, in the way Talos 1.18 wants it, first on a throwaway VM. Talos 1.18 removes `machine.MachineService/Upgrade`; its `LifecycleService` only installs an image, so the client pulls it, drains through
   Kubernetes and reboots, and nothing on that path checks etcd (`docs/COMPATIBILITY.md`, "The upgrade call"). The old
   call was in the library up to 0.4.2; the last commit with its code and tests is f6f406b. It can come back in a
@@ -61,9 +64,9 @@ notes state the tested range and where the run was made.
 ## The gate for 1.0
 
 - Every implementation step gets an independent review.
-- Before `v1.0.0` the library gets a security review, a review of the API (its ergonomics and the developer experience) and
-  an architecture review. The reports go to `docs/reviews/`.
-- There is no `v1.0.0` before all three are in and the maintainer has decided on every finding.
+- Before 1.0 the library had a security review, a review of the API (its ergonomics and the developer experience) and an
+  architecture review, on the code of 0.6.0. Every finding is decided: the fixes are in 0.7.0, and the rules for R8 in the jar
+  come after 1.0.
 
 ### Exit criteria
 

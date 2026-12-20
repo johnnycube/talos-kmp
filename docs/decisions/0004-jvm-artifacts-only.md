@@ -1,6 +1,6 @@
 # 0004: 1.0 publishes the JVM artifacts only
 
-Date: 15 December 2026 (0.5.0). Status: accepted.
+Date: 15 December 2026 (0.5.0). Status: accepted. When they are published: [0007](0007-maven-central-after-the-tag.md).
 
 ## Question
 

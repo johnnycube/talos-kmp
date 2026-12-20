@@ -14,3 +14,4 @@ The records were written on 20 December 2026. Those of older decisions come from
 | [0004](0004-jvm-artifacts-only.md) | 1.0 publishes the JVM artifacts only | 0.5.0 |
 | [0005](0005-three-talos-minors.md) | The three newest Talos minors are supported | 0.2.0 |
 | [0006](0006-tools-without-plugins.md) | Checks run from pinned artifacts, not from Gradle plugins | after 0.8.0 |
+| [0007](0007-maven-central-after-the-tag.md) | The upload to Maven Central can come after the tag | after 0.8.0 |

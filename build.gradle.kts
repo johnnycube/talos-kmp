@@ -27,7 +27,7 @@ allprojects {
 // What the published modules bring along: the SBOMs, the licences, and no dependency that nothing uses.
 apply(from = "gradle/shipped-dependencies.gradle.kts")
 
-// Set by publication/bundle.py alone: 1.0 publishes the JVM artifacts, see publication/publication.gradle.kts.
+// Set by publication/bundle.py alone: a publication has the JVM artifacts only, see publication/publication.gradle.kts.
 val publication = providers.gradleProperty("taloskmp.publication").isPresent
 if (publication) apply(from = "publication/publication.gradle.kts")
 
