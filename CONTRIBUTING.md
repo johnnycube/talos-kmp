@@ -97,6 +97,9 @@ rm -rf "$tmp"
 `python3 publication/bundle.py --throwaway-key -- --write-verification-metadata sha256` with an empty Gradle home too, and take
 over what it adds to the copy in `build/publication/consumer/gradle/`, except the trust in our own group.
 
+Take nothing over from the main file of that run: while it writes sums, Gradle also fetches what Kotlin's plugin has for publishing
+tasks we do not use, such as Bouncy Castle 1.84. No build needs it, and it has known vulnerabilities.
+
 The command adds entries and keeps the old ones. To drop entries that are no longer used, empty `<components>` first (keep
 `<configuration>`), then run it. When a build fails the verification, Gradle writes what it found to
 `build/reports/dependency-verification/`. Never add an entry without knowing why the file changed.
