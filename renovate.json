@@ -19,7 +19,7 @@
     {
       "description": "The Kotlin of a consumer is the oldest one the library is tested with, and raised by hand (CONTRIBUTING.md)",
       "matchPackageNames": ["org.jetbrains.kotlin:**"],
-      "matchCurrentVersion": "<2.5.0",
+      "matchCurrentVersion": "(,2.5.0)",
       "enabled": false
     },
     {
