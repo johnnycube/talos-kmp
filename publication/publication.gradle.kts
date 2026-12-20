@@ -62,6 +62,13 @@ subprojects {
                 from(resources.text.fromString(text)) { rename { "README.md" } }
             }
             artifact(documentation)
+            // What the JVM artifact brings along, see gradle/shipped-dependencies.gradle.kts. The other one has no code.
+            if (publication.name == "jvm") {
+                artifact(tasks.named("writeSbom")) {
+                    classifier = "cyclonedx"
+                    extension = "json"
+                }
+            }
             pom {
                 name = project.name
                 description = descriptions.getValue(project.name)

@@ -19,10 +19,11 @@ of Gradle's arguments after `--` a release takes only -D, -P, --max-workers= and
 
 What is checked of every publication: that the files are exactly those of expected_files, each with its checksums and a good
 signature by the key; that no file, POM, Gradle metadata or jar names an iOS target; that the jars have classes, sources and
-the licences; the fields Central requires in a POM; that the writes and the protocol types reach nobody's compile classpath
-through another module; and that every artifact has the others of its version as constraints. Then a build of its own,
-publication/consumer, takes the artifacts by their coordinates, once by Gradle's metadata and once by the POMs alone, compiles
-PublicApi.kt against them, makes a call, and asks for each at a higher version, which has to raise all.
+the licences; the fields Central requires in a POM; that the list of what an artifact brings (its SBOM) is its own; that the
+writes and the protocol types reach nobody's compile classpath through another module; and that every artifact has the others
+of its version as constraints. Then a build of its own, publication/consumer, takes the artifacts by their coordinates, once
+by Gradle's metadata and once by the POMs alone, compiles PublicApi.kt against them, makes a call, and asks for each at a
+higher version, which has to raise all.
 """
 
 import argparse
@@ -46,6 +47,8 @@ NEVER_EXPORTED = ("talos-kmp-writes", "talos-kmp-protocol")
 CHECKSUMS = ("md5", "sha1", "sha256", "sha512")
 IOS = re.compile(r"ios_?(?:x64|arm64|simulator|main)|\bios\b", re.I)
 POM = "{http://maven.apache.org/POM/4.0.0}"
+# How the name of the list of what an artifact brings ends, as the Maven plugin of CycloneDX names it too.
+SBOM = "-cyclonedx.json"
 
 
 class BundleError(Exception):
@@ -58,7 +61,7 @@ def expected_files(version: str) -> set:
     for module in MODULES:
         for artifact, ends in (
             (module, (".jar", "-sources.jar", "-javadoc.jar", ".module", ".pom", "-kotlin-tooling-metadata.json")),
-            (f"{module}-jvm", (".jar", "-sources.jar", "-javadoc.jar", ".module", ".pom")),
+            (f"{module}-jvm", (".jar", "-sources.jar", "-javadoc.jar", ".module", ".pom", SBOM)),
         ):
             files |= {f"{GROUP.replace('.', '/')}/{artifact}/{version}/{artifact}-{version}{end}" for end in ends}
     return files
@@ -115,6 +118,19 @@ def module_problems(text: str, artifact: str, version: str) -> list:
     return problems
 
 
+def sbom_problems(text: str, artifact: str, version: str) -> list:
+    """What is wrong with the list of what [artifact] brings: whose it is, and that it says version and licence of each."""
+    sbom = json.loads(text)
+    own, wanted = sbom["metadata"]["component"]["purl"], f"pkg:maven/{GROUP}/{artifact}@{version}"
+    problems = [] if own == wanted else [f"is the list of {own}, not {wanted}"]
+    if not sbom["components"]:
+        problems.append("lists nothing, not even the standard library")
+    for component in sbom["components"]:
+        if "SNAPSHOT" in component["version"] or not component["licenses"]:
+            problems.append(f"{component['purl']} is a snapshot or has no licence")
+    return problems
+
+
 def jar_problems(file: Path, artifact: str, version: str) -> list:
     with zipfile.ZipFile(file) as jar:
         names = jar.namelist()
@@ -162,6 +178,8 @@ def repository_problems(repository: Path, version: str, signed_by_key) -> list:
                 here += pom_problems(text, file.parent.parent.name, version)
             if file.suffix == ".module":
                 here += module_problems(text, file.parent.parent.name, version)
+            if file.name.endswith(SBOM):
+                here += sbom_problems(text, file.parent.parent.name, version)
         problems += [f"{name}: {problem}" for problem in here]
     return problems
 

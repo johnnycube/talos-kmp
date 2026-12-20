@@ -45,6 +45,12 @@ CONTENT = {"META-INF/LICENSE": "l", "META-INF/NOTICE": "at the tag v1.0.0, in", 
            "a/A.class": "c", "commonMain/a/A.kt": "k"}
 
 
+def sbom(artifact, version="1.0.0", **changed):
+    component = {"purl": "pkg:maven/a/b@1", "version": "1", "licenses": [{"license": {"id": "Apache-2.0"}}], **changed}
+    own = {"purl": f"pkg:maven/{bundle.GROUP}/{artifact}@{version}"}
+    return json.dumps({"metadata": {"component": own}, "components": [component]}).encode()
+
+
 def jar(without="", **entries):
     data = io.BytesIO()
     with zipfile.ZipFile(data, "w") as file:
@@ -67,6 +73,8 @@ class RepositoryTest(unittest.TestCase):
                 self.put(name, pom(artifact))
             elif name.endswith(".module"):
                 self.put(name, json.dumps({"variants": [variant(artifact)]}).encode())
+            elif name.endswith(bundle.SBOM):
+                self.put(name, sbom(artifact))
             else:
                 self.put(name, jar() if name.endswith(".jar") else b"{}")
         self.write("io/github/johnnycube/talos-kmp-client/maven-metadata.xml", b"<metadata/>")
@@ -99,7 +107,7 @@ class RepositoryTest(unittest.TestCase):
         archive = self.repository / "a.zip"
         bundle.write_archive(self.repository, VERSION, archive)
         names = zipfile.ZipFile(archive).namelist()
-        self.assertEqual(55 * 6, len(names))
+        self.assertEqual(60 * 6, len(names))
         self.assertFalse([name for name in names if "maven-metadata" in name])
 
     def test_a_missing_or_a_further_artifact(self):
@@ -195,6 +203,12 @@ class RepositoryTest(unittest.TestCase):
         self.assertEqual({"1.1.0"}, {c["version"]["requires"] for c in module["variants"][0]["dependencyConstraints"]})
         self.assertEqual([other], module["variants"][0]["dependencies"])
         self.assertIn("<artifactId>talos-kmp-client</artifactId>\n<version>1.1.0</version>", (client / "talos-kmp-client-1.1.0.pom").read_text())
+
+    def test_the_list_of_what_an_artifact_brings(self):
+        self.put(self.path("talos-kmp-client-jvm", bundle.SBOM), sbom("talos-kmp-client-jvm", version="0.9.0"))
+        self.put(self.path("talos-kmp-config-jvm", bundle.SBOM), sbom("talos-kmp-config-jvm", licenses=[]))
+        self.put(self.path("talos-kmp-writes-jvm", bundle.SBOM), sbom("talos-kmp-writes-jvm").replace(b'"components": [{', b'"components": [], "x": [{'))
+        self.finds("is the list of pkg:maven/io.github.johnnycube/talos-kmp-client-jvm@0.9.0", "has no licence", "lists nothing")
 
     def test_a_dependency_on_a_snapshot(self):
         file = self.path("talos-kmp-client-jvm", ".pom")
