@@ -624,6 +624,7 @@ What 1.0 needs is in [docs/ROADMAP.md](docs/ROADMAP.md). Which Talos versions ea
 ## Contributing
 
 [CONTRIBUTING.md](CONTRIBUTING.md) says how to build and test the library, how to send a change and which rules it follows.
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) shows on one page how it is put together.
 
 ## Security
 

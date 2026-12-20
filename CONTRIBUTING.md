@@ -13,25 +13,30 @@ vulnerability privately, see [SECURITY.md](SECURITY.md).
    and the roadmap), and it is better to know before the work is done.
 2. Fork the repository and make a branch from `main`. One subject per pull request.
 3. Write the test first. A bug fix starts with a test that fails without it.
-4. Run `./gradlew build`. It must pass; CI runs the same.
+4. Run `./gradlew build detektCheck`. It must pass; CI runs the same.
 5. A change of the public API needs more, see "The public API". A change that a user of the library notices gets a line in
    `docs/releases/unreleased.md`, and the README and the KDoc say the same as the code.
 6. Keep commits small and coherent, with a plain message in the imperative ("Refuse a connect timeout that is not below
    the call timeout") and the reason in its body when the change does not show it.
 7. Open the pull request against `main` and say what you ran, and what you did not.
 
-What you send is under the Apache License 2.0 like the rest, as section 5 of the [license](LICENSE) says.
+What you send is under the Apache License 2.0 like the rest, as section 5 of the [license](LICENSE) says. The
+[code of conduct](CODE_OF_CONDUCT.md) holds for everybody here.
 
 ## Building and testing
 
-You need Linux on x86-64, JDK 27 (the version CI uses) and `python3`. The Gradle wrapper fetches the rest, the Kotlin/Native
-compiler for the iOS targets included. Other systems are not set up: the sums of the dependency verification have the
-Linux compiler only.
+You need Linux on x86-64, JDK 27 and `python3`. `mise.toml` names the JDK and the tools CI uses: with
+[mise](https://mise.jdx.dev), `mise trust && mise install` gets them, and `mise exec -- prek install` lets the checks of
+`.pre-commit-config.yaml` (whitespace, secrets, ktlint, the workflows, fleetlint) run on each commit, in a few seconds. The
+Gradle wrapper fetches the rest, the Kotlin/Native compiler for the iOS targets included. Other systems are not set up: the
+sums of the dependency verification have the Linux compiler only.
 
 ```
 ./gradlew build                      # JVM tests, iOS klib compilation, checkKotlinAbi, ktlintCheck and the checks below
 ./gradlew :talos-kmp-client:jvmTest  # the tests of the client alone
 ./gradlew ktlintFormat               # fixes what ktlint can fix
+./gradlew detektCheck                # looks for faults, with the rules of config/detekt.yml; not part of build
+./gradlew koverHtmlReport            # which lines the tests run, per module in build/reports/kover/; koverVerify holds the bounds
 ./gradlew updateKotlinAbi            # after a deliberate change of the public API, see "The public API"
 ./gradlew :consumer-check:test       # compiles a write without talos-kmp-writes and without the opt-in: both must fail;
                                      # the README's Kotlin examples and PublicApi.kt, which must compile
@@ -39,10 +44,11 @@ Linux compiler only.
 ./gradlew checkCompatibilityDoc      # docs/COMPATIBILITY.md shows compatibility/versions.json
 ./gradlew checkCompatibilityMatrix testCompatibilityScripts   # the generated matrix, and the scripts' own tests
 ./gradlew testPublicationScript      # the tests of publication/bundle.py, see "Releasing"
+./gradlew writeSbom checkLicenses checkUnusedDependencies     # what the modules bring to their users, see "Dependencies"
 ```
 
-`build` runs all of these but the two that write files. Once the dependencies are there, no test of
-`build` needs the internet, a cluster or a key of yours.
+`build` runs all of these but detekt, the two that write files and the report for reading. Once the dependencies are there, no
+test of `build` needs the internet, a cluster or a key of yours.
 
 The client is tested against `FakeApid` (`talos-kmp-client/src/apidTestSupport`, shared with the tests of
 `talos-kmp-testing`, not published): a real HTTP/2 TLS server with an Ed25519 CA, as Talos up to 1.14 makes it, or an ECDSA
@@ -77,12 +83,13 @@ there, with a reason. Never loosen a guard to make a test pass.
 
 Every dependency is checked against the sums in `gradle/verification-metadata.xml`. After a change of a version in
 `gradle/libs.versions.toml`, of a plugin or of Kotlin, write the sums again on Linux with empty caches, and review the
-diff before you commit it. A warm Gradle home skips some files that a fresh CI runner downloads and verifies.
+diff before you commit it. A warm Gradle home skips some files that a fresh CI runner downloads and verifies, and a task that
+is up to date reads none: hence `clean`.
 
 ```
 tmp=$(mktemp -d)
 GRADLE_USER_HOME=$tmp/gradle KONAN_DATA_DIR=$tmp/konan ./gradlew --no-daemon \
-  --write-verification-metadata sha256 help build compileTestKotlinIosSimulatorArm64 compileTestKotlinIosArm64
+  --write-verification-metadata sha256 help clean build detektCheck compileTestKotlinIosSimulatorArm64 compileTestKotlinIosArm64
 rm -rf "$tmp"
 ```
 
@@ -93,6 +100,23 @@ over what it adds to the copy in `build/publication/consumer/gradle/`, except th
 The command adds entries and keeps the old ones. To drop entries that are no longer used, empty `<components>` first (keep
 `<configuration>`), then run it. When a build fails the verification, Gradle writes what it found to
 `build/reports/dependency-verification/`. Never add an entry without knowing why the file changed.
+
+Renovate proposes updates (`renovate.json`): a version that is a week old, a security fix at once, and nothing is merged by
+itself. It may not write the sums; then its pull request fails until you have written them as above.
+
+`gradle/shipped-dependencies.gradle.kts` reads what the published modules bring to their users. A library under a licence that
+is not in its list fails the build, and so does one that the code does not use. `writeSbom` lists them in
+`<module>/build/sbom/`. The workflow "Vulnerabilities" looks them up, and what the build itself uses, on pull requests and each
+week. The same by hand:
+
+```
+./gradlew writeSbom
+mise exec -- osv-scanner scan source --offline-vulnerabilities --download-offline-databases --no-resolve \
+  --lockfile talos-kmp-client/build/sbom/talos-kmp-client.cdx.json
+```
+
+A finding in what the library brings is fixed or decided before the next release. One in the build's own tools may be accepted for a
+time in `gradle/osv-scanner.toml`, with a reason and a date.
 
 After an update of OkHttp look at the names of its threads again, see "Network and TLS".
 
@@ -115,11 +139,12 @@ on pushes to `main` that change the library, and by hand. Not on pull requests.
 ### Workflows
 
 Actions are pinned by commit, with the version in a comment, the same pins in every workflow. A job gets `contents: read`
-and no secret. Run `actionlint` and `zizmor` on a workflow you change.
+and no secret; only CodeQL may write its results. `actionlint` and `zizmor` check them, in the hook and in CI.
 
 ## Modules
 
-The README lists the [modules](README.md#modules) and what is in each. What a change has to respect:
+The README lists the [modules](README.md#modules) and what is in each; [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) shows how
+they fit together, and [docs/decisions/](docs/decisions/) says why. What a change has to respect:
 
 - `talos-kmp-config`, `-writes`, `-client` and `-testing` are in explicit API mode. Every public declaration is deliberate
   and documented.
@@ -276,10 +301,10 @@ From 1.0.0 on the JVM artifacts also go to Maven Central, as an archive uploaded
 [portal](https://central.sonatype.com). Central's rules are [here](https://central.sonatype.org/publish/requirements/).
 
 `python3 publication/bundle.py --throwaway-key` rehearses the archive with a key it makes and deletes; CI does so on every
-run. It checks the list of the artifacts, the POMs, the checksums, the signatures and that nothing names iOS. Then
-`publication/consumer`, a build of its own, takes the artifacts by their coordinates, with Gradle's metadata and with the POMs
-alone, compiles `PublicApi.kt`, makes a call, and asks for each artifact at a higher version, which has to raise all of them.
-It uploads nothing.
+run. It checks the list of the artifacts, the POMs, the SBOM beside each JVM artifact, the checksums, the signatures and that
+nothing names iOS. Then `publication/consumer`, a build of its own, takes the artifacts by their coordinates, with Gradle's
+metadata and with the POMs alone, compiles `PublicApi.kt`, makes a call, and asks for each artifact at a higher version, which
+has to raise all of them. It uploads nothing.
 
 A single missing constraint does not fail that last check, because the others still raise the module by another way. What finds it
 is `module_problems` in `bundle.py`, which wants every constraint in each library variant of the metadata.
@@ -320,7 +345,7 @@ next version. Until "Publish" is pressed an upload can be dropped. A tag whose v
 
 ## Style
 
-- ktlint checks the code, with the rules in `.editorconfig`: lines of at most 140 characters, trailing commas allowed.
+- ktlint checks the layout of the code, with the rules in `.editorconfig`: lines of at most 140 characters, trailing commas allowed.
 - Answers are decoded, sorted and converted on `Dispatchers.Default` (`GrpcTalosClient.offCaller`), never on the caller's
   dispatcher (`CallerThreadTest`).
 - Never swallow a `CancellationException`; `TalosException` refuses one as its cause.
