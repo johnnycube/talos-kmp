@@ -10,6 +10,7 @@ on:
   pull_request:
   schedule:
     - cron: '43 5 * * 3'
+  workflow_dispatch:
 
 permissions:
   contents: read

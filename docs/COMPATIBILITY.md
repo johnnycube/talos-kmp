@@ -98,7 +98,8 @@ own version unless told otherwise, and `talosctl` on that machine is v1.14.7; th
 the Android emulator against "a Talos v1.14.7 node"; the protocol files are vendored from v1.14.7. The test matrix
 replaces this with a recorded version per run.
 
-3. 0.2.0 on 1.12, 1.13 and 1.14: run 47893352104 of `compatibility.yml` on GitHub, attempt 1, on 7 December 2026,
+3. 0.2.0 on 1.12, 1.13 and 1.14: run 47893352104 of `compatibility.yml` on GitHub, attempt 1, on 7 December 2026. The run was in
+   an earlier, private copy of this repository and cannot be opened; the result files below are what is left of it. It ran
    for commit 12194ea, the parent of the release commit of 0.2.0. The release commit changes the version number and
    the documentation and adds the result files; it changes no code. All 13 tests of `LiveTalosTest` passed on each
    minor, with an `os:reader` talosconfig; the nodes reported v1.12.12, v1.13.13 and v1.14.7 through `Version`. The

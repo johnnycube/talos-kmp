@@ -17,11 +17,15 @@ dependencies {
 }
 ```
 
-From 1.0.0 on the artifacts go to Maven Central, some time after the
-tag. As long as a version is not there, the line needs the included build that "Status" describes: a checkout of the tag beside
-your project, and one line in its `settings.gradle.kts`. A project needs
-Kotlin 2.2.10 or newer and Java 17, an Android app a `minSdk` of 30 and what "Android" below says. Every call is a suspend
-function, so the example stands in a coroutine, off the UI thread because `fromContext` blocks for a moment:
+From 1.0.0 on the artifacts go to Maven Central, some time after the tag. As long as a version is not there, the line needs the
+included build that "Status" describes: a checkout of the tag beside your project, and one line in its `settings.gradle.kts`.
+Your own Gradle, on your JDK, then compiles the library too. That was tried only with Gradle 9.9.3 and JDK 27 on Linux x86-64,
+in a project with Kotlin 2.5.0; other versions and systems may work or not. A project on Kotlin 2.2 with an included build was
+never tried: the minimum below is that of the published artifacts.
+
+With the published artifacts, a project needs Kotlin 2.2.10 or newer and Java 17, an Android app a `minSdk` of 30 and what
+"Android" below says. Every call is a suspend function, so the example stands in a coroutine, off the UI thread because
+`fromContext` blocks for a moment:
 
 ```kotlin
 val context = Talosconfig.parse(File("talosconfig").readText()).context()
@@ -636,6 +640,9 @@ Report vulnerabilities privately, see [SECURITY.md](SECURITY.md).
 
 Copyright 2026 Johannes Küber. Apache License 2.0, see [LICENSE](LICENSE) and [NOTICE](NOTICE). The vendored Talos protocol definitions are MPL-2.0, see
 `talos-kmp-protocol/src/commonMain/proto/`.
+
+talos-kmp is provided as is, without warranty. It is developed with the best intentions and with security in mind, but no
+guarantees are given.
 
 ## Trademarks
 

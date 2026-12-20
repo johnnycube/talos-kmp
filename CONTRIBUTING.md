@@ -307,7 +307,8 @@ on the JVM artifacts also go to Maven Central. That is a part of its own, made f
 
 1. Set the version in `build.gradle.kts`.
 2. Run the live test on each supported Talos minor and commit the results, see `docs/COMPATIBILITY.md`, "The matrix is
-   generated". Finish the notes, and what the README ("Status"), `SECURITY.md` and the roadmap say of the version.
+   generated". Finish the notes, and what `SECURITY.md`, the roadmap and the README say of the version. In the README that is
+   "Status" and the three coordinates a reader copies: `grep -n 'io.github.johnnycube:talos-kmp-' README.md`.
 3. For an x.y.0 from 1.0.0 on take the baseline, as the last change: `python3 compatibility/api_baseline.py take 1.0.0`.
    Run `./gradlew build detektCheck` and commit. From 1.0.0 on also rehearse the archive for Maven Central on that commit, with
    `python3 publication/bundle.py --throwaway-key`: what does not pack can no longer be changed under the tag. Push, and
