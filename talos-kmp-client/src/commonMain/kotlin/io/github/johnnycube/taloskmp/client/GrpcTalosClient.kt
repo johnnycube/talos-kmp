@@ -792,13 +792,14 @@ internal class GrpcTalosClient(
                 )
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: GrpcException) {
+            } catch (expected: GrpcException) {
+                // A status is an answer: its name and its text go into the failure, so nothing is lost with the exception.
                 preferred = index
-                val failure = e.toTalosException(endpoint)
-                if (e.grpcStatus !in REFUSAL_STATUSES) {
+                val failure = expected.toTalosException(endpoint)
+                if (expected.grpcStatus !in REFUSAL_STATUSES) {
                     throw TalosException.UnknownOutcome(
-                        e.grpcStatus.name,
-                        "${e.grpcStatus.name} does not say whether $node acted on the write: ${failure.message}",
+                        expected.grpcStatus.name,
+                        "${expected.grpcStatus.name} does not say whether $node acted on the write: ${failure.message}",
                         failure,
                     )
                 }

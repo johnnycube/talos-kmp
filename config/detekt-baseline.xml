@@ -7,7 +7,6 @@
     <ID>SuspendFunSwallowedCancellation:GrpcTalosClient.kt:GrpcTalosClient$catch (e: CancellationException) { // The collector left. A cancellation that is not ours is the call's: it must not look like the end. currentCoroutineContext().ensureActive() if (closed.isCompleted) clientClosed(unreachable) else TalosException.Unavailable("the stream from $endpoint was cancelled") }</ID>
     <ID>SuspendFunSwallowedCancellation:GrpcTalosClient.kt:GrpcTalosClient$catch (e: CancellationException) { if (!currentCoroutineContext().isActive) { // The collector left. if (taken) streamPlaces.release() throw e } if (taken) return null return when { closed.isCompleted -> clientClosed() else -> TalosException.DeadlineExceeded("no log stream became free within $wait: $maxLogStreams are running") } }</ID>
     <ID>SwallowedException:GrpcTalosClient.kt:GrpcTalosClient$e: CancellationException</ID>
-    <ID>SwallowedException:GrpcTalosClient.kt:GrpcTalosClient$e: GrpcException</ID>
     <ID>SwallowedException:GrpcTalosClient.kt:GrpcTalosClient$e: TalosException</ID>
     <ID>SwallowedException:GrpcTalosClient.kt:GrpcTalosClient$e: TalosException.NotFound</ID>
     <ID>SwallowedException:GrpcTalosClient.kt:GrpcTalosClient$e: TalosException.PermissionDenied</ID>
