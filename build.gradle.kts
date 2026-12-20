@@ -21,7 +21,7 @@ plugins {
 
 allprojects {
     group = "io.github.johnnycube"
-    version = "0.8.0"
+    version = "1.0.0"
 }
 
 // What the published modules bring along: the SBOMs, the licences, and no dependency that nothing uses.

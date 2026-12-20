@@ -171,7 +171,7 @@ The rules a user can rely on are in the README, ["What 1.x will keep"](README.md
   `build/public-api/`.
 - `consumer-check`'s `PublicApi.kt` uses every public declaration with named arguments, and `PositionalCallsTest` calls by
   position what has neighbouring parameters of one type. Add new declarations there; `PublicApiTest` finds one that either
-  misses. From 1.0 on a line of them is never changed or removed. The opt-in to the writes stands on a class or a function
+  misses. A line of them is never changed or removed. The opt-in to the writes stands on a class or a function
   there, never on the file.
 - `checkApiBaseline` holds the dumps of the four modules the promise covers to those of the last releases, in
   `compatibility/api-baseline/<version>/`; `updateKotlinAbi` does not touch them. The header of
@@ -179,10 +179,9 @@ The rules a user can rely on are in the README, ["What 1.x will keep"](README.md
   the common code and with no promise for iOS: only they show the result of a suspend function, type arguments, nullability
   and which parameter has a default. For what only the JVM has (`TalosClients`, `TalosIdentity`) nothing shows those but
   `PublicApi.kt`, and no dump shows the value of a default or a constant, or the name of a parameter.
-- The baseline of a release is what it ships. Before 1.0 a deliberate break is let through by setting the version that will
-  have it and `python3 compatibility/api_baseline.py take 0.9.0`. From 1.0.0 on an x.y.0 without a baseline may still grow,
-  and the baseline is the last step before the full build of the tag; with it the dumps have to equal it, in a patch too.
-  So after a release the first growth sets the next minor version in `build.gradle.kts`.
+- The baseline of a release is what it ships, and none is written again: a break needs a new major version. An x.y.0 without a
+  baseline may still grow, and the baseline is the last step before the full build of the tag; with it the dumps have to equal
+  it, in a patch too. So after a release the first growth sets the next minor version in `build.gradle.kts`.
 - The main code compiles against the class library of Java 17 (`-Xjdk-release`, in the root `build.gradle.kts`), because the
   README promises Java 17 and Android API level 30. Nothing here runs on either: an app that uses the library does.
 - The published modules are compiled for Kotlin 2.3 (language, API and standard library), by the build's newer compiler.

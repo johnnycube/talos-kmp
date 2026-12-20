@@ -13,7 +13,7 @@ talos-kmp is an unofficial library. It is not affiliated with or endorsed by Sid
 ```kotlin
 // build.gradle.kts
 dependencies {
-    implementation("io.github.johnnycube:talos-kmp-client:0.8.0")
+    implementation("io.github.johnnycube:talos-kmp-client:1.0.0")
 }
 ```
 
@@ -172,7 +172,7 @@ The KDoc of `TalosClient` has the details.
 ```kotlin
 // build.gradle.kts of the one module that writes
 dependencies {
-    implementation("io.github.johnnycube:talos-kmp-writes:0.8.0")
+    implementation("io.github.johnnycube:talos-kmp-writes:1.0.0")
 }
 kotlin { compilerOptions { optIn.add("io.github.johnnycube.taloskmp.writes.TalosWriteApi") } }
 ```
@@ -302,7 +302,7 @@ What a virtual machine did after each call, with times: `docs/COMPATIBILITY.md`,
 
 ## Testing your code
 
-`talos-kmp-testing`, on a test classpath only (`testImplementation("io.github.johnnycube:talos-kmp-testing:0.8.0")`), has
+`talos-kmp-testing`, on a test classpath only (`testImplementation("io.github.johnnycube:talos-kmp-testing:1.0.0")`), has
 `FakeTalosClient`: a `TalosClient` without a network. Override the reads
 a test needs; every other one throws with its name. No opt-in is needed, and a fake written today still compiles when
 `TalosClient` gets a member, unless it has a member of that name and those parameters already: Kotlin then asks for an
@@ -325,10 +325,10 @@ promise (rule 6).
 
 ## What 1.x will keep
 
-The rules the API follows from 1.0 on. Until then any 0.x release may still change it. Two things hold it. For compiled
+The rules the API follows since 1.0.0. Two things hold it. For compiled
 code, the ABI dumps of every x.y.0 release stay in `compatibility/api-baseline/`, and the build fails when today's API lacks
 something of them. For source code, `consumer-check`'s `PublicApi.kt` uses every public declaration with named arguments, and
-`PositionalCallsTest.kt` holds the order of the parameters. All of them are only added to after 1.0.
+`PositionalCallsTest.kt` holds the order of the parameters. All of them are only added to.
 
 1. No public class is a data class. A new property comes last in the constructor and has a default; the old constructor
    stays for compiled code, hidden and with the defaults it had. Do not rely on the text of `toString`. The default of a
@@ -523,67 +523,21 @@ close and is then closed outright. On Android this is not checked here: check it
 
 ## Status
 
-Version 0.8.0 (tag `v0.8.0`), not in a Maven repository: consume it as an included build. Its API is the one
-meant for 1.0, but until then any 0.x release may still change it; `api/` in each module records it. Tested
-against Talos 1.12 to 1.14, see [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md); the run of 0.8.0 was made on a development
-machine, not on GitHub. To use it, check out the tag next to your project and add `includeBuild("../talos-kmp")` to your
-`settings.gradle.kts`.
+Version 1.0.0 (tag `v1.0.0`), the first with a promise for its API, see "What 1.x will keep"; `api/` in each module records it.
+The notes are in [docs/releases/v1.0.0.md](docs/releases/v1.0.0.md), those of the 0.x releases beside them. Tested against Talos
+1.12 to 1.14, see [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md); 1.0.0 was tested on a development machine, and run 50761500808 of
+`compatibility.yml` on GitHub passed on each minor for commit b5c6854, on 21 December 2026, before the tag.
 
-0.8.0, notes in [docs/releases/v0.8.0.md](docs/releases/v0.8.0.md) with a table of what a user changes, the API unchanged:
+1.0.0 goes to Maven Central from this tag, some time after it. Until it is there, use it as an included build: check out the tag
+next to your project,
 
-- `TalosEndpoint` refuses a text that can be no host, and one that would be dialled as another host than it names: `a..b`, `10.1`,
-  `xn--127-.0.0.1`.
+```
+git clone --branch v1.0.0 https://github.com/johnnycube/talos-kmp
+```
 
-0.7.0 has what the reviews before 1.0 found: [docs/releases/v0.7.0.md](docs/releases/v0.7.0.md) has a table of what a user
-changes.
-
-- `TlsVersionUnsupported` names its endpoint, and an endpoint's host and port are checked strictly.
-- What a node may send has a bound, an answer that cannot be decoded is `Protocol`, and 64 reads run at a time.
-- All artifacts are raised together, and the README has the rules for R8.
-
-0.6.0, notes in [docs/releases/v0.6.0.md](docs/releases/v0.6.0.md), the API unchanged:
-
-- The modules are compiled for Kotlin 2.3, so that a project with Kotlin 2.2 can use them.
-- The build holds the API to the dumps of the last release, and can make the archive for Maven Central. Nothing is
-  published there yet.
-
-0.5.0 breaks callers of 0.4: [docs/releases/v0.5.0.md](docs/releases/v0.5.0.md) has a migration table with every change.
-
-- The settings of a client stand in a block, Wire's types are gone from the API, the models are plain classes, and
-  `writer` has no default check. `upgrade` is gone until after 1.0.
-- `TalosException.ClientClosed`, labels and annotations of a resource, and a key as bytes the caller may overwrite.
-- Two artifacts are new by name: `talos-kmp-testing` with `FakeTalosClient`, and `talos-kmp-protocol`, which was
-  `talos-kmp-api` and is not for use in your code.
-
-0.4.2, notes in [docs/releases/v0.4.2.md](docs/releases/v0.4.2.md), the API unchanged:
-
-- The mount filesystems `nfs` and `tmpfs` of Talos 1.15 have their names in `Mount.filesystem`; before, "8" and "9".
-- The P-384 keys of clusters made with Talos 1.15 are covered by tests; the library needed no change for them. 1.15 has
-  prereleases only and is not supported yet.
-
-0.4.1, notes in [docs/releases/v0.4.1.md](docs/releases/v0.4.1.md), the API unchanged:
-
-- A TLS version alert after the request was written is no longer reported as `TlsVersionUnsupported` (which says that
-  nothing was sent): a write ends with `UnknownOutcome` and moves on to no other endpoint, a read with `Unavailable`.
-- The compatibility matrix is generated from committed result files and checked by `./gradlew check`.
-
-0.4.0 (Omni contexts and proxy endpoints), notes in [docs/releases/v0.4.0.md](docs/releases/v0.4.0.md):
-
-- `TalosContext.signIn` (`TalosSignIn`: `NONE`, `SIDERO_V1`, `BASIC`, `OTHER`) and `TalosContext.cluster`, read from
-  a context's `auth` keys and `cluster`; no identity, user name or password is kept or shown.
-- An endpoint written as `https://host` is dialled at 443, as `talosctl` dials it; before, at 50000.
-  `https://host:port` and every endpoint without the scheme are dialled as before. `TalosEndpoint.writtenAsUrl` says
-  that an endpoint was written as a URL.
-- `TalosException.ServerNameMismatch` (`endpoint`, `certificateNames`), a kind of `Unavailable`, for a certificate
-  that does not name the endpoint. Its message is the library's and names the certificate's names; before, it was
-  OkHttp's text in a plain `Unavailable`.
-- The system proxy (HTTP or SOCKS), followed before as OkHttp's default, is said in the KDoc of
-  `TalosClients.create` and tested.
-- `docs/COMPATIBILITY.md` records what `talosctl` does: the role of `MachineService/Kubeconfig` (`os:admin`), the
-  `auth` fields, and how a URL endpoint is dialled.
-
-The notes of the releases before: [0.3.1](docs/releases/v0.3.1.md), [0.3.0](docs/releases/v0.3.0.md) (the writes and the
-resources) and [0.2.0](docs/releases/v0.2.0.md) (the log streams).
+and add `includeBuild("../talos-kmp")` to your `settings.gradle.kts`. Gradle then puts the checkout in the place of
+`io.github.johnnycube:talos-kmp-client`, and the dependency line stays the same later. It was tried only with
+Gradle 9.9.4, JDK 27 and Kotlin 2.5.0 in the project, on Linux x86-64, see "Getting started".
 
 Tested:
 
@@ -612,7 +566,7 @@ Tested:
   nothing in the log, when `TALOS_KMP_IT_TALOSCONFIG` names a talosconfig; reported as skipped otherwise, so the
   build skips it. The workflow `compatibility.yml` runs it against a docker cluster of each of the three newest Talos
   minors, weekly and on changes to `main`; `docs/COMPATIBILITY.md` says where to see the latest result. For 0.2.0
-  (on GitHub) and for 0.4.1, 0.4.2, 0.5.0, 0.6.0, 0.7.0 and 0.8.0 (on a development machine) every test passed on
+  (on GitHub) and for 0.4.1, 0.4.2, 0.5.0, 0.6.0, 0.7.0, 0.8.0 and 1.0.0 (on a development machine) every test passed on
   Talos 1.12, 1.13 and 1.14; the result files are in `docs/compatibility/<version>/`. With the code of 0.5.0 it also
   passed on v1.15.0-rc.0, a prerelease: a preview of 1.15, which is not supported yet (`docs/COMPATIBILITY.md`, note 11).
 - iOS: compiled only, and not published in 1.0. There is no iOS transport yet (Wire's gRPC client has no HTTP/2 engine
@@ -624,7 +578,7 @@ event stream, watching resources (`talosctl get
 --watch`), resource aliases and default namespaces, the logs of Kubernetes containers and listing them, `nodes`
 fan-out in one call.
 
-What 1.0 needs is in [docs/ROADMAP.md](docs/ROADMAP.md). Which Talos versions each release was tested against is in
+What may come next is in [docs/ROADMAP.md](docs/ROADMAP.md). Which Talos versions each release was tested against is in
 [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md).
 
 ## Contributing

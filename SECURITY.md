@@ -23,7 +23,7 @@ prefer otherwise.
 
 ## Supported versions
 
-Only the latest release receives security fixes. The library is at 0.x: there are no long-term support branches.
+Only the latest release receives security fixes. There are no long-term support branches.
 
 ## Releases
 
