@@ -16,6 +16,10 @@
   `0x7f.1`, which the system's resolver can read as another address than is written, and `10.0.0.256`. `talosctl` reaches nothing
   under the decimal ones either.
 
+## Compatibility
+
+- The live tests of 1.13 run on Talos v1.13.14, before on v1.13.13. 1.12 and 1.14 stay at v1.12.12 and v1.14.8, the newest of each.
+
 ## Migration
 
 | Was | Now |

@@ -8,9 +8,9 @@
     },
     {
       "minor": "1.13",
-      "version": "v1.13.13",
-      "talosctlSha256": "05221b13cfa84eb6da3c5438cdb50910ab7dd578250fc0e22f6fef20fdf462b2",
-      "image": "ghcr.io/siderolabs/talos:v1.13.13@sha256:a05153bc124aaafe086b7e8ef41d5dfaa0e70067ac75d824c456dcb417a2b9ff"
+      "version": "v1.13.14",
+      "talosctlSha256": "8efdba6ff7b39194dc146fed75fd14f0caa7699a150649b64986082f63ce9972",
+      "image": "ghcr.io/siderolabs/talos:v1.13.14@sha256:327f375318c02f912cbe69dcd94653ad1c6800d2089fb9fa0a93607d3ed1c2bd"
     },
     {
       "minor": "1.14",

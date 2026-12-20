@@ -1,6 +1,6 @@
 # Compatibility
 
-Which talos-kmp version can talk to which Talos version. As of 18 December 2026.
+Which talos-kmp version can talk to which Talos version. As of 20 December 2026.
 
 A cell of the matrix has one of four states:
 
@@ -348,13 +348,16 @@ columns of the matrix.
 | Talos | talosctl | SHA-256 of `talosctl-linux-amd64` | Talos image |
 | --- | --- | --- | --- |
 | 1.12 | `v1.12.12` | `3a3ad9fe02df94f8bcfe85a9d982991fbf510a2167fb0e5d1b2c149d6541090e` | `ghcr.io/siderolabs/talos:v1.12.12@sha256:0481b3ceed8a1096a8339f8132eef447b048ee154cd93c041d1e8d7d6889e439` |
-| 1.13 | `v1.13.13` | `05221b13cfa84eb6da3c5438cdb50910ab7dd578250fc0e22f6fef20fdf462b2` | `ghcr.io/siderolabs/talos:v1.13.13@sha256:a05153bc124aaafe086b7e8ef41d5dfaa0e70067ac75d824c456dcb417a2b9ff` |
+| 1.13 | `v1.13.14` | `8efdba6ff7b39194dc146fed75fd14f0caa7699a150649b64986082f63ce9972` | `ghcr.io/siderolabs/talos:v1.13.14@sha256:327f375318c02f912cbe69dcd94653ad1c6800d2089fb9fa0a93607d3ed1c2bd` |
 | 1.14 | `v1.14.8` | `cb13f4841d9c41763bf5e95a8a069bfac5d5e914bb99d4d0f3d53ce3b63a7ece` | `ghcr.io/siderolabs/talos:v1.14.8@sha256:3d5d3cc018e576651eeaa7e8175bce485baa96d522d17676510d3ec17b8d87b5` |
 
 | Preview, not supported | talosctl | SHA-256 of `talosctl-linux-amd64` | Talos image |
 | --- | --- | --- | --- |
 | 1.15 | `v1.15.0-rc.0` | `efa65cd6be20d8ad0a406285d07163cb182ecf0af333c91e1740cc1dd555d736` | `ghcr.io/siderolabs/talos:v1.15.0-rc.0@sha256:363cebb4e49176dfaf8b1c5fc8d7ddf4fef7720910f3859471432851862ae2af` |
 <!-- compatibility/versions.json: end -->
+
+The table has today's pins. Where a note above speaks of it, it means the pins of that day: 1.13 was v1.13.13 until 20 December
+2026, and 1.14 was v1.14.7 in the runs that name it.
 
 Each minor uses the `talosctl` of its own release: it writes the machine configuration for that Talos version and
 picks the Kubernetes version that release supports, and `talosctl cluster create docker` has no flag for an older
