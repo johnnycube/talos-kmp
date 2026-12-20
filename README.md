@@ -19,7 +19,7 @@ dependencies {
 
 From 1.0.0 on the artifacts go to Maven Central, some time after the tag. As long as a version is not there, the line needs the
 included build that "Status" describes: a checkout of the tag beside your project, and one line in its `settings.gradle.kts`.
-Your own Gradle, on your JDK, then compiles the library too. That was tried only with Gradle 9.9.3 and JDK 27 on Linux x86-64,
+Your own Gradle, on your JDK, then compiles the library too. That was tried only with Gradle 9.9.4 and JDK 27 on Linux x86-64,
 in a project with Kotlin 2.5.0; other versions and systems may work or not. A project on Kotlin 2.2 with an included build was
 never tried: the minimum below is that of the published artifacts.
 
