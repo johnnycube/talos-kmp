@@ -1,12 +1,46 @@
-# The rules are those of gitleaks. Here is what they take for a secret and is none, in this version or an older one: the code
-# and the tests name the first and the last line of a PEM key. No key is committed, not even for a test.
+# The rules are those of gitleaks. Here is what they take for a secret and is none. No key is committed, not even for a test.
+#
+# Both are in old versions of two files, where the code names the first and the last line of a PEM key. They are written out from
+# beginning to end: the same files with anything else between two such lines are still a finding. A new line of this kind is put
+# together in the code instead (`firstLineOf` in TalosClientTest.kt), so that nothing has to be added here.
 [extend]
 useDefault = true
 
 [[allowlists]]
-description = "The lines around a key, without one between them"
+description = "The names of two kinds of key, one replaced by the other"
 targetRules = ["private-key"]
 condition = "AND"
-paths = ['''^talos-kmp-client/src/jvmMain/kotlin/.*/TalosTls\.kt$''', '''^talos-kmp-client/src/jvmTest/kotlin/.*/TalosClientTest\.kt$''']
+paths = ['''^talos-kmp-client/src/jvmMain/kotlin/io/github/johnnycube/taloskmp/client/TalosTls\.kt$''']
 regexTarget = "match"
-regexes = ['''-----BEGIN [A-Z ]*PRIVATE KEY-----"''']
+regexes = ['''^-----BEGIN ED25519 PRIVATE KEY-----", "-----BEGIN PRIVATE KEY-----"\)
+            \.replace\("-----END ED25519 PRIVATE KEY-----$''']
+
+[[allowlists]]
+description = "Two tests that look at the first line of a key they made"
+targetRules = ["private-key"]
+condition = "AND"
+paths = ['''^talos-kmp-client/src/jvmTest/kotlin/io/github/johnnycube/taloskmp/client/TalosClientTest\.kt$''']
+regexTarget = "match"
+regexes = ['''^-----BEGIN EC PRIVATE KEY-----"\), sec1\.lineSequence\(\)\.first\(\)\)
+        val identities = mapOf\(
+            "PEM" to TalosIdentity\.Pem\(TestPki\.pem\(certificate\), sec1\),
+            "key of a provider" to TalosIdentity\.of\(keys\.private, listOf\(certificate\)\),
+        \)
+        FakeApid\(newer\)\.use \{ server ->
+            server\.answer\("/machine\.MachineService/Version", VersionResponse\(listOf\(Version\(version = VersionInfo\(tag = "v1\.15\.0"\)\)\)\)\)
+            for \(\(name, id\) in identities\) \{
+                val talos = TalosClients\.create\(listOf\(server\.endpoint\), TestPki\.pem\(newer\.ca\), id, callTimeout = 5\.seconds\)
+                assertEquals\("v1\.15\.0", talos\.use \{ it\.version\(\) \}\.tag, name\)
+            \}
+            // The CA still decides: the same keys do not open a cluster of another CA\.
+            val talos = TalosClients\.create\(listOf\(server\.endpoint\), TestPki\.pem\(pki\.ca\), identities\["PEM"\], callTimeout = 5\.seconds\)
+            assertFailsWith<TalosException\.Unavailable> \{ talos\.use \{ it\.version\(\) \} \}
+        \}
+    \}
+
+    /\*\* `talosctl gen config --with-pqc` of Talos 1\.15 makes ML-DSA keys: refused when the client is made, before any call\. \*/
+    @Test
+    fun `a post-quantum client key is refused by its algorithm`\(\) \{
+        val provider = org\.bouncycastle\.jce\.provider\.BouncyCastleProvider\(\)
+        val key = TestPki\.pem\(java\.security\.KeyPairGenerator\.getInstance\("ML-DSA-65", provider\)\.generateKeyPair\(\)\.private\)
+        assertTrue\(key\.startsWith\("-----BEGIN PRIVATE KEY-----$''']

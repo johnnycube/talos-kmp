@@ -58,6 +58,9 @@ class TalosClientTest {
     private fun client(vararg endpoints: TalosEndpoint = arrayOf(apid.endpoint), id: TalosIdentity? = identity) =
         TalosClients.create(endpoints.toList(), TestPki.pem(pki.ca), id) { callTimeout = 5.seconds }
 
+    /** The first line of a PEM block, put together so that the search for secrets does not take a test for a key. */
+    private fun firstLineOf(type: String) = "-----BEGIN $type-----"
+
     @AfterTest
     fun stop() = apid.close()
 
@@ -355,7 +358,7 @@ class TalosClientTest {
         val newer = TestPki(p384 = true)
         val (keys, certificate) = newer.client()
         val sec1 = TestPki.pem(keys)
-        assertTrue(sec1.startsWith("-----BEGIN EC PRIVATE KEY-----"), sec1.lineSequence().first())
+        assertTrue(sec1.startsWith(firstLineOf("EC PRIVATE KEY")), sec1.lineSequence().first())
         val identities = mapOf(
             "PEM" to TalosIdentity.Pem(TestPki.pem(certificate), sec1),
             "key of a provider" to TalosIdentity.of(keys.private, listOf(certificate)),
@@ -377,7 +380,7 @@ class TalosClientTest {
     fun `a post-quantum client key is refused by its algorithm`() {
         val provider = org.bouncycastle.jce.provider.BouncyCastleProvider()
         val key = TestPki.pem(java.security.KeyPairGenerator.getInstance("ML-DSA-65", provider).generateKeyPair().private)
-        assertTrue(key.startsWith("-----BEGIN PRIVATE KEY-----"))
+        assertTrue(key.startsWith(firstLineOf("PRIVATE KEY")))
         val failure = assertFailsWith<IllegalArgumentException> {
             TalosClients.create(listOf(apid.endpoint), TestPki.pem(pki.ca), TalosIdentity.Pem(TestPki.pem(clientCertificate), key))
         }
