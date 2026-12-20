@@ -18,7 +18,8 @@
 
 ## Compatibility
 
-- The live tests of 1.13 run on Talos v1.13.14, before on v1.13.13. 1.12 and 1.14 stay at v1.12.12 and v1.14.8, the newest of each.
+- The live tests of 1.13 run on Talos v1.13.14, before on v1.13.13. 1.12 and 1.14 stay at v1.12.12 and v1.14.8, the newest of each. All 21
+  tests passed on it with `os:reader`, `os:operator` and `os:admin`, on the development machine.
 
 ## Migration
 
