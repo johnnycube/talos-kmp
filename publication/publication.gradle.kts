@@ -1,11 +1,24 @@
-// What goes to Maven Central. The root build applies this only with -Ptaloskmp.publication, which publication/bundle.py sets,
-// so an ordinary build has no task that publishes. With the property the modules have no iOS target (see build.gradle.kts),
-// and so neither the publications nor their Gradle metadata name one: what is left of each module is
+import groovy.json.JsonSlurper
+import java.util.zip.ZipFile
+import javax.xml.parsers.DocumentBuilderFactory
+
+// What goes to Maven Central. The root build applies this only with -Ptaloskmp.publication, after it has set up the Gradle
+// plugin com.vanniktech.maven.publish (docs/decisions/0008-maven-central-by-workflow.md), so an ordinary build has no task that
+// publishes. With the property the modules have no iOS target (see build.gradle.kts), and so neither the publications nor their
+// Gradle metadata name one: what is left of each module is
 //
 //   talos-kmp-client        Gradle metadata that leads to the JVM artifact; what a build names
 //   talos-kmp-client-jvm    the JVM artifact; a Maven build, which does not read the metadata, names this one
 //
-// iOS can come later beside them without a change for anybody. bundle.py checks what comes out.
+// iOS can come later beside them without a change for anybody.
+//
+//   publishToMavenCentral                       uploads a deployment to the Central Portal; somebody presses Publish there
+//   publishAllPublicationsToRehearsalRepository the same files into build/publication/repository; uploads nothing
+//   checkPublication                            checks what the rehearsal made, see below
+//
+// Every publication is signed, with the key in the Gradle properties signingInMemoryKey and signingInMemoryKeyPassword. With
+// -Ptaloskmp.next the rehearsal is made once more, as the next minor version, into build/publication/next: publication/consumer
+// asks for one artifact at that version and checks that it raises the others.
 
 val descriptions = mapOf(
     "talos-kmp-config" to "Reads a talosconfig, for the Talos API client talos-kmp-client.",
@@ -16,16 +29,25 @@ val descriptions = mapOf(
     "talos-kmp-testing" to "A fake of the Talos API client talos-kmp-client, for tests.",
 )
 val repository = "github.com/johnnycube/talos-kmp"
+val ownGroup = "io.github.johnnycube"
 
-if (!providers.gradleProperty("signing.gnupg.keyName").isPresent) {
-    throw GradleException("A publication is signed. Make it with: python3 publication/bundle.py --key FINGERPRINT")
+if (!providers.gradleProperty("signingInMemoryKey").isPresent) {
+    throw GradleException(
+        "A publication is signed: set the Gradle property signingInMemoryKey, see \"The upload to Maven Central\" in CONTRIBUTING.md",
+    )
 }
+
+val released = version.toString()
+val next = Regex("""(\d+)\.(\d+)\..*""").matchEntire(released)!!.destructured.let { (major, minor) -> "$major.${minor.toInt() + 1}.0" }
+val asNext = providers.gradleProperty("taloskmp.next").isPresent
+if (asNext) allprojects { version = next }
+val rehearsal = layout.buildDirectory.dir(if (asNext) "publication/next" else "publication/repository")
+
+// The rehearsal starts empty, so that checkPublication sees what this run made and nothing older.
+val cleanRehearsal = tasks.register<Delete>("cleanRehearsal") { delete(rehearsal) }
 
 subprojects {
     plugins.withId("org.jetbrains.kotlin.multiplatform") {
-        apply(plugin = "maven-publish")
-        apply(plugin = "signing")
-
         // The sources jars are of this type, the parent of the one a build script calls Jar.
         tasks.withType<org.gradle.jvm.tasks.Jar>().configureEach {
             val texts = listOf(rootProject.file("LICENSE"), rootProject.file("NOTICE")) +
@@ -47,10 +69,13 @@ subprojects {
 
         val publishing = extensions.getByType<PublishingExtension>()
         publishing.repositories.maven {
-            name = "bundle"
-            url = uri(rootProject.layout.buildDirectory.dir("publication/repository"))
+            name = "rehearsal"
+            url = uri(rehearsal.get().asFile)
         }
-        publishing.publications.withType<MavenPublication>().all {
+        tasks.withType<PublishToMavenRepository>().configureEach {
+            if (name.endsWith("ToRehearsalRepository")) dependsOn(cleanRehearsal)
+        }
+        publishing.publications.withType<MavenPublication>().configureEach {
             val publication = this
             // Central asks for a documentation jar beside every jar. The KDoc is in the sources; a jar of its own for each
             // publication, because each is signed.
@@ -100,10 +125,198 @@ subprojects {
                 }
             }
         }
-        extensions.configure<SigningExtension> {
-            // With gpg itself, so that the key never leaves it.
-            useGpgCmd()
-            sign(publishing.publications)
-        }
     }
+}
+
+/**
+ * What the rehearsal published, checked as Central and a user see it. Central itself checks the POM fields, the signatures and
+ * the checksums once more when it validates the deployment; the rest is our own rule:
+ *
+ * - exactly the files of [expectedFiles], each with its signature and its four checksums;
+ * - no file, POM, Gradle metadata or jar names an iOS target (decision 0004);
+ * - the POM has what Central requires, the licences of the artifact, and talos-kmp-writes and the protocol types only in the
+ *   runtime scope: in compile scope a module that does not declare them could use them;
+ * - each library variant of the Gradle metadata has every other artifact of this version as a constraint, and its API names
+ *   neither the writes nor the protocol types;
+ * - the SBOM beside each JVM artifact is its own, and names a licence for everything;
+ * - the jars have the licences, a NOTICE that names the tag, and the JVM ones their classes and sources.
+ */
+abstract class CheckPublication : DefaultTask() {
+    @get:InputDirectory
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val repository: DirectoryProperty
+
+    @get:Input
+    abstract val version: Property<String>
+
+    @get:OutputFile
+    abstract val report: RegularFileProperty
+
+    @TaskAction
+    fun check() {
+        val root = repository.get().asFile
+        val version = version.get()
+        val found = root.walk().filter { it.isFile && !it.name.startsWith("maven-metadata.xml") && it.extension !in CHECKSUMS }
+            .map { it.relativeTo(root).invariantSeparatorsPath }.toSet()
+        val expected = expectedFiles(version)
+        val wanted = expected.flatMap { listOf(it, "$it.asc") }.toSet()
+        val problems = ((wanted - found).sorted().map { "$it: missing" } + (found - wanted).sorted().map { "$it: not ours" })
+            .toMutableList()
+        for (name in expected.filter { it in found }) {
+            val file = root.resolve(name)
+            val artifact = file.parentFile.parentFile.name
+            val here = CHECKSUMS.filter { checksum ->
+                val beside = file.resolveSibling("${file.name}.$checksum")
+                !beside.isFile || beside.readText().trim() != digest(file, checksum)
+            }.map { "the $it is missing or wrong" }.toMutableList()
+            if (file.extension == "jar") {
+                here += jarProblems(file, artifact, version)
+            } else {
+                val text = file.readText()
+                if (IOS.containsMatchIn(text)) here += "names an iOS target"
+                here += when {
+                    name.endsWith(".pom") -> pomProblems(text, artifact, version)
+                    name.endsWith(".module") -> moduleProblems(text, artifact, version)
+                    name.endsWith(SBOM) -> sbomProblems(text, artifact, version)
+                    else -> emptyList()
+                }
+            }
+            problems += here.map { "$name: $it" }
+        }
+        if (problems.isNotEmpty()) {
+            throw GradleException("The publication is not what it should be:\n" + problems.joinToString("\n") { "  $it" })
+        }
+        report.get().asFile.writeText("${expected.size} files with their signatures and checksums.\n")
+    }
+
+    private fun expectedFiles(version: String): List<String> = MODULES.flatMap { module ->
+        listOf(
+            module to listOf(".jar", "-sources.jar", "-javadoc.jar", ".module", ".pom", "-kotlin-tooling-metadata.json"),
+            "$module-jvm" to listOf(".jar", "-sources.jar", "-javadoc.jar", ".module", ".pom", SBOM),
+        ).flatMap { (artifact, ends) -> ends.map { "${GROUP.replace('.', '/')}/$artifact/$version/$artifact-$version$it" } }
+    }
+
+    private fun digest(file: File, checksum: String): String {
+        val algorithm = mapOf("md5" to "MD5", "sha1" to "SHA-1", "sha256" to "SHA-256", "sha512" to "SHA-512").getValue(checksum)
+        return java.security.MessageDigest.getInstance(algorithm).digest(file.readBytes()).joinToString("") { "%02x".format(it) }
+    }
+
+    private fun isProtocol(artifact: String) = artifact.removeSuffix("-jvm") == "talos-kmp-protocol"
+
+    private fun pomProblems(text: String, artifact: String, version: String): List<String> {
+        val pom = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(text.byteInputStream()).documentElement
+        fun children(parent: org.w3c.dom.Element, tag: String) =
+            (0 until parent.childNodes.length).map { parent.childNodes.item(it) }.filterIsInstance<org.w3c.dom.Element>()
+                .filter { it.tagName == tag }
+        fun value(path: String): String = path.split("/").fold(listOf(pom)) { elements, tag -> elements.flatMap { children(it, tag) } }
+            .firstOrNull()?.textContent?.trim().orEmpty()
+        val problems = mutableListOf<String>()
+        for ((path, wanted) in listOf("groupId" to GROUP, "artifactId" to artifact, "version" to version)) {
+            if (value(path) != wanted) problems += "<$path> is '${value(path)}', not '$wanted'"
+        }
+        val required = listOf(
+            "name", "description", "url", "licenses/license/name", "licenses/license/url", "developers/developer/name",
+            "scm/connection", "scm/developerConnection", "scm/url",
+        )
+        problems += required.filter { value(it).isEmpty() }.map { "<$it> is missing" }
+        val licences = children(pom, "licenses").flatMap { children(it, "license") }.map { l -> children(l, "name").single().textContent }
+        val wanted = listOf("Apache-2.0") + listOf("MPL-2.0").filter { isProtocol(artifact) }
+        if (licences != wanted) problems += "the licences are $licences, not $wanted"
+        // Not those of dependencyManagement, the constraints: they bring nothing.
+        for (dependency in children(pom, "dependencies").flatMap { children(it, "dependency") }) {
+            val (name, scope) = listOf("artifactId", "scope").map { tag -> children(dependency, tag).singleOrNull()?.textContent.orEmpty() }
+            if (name.removeSuffix("-jvm") in NEVER_EXPORTED && scope != "runtime") {
+                problems += "the dependency on $name has the scope '$scope', not 'runtime'"
+            }
+        }
+        return problems
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun moduleProblems(text: String, artifact: String, version: String): List<String> {
+        val others = (MODULES - artifact.removeSuffix("-jvm")).associateWith { version }
+        val problems = mutableListOf<String>()
+        for (variant in (JsonSlurper().parseText(text) as Map<String, Any>)["variants"] as List<Map<String, Any>>) {
+            val name = variant["name"]
+            val attributes = variant["attributes"] as Map<String, Any>
+            fun entries(key: String) = variant[key] as List<Map<String, Any>>? ?: emptyList()
+            // A variant that is in another artifact has its constraints there, and documentation has none.
+            if ("available-at" !in variant && attributes["org.gradle.category"] == "library") {
+                val constraints = entries("dependencyConstraints").filter { it["group"] == GROUP }
+                    .associate { it["module"] as String to (it["version"] as Map<String, Any>)["requires"] }
+                if (constraints != others) problems += "the variant $name has the constraints $constraints, not $others"
+            }
+            val platform = attributes["org.jetbrains.kotlin.platform.type"]
+            if (platform !in listOf("jvm", "common")) problems += "the variant $name is for $platform"
+            if (attributes["org.gradle.usage"] == "java-api") {
+                problems +=
+                    entries("dependencies").map { it["module"] }.filter { it in NEVER_EXPORTED }.map { "the variant $name exports $it" }
+            }
+        }
+        return problems
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun sbomProblems(text: String, artifact: String, version: String): List<String> {
+        val sbom = JsonSlurper().parseText(text) as Map<String, Any>
+        val own = ((sbom["metadata"] as Map<String, Any>)["component"] as Map<String, Any>)["purl"]
+        val wanted = "pkg:maven/$GROUP/$artifact@$version"
+        val components = sbom["components"] as List<Map<String, Any>>
+        return listOfNotNull(
+            "is the list of $own, not $wanted".takeIf { own != wanted },
+            "lists nothing, not even the standard library".takeIf { components.isEmpty() },
+        ) + components.filter { (it["licenses"] as List<*>).isEmpty() }.map { "${it["purl"]} has no licence" }
+    }
+
+    private fun jarProblems(file: File, artifact: String, version: String): List<String> = ZipFile(file).use { jar ->
+        val entries = jar.entries().toList().associateBy { it.name }
+        fun read(name: String) = jar.getInputStream(entries.getValue(name)).readBytes().decodeToString()
+        val problems = entries.keys.filter { IOS.containsMatchIn(it) }.map { "has $it" }.toMutableList()
+        val texts = listOf("META-INF/LICENSE", "META-INF/NOTICE") + listOf("META-INF/LICENSE-MPL-2.0").filter { isProtocol(artifact) }
+        problems += texts.filter { it !in entries || read(it).isBlank() }.map { "has no $it, or an empty one" }
+        if ("META-INF/NOTICE" in entries && "tag v$version," !in read("META-INF/NOTICE")) {
+            problems += "META-INF/NOTICE does not name the tag v$version"
+        }
+        // The artifact without -jvm has the metadata alone.
+        val content = mapOf("$artifact-$version.jar" to ".class", "$artifact-$version-sources.jar" to ".kt")[file.name]
+        if (artifact.endsWith("-jvm") && content != null && entries.keys.none { it.endsWith(content) }) problems += "has no $content file"
+        problems += entries.keys.filter { it.endsWith(".json") && IOS.containsMatchIn(read(it)) }.map { "$it names an iOS target" }
+        problems
+    }
+
+    private companion object {
+        const val GROUP = "io.github.johnnycube"
+        val MODULES = listOf("talos-kmp-config", "talos-kmp-writes", "talos-kmp-client", "talos-kmp-testing", "talos-kmp-protocol")
+        val NEVER_EXPORTED = listOf("talos-kmp-writes", "talos-kmp-protocol")
+        val CHECKSUMS = listOf("md5", "sha1", "sha256", "sha512")
+        val IOS = Regex("""ios_?(?:x64|arm64|simulator|main)|\bios\b""", RegexOption.IGNORE_CASE)
+        const val SBOM = "-cyclonedx.json"
+    }
+}
+
+val published = subprojects.filter { it.name in descriptions }
+
+tasks.register<CheckPublication>("checkPublication") {
+    group = LifecycleBasePlugin.VERIFICATION_GROUP
+    description = "Checks what publishAllPublicationsToRehearsalRepository made."
+    repository.set(rehearsal)
+    version.set(project.version.toString())
+    report.set(layout.buildDirectory.file("reports/publication/check.txt"))
+    dependsOn(published.map { "${it.path}:publishAllPublicationsToRehearsalRepository" })
+}
+
+// publication/consumer, a build outside this one, as a user's build sees the artifacts: with PublicApi.kt, the version catalog,
+// the sums of the dependencies with a trust in our own group, which it takes from the rehearsal, and the two versions.
+tasks.register<Sync>("rehearsalConsumer") {
+    description = "Writes the build of publication/consumer to build/publication/consumer."
+    into(layout.buildDirectory.dir("publication/consumer"))
+    from("publication/consumer") { exclude("build", ".gradle", ".kotlin") }
+    from("consumer-check/src/test/kotlin/io/github/johnnycube/taloskmp/consumer/PublicApi.kt") { into("src") }
+    from("gradle/libs.versions.toml") { into("gradle") }
+    from("gradle/verification-metadata.xml") {
+        into("gradle")
+        val trust = "<trusted-artifacts>\n         <trust group=\"$ownGroup\"/>"
+        filter { it.replace("<trusted-artifacts>", trust) }
+    }
+    from(resources.text.fromString("taloskmp.version=$released\ntaloskmp.next=$next\n")) { rename { "gradle.properties" } }
 }

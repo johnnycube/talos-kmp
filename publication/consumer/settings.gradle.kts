@@ -1,6 +1,7 @@
-// A project outside the build that takes talos-kmp from the repository bundle.py made, as a user takes it from Maven Central.
-// bundle.py copies it to build/publication/consumer, with PublicApi.kt, the version catalog and the sums of the dependencies
-// beside it, and runs `check` there.
+// A project outside the build that takes talos-kmp from the rehearsal of the publication, as a user takes it from Maven Central.
+// The task rehearsalConsumer of publication/publication.gradle.kts copies it to build/publication/consumer, with PublicApi.kt,
+// the version catalog, the sums of the dependencies and the versions beside it; then `./gradlew -p build/publication/consumer
+// check` runs there. See "The upload to Maven Central" in CONTRIBUTING.md.
 pluginManagement {
     val kotlin = Regex("""(?m)^kotlin = "(.+)"$""").find(file("gradle/libs.versions.toml").readText())!!.groupValues[1]
     repositories { mavenCentral() }

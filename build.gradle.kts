@@ -1,3 +1,7 @@
+import com.vanniktech.maven.publish.JavadocJar
+import com.vanniktech.maven.publish.KotlinMultiplatform
+import com.vanniktech.maven.publish.MavenPublishBaseExtension
+import com.vanniktech.maven.publish.SourcesJar
 import kotlinx.kover.gradle.plugin.dsl.KoverProjectExtension
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
@@ -17,6 +21,8 @@ plugins {
     alias(libs.plugins.kotlin.multiplatform) apply false
     alias(libs.plugins.wire) apply false
     alias(libs.plugins.kover) apply false
+    // Beside Kotlin's, as it has to be; applied for a publication alone, below.
+    alias(libs.plugins.maven.publish) apply false
 }
 
 allprojects {
@@ -27,9 +33,25 @@ allprojects {
 // What the published modules bring along: the SBOMs, the licences, and no dependency that nothing uses.
 apply(from = "gradle/shipped-dependencies.gradle.kts")
 
-// Set by publication/bundle.py alone: a publication has the JVM artifacts only, see publication/publication.gradle.kts.
+// Set for a publication alone: it has the JVM artifacts only, see publication/publication.gradle.kts. The plugin is set up here,
+// as the script compiles against Gradle's API alone.
 val publication = providers.gradleProperty("taloskmp.publication").isPresent
-if (publication) apply(from = "publication/publication.gradle.kts")
+if (publication) {
+    subprojects {
+        plugins.withId("org.jetbrains.kotlin.multiplatform") {
+            // The base plugin does nothing until it is told to.
+            apply(plugin = "com.vanniktech.maven.publish.base")
+            extensions.configure<MavenPublishBaseExtension> {
+                // The documentation jar is the script's: one with a pointer to the guide, not an empty one.
+                configure(KotlinMultiplatform(javadocJar = JavadocJar.None(), sourcesJar = SourcesJar.Sources()))
+                // The deployment waits, validated, in the portal until the maintainer presses Publish: that cannot be undone.
+                publishToMavenCentral(automaticRelease = false)
+                signAllPublications()
+            }
+        }
+    }
+    apply(from = "publication/publication.gradle.kts")
+}
 
 subprojects {
     plugins.withId("org.jetbrains.kotlin.multiplatform") {
@@ -342,18 +364,6 @@ val checkApiBaseline = tasks.register<Exec>("checkApiBaseline") {
     mustRunAfter(subprojects.filter { it.name != "consumer-check" }.map { "${it.path}:updateKotlinAbi" })
 }
 
-// bundle.py checks every publication it makes. This runs its own tests, which plant what it must find.
-val testPublicationScript = tasks.register<Exec>("testPublicationScript") {
-    group = LifecycleBasePlugin.VERIFICATION_GROUP
-    description = "Runs the self-test of publication/bundle.py."
-    inputs.files(fileTree("publication") { include("*.py") })
-    outputs.file(layout.buildDirectory.file("reports/publication/script.txt"))
-    val report = layout.buildDirectory.file("reports/publication/script.txt")
-    workingDir = rootDir.resolve("publication")
-    commandLine("python3", "-B", "-m", "unittest", "discover", "-s", ".")
-    doLast { report.get().asFile.writeText("ok\n") }
-}
-
 tasks.named("check") {
-    dependsOn(checkCompatibilityMatrix, testCompatibilityScripts, checkApiBaseline, testPublicationScript)
+    dependsOn(checkCompatibilityMatrix, testCompatibilityScripts, checkApiBaseline)
 }

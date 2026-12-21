@@ -39,3 +39,5 @@ kotlin-compiler-older = { module = "org.jetbrains.kotlin:kotlin-compiler-embedda
 kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
 wire = { id = "com.squareup.wire", version.ref = "wire" }
 kover = { id = "org.jetbrains.kotlinx.kover", version.ref = "kover" }
+# Publishes to Maven Central, see publication/publication.gradle.kts.
+maven-publish = { id = "com.vanniktech.maven.publish.base", version = "0.37.0" }

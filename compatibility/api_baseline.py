@@ -11,7 +11,7 @@ compatibility/api-baseline/<version>/ has the dumps of one release. Before 1.0 t
 major version are all held. What a release ships is its baseline:
 
   x.y.0 without its folder    not released, so the API may still grow; `check` holds it to the baselines before. `check
-                              --release`, which publication/bundle.py runs for a release, refuses it
+                              --release`, which the release workflow runs before an upload, refuses it
   x.y.0 with its folder, and  today's dumps are the folder's, line for line. Growth needs the next minor version in the
   every x.y.z                 build first, and what a patch must not add is noticed
   always from 1.0.0 on        the folder of every minor before is there, and none of a later version
