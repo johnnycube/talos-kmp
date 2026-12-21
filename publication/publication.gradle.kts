@@ -149,13 +149,65 @@ abstract class CheckPublication : DefaultTask() {
     @get:Input
     abstract val version: Property<String>
 
+    /** Checks a copy of the repository with faults planted in it, and fails unless each is found. */
+    @get:Input
+    abstract val plantFaults: Property<Boolean>
+
     @get:OutputFile
     abstract val report: RegularFileProperty
 
     @TaskAction
     fun check() {
-        val root = repository.get().asFile
         val version = version.get()
+        if (plantFaults.get()) return findsFaults(version)
+        val problems = problems(repository.get().asFile, version)
+        if (problems.isNotEmpty()) {
+            throw GradleException("The publication is not what it should be:\n" + problems.joinToString("\n") { "  $it" })
+        }
+        report.get().asFile.writeText("${expectedFiles(version).size} files with their signatures and checksums.\n")
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun findsFaults(version: String) {
+        val root = temporaryDir.resolve("repository")
+        root.deleteRecursively()
+        repository.get().asFile.copyRecursively(root)
+        val path = { artifact: String, end: String -> root.resolve("${GROUP.replace('.', '/')}/$artifact/$version/$artifact-$version$end") }
+        // The writes in compile scope, and a snapshot.
+        path("talos-kmp-client-jvm", ".pom").let { pom ->
+            val writes = Regex("""(<artifactId>talos-kmp-writes-jvm</artifactId>\s*<version>[^<]*</version>\s*<scope>)runtime<""")
+            pom.writeText(
+                writes.replace(pom.readText(), "$1compile<").replace("<version>$version</version>", "<version>2.0.0-SNAPSHOT</version>"),
+            )
+        }
+        // A constraint less.
+        path("talos-kmp-config-jvm", ".module").let { module ->
+            val json = JsonSlurper().parseText(module.readText()) as Map<String, Any>
+            (json["variants"] as List<MutableMap<String, Any>>).forEach { variant ->
+                (variant["dependencyConstraints"] as MutableList<Map<String, Any>>?)?.removeIf { it["module"] == "talos-kmp-client" }
+            }
+            module.writeText(groovy.json.JsonOutput.toJson(json))
+        }
+        // iOS named, and a signature gone.
+        path("talos-kmp-testing", ".pom").let { it.writeText(it.readText().replace("</description>", " for iosArm64</description>")) }
+        path("talos-kmp-writes", ".jar.asc").delete()
+
+        val found = problems(root, version)
+        val wanted = listOf(
+            "talos-kmp-client-jvm-$version.pom: the dependency on talos-kmp-writes-jvm has the scope 'compile', not 'runtime'",
+            "talos-kmp-client-jvm-$version.pom: the dependency on talos-kmp-config-jvm has the version '2.0.0-SNAPSHOT'",
+            "talos-kmp-config-jvm-$version.module: the variant jvmApiElements-published has the constraints",
+            "talos-kmp-testing-$version.pom: names an iOS target",
+            "talos-kmp-writes-$version.jar.asc: missing",
+        )
+        val missed = wanted.filter { fault -> found.none { fault in it } }
+        if (missed.isNotEmpty()) {
+            throw GradleException("checkPublication misses planted faults:\n" + missed.joinToString("\n") { "  $it" })
+        }
+        report.get().asFile.writeText("${wanted.size} planted faults found.\n")
+    }
+
+    private fun problems(root: File, version: String): List<String> {
         val found = root.walk().filter { it.isFile && !it.name.startsWith("maven-metadata.xml") && it.extension !in CHECKSUMS }
             .map { it.relativeTo(root).invariantSeparatorsPath }.toSet()
         val expected = expectedFiles(version)
@@ -183,10 +235,7 @@ abstract class CheckPublication : DefaultTask() {
             }
             problems += here.map { "$name: $it" }
         }
-        if (problems.isNotEmpty()) {
-            throw GradleException("The publication is not what it should be:\n" + problems.joinToString("\n") { "  $it" })
-        }
-        report.get().asFile.writeText("${expected.size} files with their signatures and checksums.\n")
+        return problems
     }
 
     private fun expectedFiles(version: String): List<String> = MODULES.flatMap { module ->
@@ -224,7 +273,9 @@ abstract class CheckPublication : DefaultTask() {
         if (licences != wanted) problems += "the licences are $licences, not $wanted"
         // Not those of dependencyManagement, the constraints: they bring nothing.
         for (dependency in children(pom, "dependencies").flatMap { children(it, "dependency") }) {
-            val (name, scope) = listOf("artifactId", "scope").map { tag -> children(dependency, tag).singleOrNull()?.textContent.orEmpty() }
+            val (name, asked, scope) =
+                listOf("artifactId", "version", "scope").map { tag -> children(dependency, tag).singleOrNull()?.textContent.orEmpty() }
+            if (asked.isBlank() || "SNAPSHOT" in asked) problems += "the dependency on $name has the version '$asked'"
             if (name.removeSuffix("-jvm") in NEVER_EXPORTED && scope != "runtime") {
                 problems += "the dependency on $name has the scope '$scope', not 'runtime'"
             }
@@ -265,7 +316,8 @@ abstract class CheckPublication : DefaultTask() {
         return listOfNotNull(
             "is the list of $own, not $wanted".takeIf { own != wanted },
             "lists nothing, not even the standard library".takeIf { components.isEmpty() },
-        ) + components.filter { (it["licenses"] as List<*>).isEmpty() }.map { "${it["purl"]} has no licence" }
+        ) + components.filter { "SNAPSHOT" in it["version"].toString() || (it["licenses"] as List<*>).isEmpty() }
+            .map { "${it["purl"]} is a snapshot or has no licence" }
     }
 
     private fun jarProblems(file: File, artifact: String, version: String): List<String> = ZipFile(file).use { jar ->
@@ -296,13 +348,24 @@ abstract class CheckPublication : DefaultTask() {
 
 val published = subprojects.filter { it.name in descriptions }
 
+// A check that finds nothing is no check: checkPublication first plants faults in a copy and fails unless it finds each.
+val checkPublicationFindsFaults = tasks.register<CheckPublication>("checkPublicationFindsFaults") {
+    description = "Checks that checkPublication finds faults planted in a copy of the rehearsal."
+    repository.set(rehearsal)
+    version.set(project.version.toString())
+    plantFaults.set(true)
+    report.set(layout.buildDirectory.file("reports/publication/faults.txt"))
+    dependsOn(published.map { "${it.path}:publishAllPublicationsToRehearsalRepository" })
+}
+
 tasks.register<CheckPublication>("checkPublication") {
     group = LifecycleBasePlugin.VERIFICATION_GROUP
     description = "Checks what publishAllPublicationsToRehearsalRepository made."
     repository.set(rehearsal)
     version.set(project.version.toString())
+    plantFaults.set(false)
     report.set(layout.buildDirectory.file("reports/publication/check.txt"))
-    dependsOn(published.map { "${it.path}:publishAllPublicationsToRehearsalRepository" })
+    dependsOn(checkPublicationFindsFaults)
 }
 
 // publication/consumer, a build outside this one, as a user's build sees the artifacts: with PublicApi.kt, the version catalog,
