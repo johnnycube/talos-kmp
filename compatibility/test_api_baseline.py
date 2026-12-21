@@ -4,6 +4,7 @@ import contextlib
 import io
 import subprocess
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -521,6 +522,12 @@ class RepositoryTest(unittest.TestCase):
         self.fails("ExperimentalX", "check")
         self.write("talos-kmp-client/src/jvmMain/kotlin/C.kt", "package x\n@SubclassOptInRequired(Y::class)\npublic fun interface Z\n")
         self.fails("x/Z", "check")
+
+    def test_a_long_line_of_annotations_is_read_in_linear_time(self):
+        self.write("talos-kmp-client/src/jvmMain/kotlin/C.kt", "@SubclassOptInRequired() @" + " @" * 100_000 + "\n")
+        started = time.monotonic()
+        self.assertEqual([], api.check_markers(self.root))
+        self.assertLess(time.monotonic() - started, 2)
 
 
 if __name__ == "__main__":

@@ -299,6 +299,11 @@ def compare_common(old_klibs: dict, new_klibs: dict) -> list:
     return problems
 
 
+# An interface with @SubclassOptInRequired and the annotations below it, each on a line of its own. Every repetition
+# takes one whole line, so a long line of annotations cannot make the search backtrack without end.
+LIBRARY_ONLY_DECLARATION = re.compile(r"^@SubclassOptInRequired\([^\n]*\)[ \t]*\n(?:@[^\n]*\n)*public (?:\w+ )*interface (\w+)", re.M)
+
+
 def check_markers(root: Path) -> list:
     """The dumps show no annotation, so the sources have to agree with LIBRARY_ONLY and MARKERS."""
     markers, library_only = set(), set()
@@ -307,7 +312,7 @@ def check_markers(root: Path) -> list:
             text = file.read_text()
             markers |= set(re.findall(r"^@(?:kotlin\.)?RequiresOptIn\b[\s\S]*?^(public|internal) annotation class (\w+)", text, re.M))
             package = re.search(r"^package (\S+)", text, re.M)
-            for name in re.findall(r"^@SubclassOptInRequired\(.*\)\s+(?:@.*\s+)*public (?:\w+ )*interface (\w+)", text, re.M):
+            for name in LIBRARY_ONLY_DECLARATION.findall(text):
                 library_only.add(f"{package[1].replace('.', '/')}/{name}")
     public = {name for visibility, name in markers if visibility == "public"}
     problems = []
