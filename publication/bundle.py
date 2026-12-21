@@ -225,8 +225,8 @@ def consume(root: Path, version: str, gradle_arguments: list) -> None:
     shutil.copy(root / "gradle/libs.versions.toml", consumer / "gradle")
     # The same sums as in the main build, and none for what that has just made.
     sums = (root / "gradle/verification-metadata.xml").read_text()
-    trusted = f'<trusted-artifacts>\n         <trust group="{GROUP}"/>'
-    (consumer / "gradle/verification-metadata.xml").write_text(sums.replace("<trusted-artifacts>", trusted, 1))
+    own_group = f'<trusted-artifacts>\n         <trust group="{GROUP}"/>'
+    (consumer / "gradle/verification-metadata.xml").write_text(sums.replace("<trusted-artifacts>", own_group, 1))
     higher = write_next(consumer.parent / "repository", version, consumer.parent / "next")
     command = ["./gradlew", "-p", str(consumer), *gradle_arguments, f"-Ptaloskmp.version={version}", f"-Ptaloskmp.next={higher}", "check"]
     if subprocess.run(command, cwd=root).returncode:
