@@ -1,0 +1,3 @@
+# The keys whose signature on a tag v* lets .github/workflows/release.yml upload to Maven Central: the maintainer's.
+# The format is that of ssh-keygen(1), "ALLOWED SIGNERS".
+johannes@kueber.eu namespaces="git" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIH1Vx19ZhgOiNHbAd+CoAWwsFdRDEqM5iJ54dx/5IAA2
