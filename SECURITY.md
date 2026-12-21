@@ -28,10 +28,25 @@ Only the latest release receives security fixes. There are no long-term support 
 ## Releases
 
 Every release is made by hand: a git tag signed with the maintainer's SSH key, and its notes. There are no binaries on
-GitHub. From 1.0.0 on the JVM artifacts go to Maven Central, signed with a GnuPG key. 1.0.0 was built on the maintainer's
-machine from its tag. From 1.0.1 on the workflow `release.yml` builds them from the tag, once the maintainer has approved
-the run, and checks first that the tag is signed with the key in `.github/allowed_signers`; the maintainer then publishes
-the upload in the Central Portal. GitHub shows whether a tag's signature is valid.
+GitHub. From 1.0.0 on the JVM artifacts are on Maven Central. 1.0.0 was built on the maintainer's machine from its tag. From
+1.0.1 on the workflow `release.yml` builds them from the tag and uploads them, and the maintainer publishes the upload in the
+Central Portal. GitHub shows whether a tag's signature is valid.
+
+What lets a tag reach Maven Central are two settings of the repository on GitHub: a ruleset lets nobody but the maintainer
+create, move or delete a tag `v*`, and the job of `release.yml` runs in the environment `release`, which takes only tags `v*`
+and waits for the maintainer's approval. The job also checks the tag's SSH signature against `.github/allowed_signers`, but
+that file comes from the tag itself: the check finds a tag that is not what a release has to be, it is no gate of its own.
+
+Every file on Maven Central is signed with the GnuPG key `F9C3E2329C2034ED0D2C4FFA398C902D77F63509` (RSA, the primary key signs). To check a file with its
+`.asc` beside it:
+
+```
+gpg --keyserver keyserver.ubuntu.com --recv-keys F9C3E2329C2034ED0D2C4FFA398C902D77F63509
+gpg --verify talos-kmp-client-jvm-1.0.0.jar.asc talos-kmp-client-jvm-1.0.0.jar
+```
+
+Gradle can do the same for every dependency with its
+[dependency verification](https://docs.gradle.org/current/userguide/dependency_verification.html).
 
 ## Scope
 

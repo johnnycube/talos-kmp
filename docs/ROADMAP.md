@@ -12,8 +12,8 @@ What talos-kmp 1.0 has, what may come after it, and what is left open. Nothing h
 | Tested against the three newest Talos minors | `LiveTalosTest`, one test per call, in CI against a docker cluster (one control plane, one worker, `os:reader`) of each of the three newest Talos minors (`compatibility.yml`: weekly, on pushes to `main` that change the library, by hand), with the `talosctl` of each release pinned by SHA-256 and the Talos images by digest from `compatibility/versions.json` (the Kubernetes component images inside the nodes come by tag); each run records its result per minor as an artifact and in its job summary. Green on GitHub for 0.2.0, whose results are committed in `docs/compatibility/0.2.0/`; for 0.4.1, 0.4.2, 0.5.0, 0.6.0, 0.7.0, 0.8.0 and 1.0.0 every test passed on every minor in a run on the development machine, results in `docs/compatibility/<version>/`. The matrix of `docs/COMPATIBILITY.md` is generated from the committed results and checked by `./gradlew check` | A release workflow that calls the matrix as its gate |
 | Frozen API | Explicit API mode, `api/` dumps and `checkKotlinAbi`; `checkApiBaseline` holds the dumps to those of 1.0.0 in `compatibility/api-baseline/`, so that a break does not pass as soon as `updateKotlinAbi` has run. The rules are in the README, "What 1.x will keep" | A breaking change: it needs a new major version |
 
-1.0.0 goes to Maven Central from its tag, some time after it
-([decision 0007](decisions/0007-maven-central-after-the-tag.md)). Until then consumers use a composite (included) build.
+1.0.0 is on Maven Central since 21 December 2026, built from its tag
+([decision 0007](decisions/0007-maven-central-after-the-tag.md)).
 
 Decided with 0.5.0: only this library implements `TalosClient`, `TalosWriter` and `TalosWriterProvider`, so that they can
 get members in 1.x. Kotlin asks anybody else for an opt-in, and tests have `FakeTalosClient` of `talos-kmp-testing`.
@@ -22,8 +22,8 @@ An app, [poctos](https://github.com/johnnycube/poctos), has used the API of 0.5.
 
 ## After 1.0
 
-- **Maven Central:** 1.0.0 follows there from its tag, with no date set: the JVM artifacts of `talos-kmp-config`,
-  `talos-kmp-writes`, `talos-kmp-client`, `talos-kmp-testing` and `talos-kmp-protocol`. From 1.0.1 on the workflow
+- **Maven Central:** 1.0.0 is there since 21 December 2026: the JVM artifacts of `talos-kmp-config`, `talos-kmp-writes`,
+  `talos-kmp-client`, `talos-kmp-testing` and `talos-kmp-protocol`. From 1.0.1 on the workflow
   `release.yml` uploads each tag, and the maintainer publishes it in the portal
   ([decision 0008](decisions/0008-maven-central-by-workflow.md)). CI rehearses the publication on every commit with a throwaway
   key: no iOS artifact and no metadata that names one, and a project of its own takes the artifacts by Gradle's metadata and by

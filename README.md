@@ -17,13 +17,11 @@ dependencies {
 }
 ```
 
-From 1.0.0 on the artifacts go to Maven Central after the tag, 1.0.0 some time after it. As long as a version is not there,
-the line needs the included build that "Status" describes: a checkout of the tag beside your project, and one line in its
-`settings.gradle.kts`. Your own Gradle, on your JDK, then compiles the library too. That was tried only with Gradle 9.9.4 and JDK 27 on Linux x86-64,
-in a project with Kotlin 2.5.0; other versions and systems may work or not. A project on Kotlin 2.2 with an included build was
-never tried: the minimum below is that of the published artifacts.
+The artifacts are on Maven Central, which Gradle reads with `mavenCentral()` in its repositories. A Maven build names the JVM
+artifact, `talos-kmp-client-jvm`, see rule 9 of "What 1.x will keep". Each file there is signed with the GnuPG key
+`F9C3E2329C2034ED0D2C4FFA398C902D77F63509`; `SECURITY.md` says how to check it.
 
-With the published artifacts, a project needs Kotlin 2.2.10 or newer and Java 17, an Android app a `minSdk` of 30 and what
+A project needs Kotlin 2.2.10 or newer and Java 17, an Android app a `minSdk` of 30 and what
 "Android" below says. Every call is a suspend function, so the example stands in a coroutine, off the UI thread because
 `fromContext` blocks for a moment:
 
@@ -528,16 +526,7 @@ The notes are in [docs/releases/v1.0.0.md](docs/releases/v1.0.0.md), those of th
 1.12 to 1.14, see [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md); 1.0.0 was tested on a development machine, and run 50761500808 of
 `compatibility.yml` on GitHub passed on each minor for commit b5c6854, on 21 December 2026, before the tag.
 
-1.0.0 goes to Maven Central from this tag, some time after it. Until it is there, use it as an included build: check out the tag
-next to your project,
-
-```
-git clone --branch v1.0.0 https://github.com/johnnycube/talos-kmp
-```
-
-and add `includeBuild("../talos-kmp")` to your `settings.gradle.kts`. Gradle then puts the checkout in the place of
-`io.github.johnnycube:talos-kmp-client`, and the dependency line stays the same later. It was tried only with
-Gradle 9.9.4, JDK 27 and Kotlin 2.5.0 in the project, on Linux x86-64, see "Getting started".
+1.0.0 is on Maven Central since 21 December 2026, built from this tag, see "Getting started".
 
 Tested:
 

@@ -1,7 +1,7 @@
 # 0007: The upload to Maven Central can come after the tag
 
 Date: 20 December 2026 (after 0.8.0). Status: accepted; from 1.0.1 on the upload is by workflow,
-[0008](0008-maven-central-by-workflow.md).
+[0008](0008-maven-central-by-workflow.md). 1.0.0 is on Maven Central since 21 December 2026.
 
 ## Question
 

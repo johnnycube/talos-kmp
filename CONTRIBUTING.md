@@ -302,8 +302,9 @@ Trust:
 ## Releasing
 
 The maintainer makes every release by hand. A release is a signed tag, its notes and a GitHub release with them. From 1.0.0
-on the JVM artifacts also go to Maven Central. 1.0.0 goes there by hand, with the `publication/bundle.py` of its tag. From 1.0.1
-on the tag starts the workflow `release.yml`, which uploads them, and the maintainer publishes them in the portal.
+on the JVM artifacts also go to Maven Central. 1.0.0 went there by hand, with the `publication/bundle.py` of its tag, and is
+there since 21 December 2026. From 1.0.1 on the tag starts the workflow `release.yml`, which uploads them, and the maintainer
+publishes them in the portal.
 
 ### The tag
 
@@ -336,16 +337,19 @@ The Gradle plugin `com.vanniktech.maven.publish` makes the publications and uplo
 rules are [here](https://central.sonatype.org/publish/requirements/). Its setup is in `build.gradle.kts` and
 `publication/publication.gradle.kts`, and only a build with `-Ptaloskmp.publication` has it.
 
-`.github/workflows/release.yml` runs when a tag `v*` is pushed, or by hand with the name of a tag. Its job runs in the GitHub
-environment `release` and waits until the maintainer approves it. Then it
+`.github/workflows/release.yml` runs when a tag `v*` is pushed. Its job runs in the GitHub environment `release` and waits
+until the maintainer approves it. Then it
 
-1. checks the tag: a release tag, signed with a key of `.github/allowed_signers`, on the commit it checked out, with the
-   version of the build. The baseline of each earlier release has to be what its tag has, and `api_baseline.py check
-   --release` has to pass;
+1. checks the tag: a release tag, the one the run started from, signed with a key of `.github/allowed_signers`, on a commit
+   of `main`, with the version of the build. The baseline of each earlier release has to be what its tag has, and
+   `api_baseline.py check --release` has to pass;
 2. runs `./gradlew build detektCheck`, as CI does;
-3. rehearses the publication, as below, signed with the release key;
-4. uploads it with `./gradlew -Ptaloskmp.publication publishToMavenCentral`. Nothing is published yet: the deployment waits,
-   validated, in the portal.
+3. rehearses the publication, as below, with a key made for the run;
+4. uploads it with `./gradlew -Ptaloskmp.publication publishToMavenCentral`, the only step that sees the release key and the
+   token. Nothing is published yet: the deployment waits, validated, in the portal.
+
+The gates are the ruleset "release tags", which lets only the maintainer create, move or delete a tag `v*`, and the approval
+of the environment. `.github/allowed_signers` comes from the tag itself, so its check finds a mistake, not an attacker.
 
 The rehearsal makes the publication into `build/publication/` and uploads nothing. CI runs it on every commit, signed with a
 key it makes for the run. The same by hand:
@@ -359,8 +363,10 @@ export ORG_GRADLE_PROJECT_signingInMemoryKey="$(gpg --armor --export-secret-keys
 ./gradlew -p build/publication/consumer check
 ```
 
-`checkPublication` checks the list of the artifacts, their checksums and signatures, the POMs, the constraints in the Gradle
-metadata, the SBOM beside each JVM artifact, the licences in the jars, and that nothing names iOS. The second command makes the
+`checkPublication` checks the list of the artifacts, their checksums, that each has a signature, the POMs, the constraints in
+the Gradle metadata, the SBOM beside each JVM artifact, the licences in the jars, and that nothing names iOS. Before that,
+`checkPublicationFindsFaults` plants faults in a copy and fails unless the check finds each. Whether the signatures are good,
+CI checks with `gpg --verify`, and the portal when it validates an upload. The second command makes the
 same files as the next minor version. Then `publication/consumer`, a build of its own, takes the artifacts by their coordinates,
 with Gradle's metadata and with the POMs alone, compiles `PublicApi.kt`, makes a call, and asks for each artifact at that
 higher version, which has to raise all of them.
@@ -383,9 +389,9 @@ constraints, and for Maven, which ignores the constraints of a dependency, one v
    Before the key expires, extend it and send it again, and replace the secret `SIGNING_KEY` below.
 5. Make a user token in the portal: View Account, Generate User Token. Its user name and password are not those you sign in
    with. Generate a new one when it expires or may be known.
-6. In the repository on GitHub, Settings, Environments, make the environment `release`. Required reviewers: yourself.
-   Deployment branches and tags: selected ones, with the tag rule `v*`. Add four environment secrets, and none to the
-   repository:
+6. In the repository on GitHub, Settings, Rules, a ruleset "release tags" for tags `v*`: only the admin may create, update or
+   delete them. Settings, Environments: the environment `release`, with yourself as required reviewer and the tag rule `v*`
+   as its only deployment ref. Add four environment secrets, and none to the repository:
 
    | Secret | Value |
    | --- | --- |
@@ -404,7 +410,9 @@ constraints, and for Maven, which ignores the constraints of a dependency, one v
    which version is there, and add a line to the notes of the GitHub release.
 
 When the job fails before the upload, nothing is in the portal. If the cause was not in the tag, such as a network failure, run
-"Release" again by hand with the tag; otherwise the next version corrects it. A deployment that was uploaded twice: drop one.
+it again: in Actions, "Release", Run workflow, with "Use workflow from" the tag `v1.0.1` and the same tag as input. The
+environment takes no branch, and the job refuses an input that is not the tag it runs from. If the cause is in the tag, the
+next version corrects it. A deployment that was uploaded twice: drop one.
 
 **What cannot be undone:** a version on Central can never be changed, replaced or deleted. Until "Publish" is pressed an upload
 can be dropped.

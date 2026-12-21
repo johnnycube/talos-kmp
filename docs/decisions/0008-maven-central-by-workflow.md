@@ -13,9 +13,12 @@ uploaded by hand in the portal. Should every release stay a manual upload with t
 No. The Gradle plugin `com.vanniktech.maven.publish`, the usual way to publish a Kotlin Multiplatform library to the Central
 Portal, makes and uploads the publications. `.github/workflows/release.yml` runs it on a signed release tag:
 
-- The job runs in the environment `release`, which has the secrets (user token and signing key) and waits for the maintainer's
-  approval. No other job sees the secrets.
-- It checks the tag's signature and version, builds and checks as CI does, rehearses the publication, and only then uploads.
+- The gates are two settings on GitHub: a ruleset lets only the maintainer create, move or delete tags `v*`, and the job runs
+  in the environment `release`, which takes only tags `v*`, waits for the maintainer's approval and holds the secrets (user
+  token and signing key). No other job sees them, and in the job only the step that uploads.
+- It checks the tag's signature against `.github/allowed_signers`, its version and that it is on `main`, builds and checks as
+  CI does, rehearses the publication with a throwaway key, and only then uploads. The signature check is one of
+  consistency, no gate: the file comes from the tag it checks.
 - The deployment is not published by itself (`automaticRelease = false`): the maintainer looks at it in the portal and presses
   Publish, the one step that cannot be undone.
 
@@ -30,4 +33,4 @@ throwaway key. `bundle.py` is gone.
 - The signing key is in a GitHub secret as well as in its backup.
 - The upload follows the tag within minutes; what the tag says of Maven Central still has to be true before the maintainer
   publishes.
-- 1.0.0 goes to Maven Central by hand, from its tag, as 0007 says.
+- 1.0.0 went to Maven Central by hand, from its tag, as 0007 says; it is there since 21 December 2026.
