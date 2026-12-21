@@ -27,10 +27,11 @@ Only the latest release receives security fixes. There are no long-term support 
 
 ## Releases
 
-Every release is made by hand, on the maintainer's machine; no workflow builds or publishes one. A release is a git
-tag signed with the maintainer's SSH key, and its notes. There are no binaries on GitHub: whoever uses the library
-builds it from the source of the tag. From 1.0.0 on the artifacts can follow on Maven Central, built by the maintainer from the
-same tag and signed with a GnuPG key. GitHub shows whether a tag's signature is valid.
+Every release is made by hand: a git tag signed with the maintainer's SSH key, and its notes. There are no binaries on
+GitHub. From 1.0.0 on the JVM artifacts go to Maven Central, signed with a GnuPG key. 1.0.0 was built on the maintainer's
+machine from its tag. From 1.0.1 on the workflow `release.yml` builds them from the tag, once the maintainer has approved
+the run, and checks first that the tag is signed with the key in `.github/allowed_signers`; the maintainer then publishes
+the upload in the Central Portal. GitHub shows whether a tag's signature is valid.
 
 ## Scope
 

@@ -43,7 +43,6 @@ sums of the dependency verification have the Linux compiler only.
 ./gradlew checkApiBaseline           # the API still has what the release in compatibility/api-baseline/ has
 ./gradlew checkCompatibilityDoc      # docs/COMPATIBILITY.md shows compatibility/versions.json
 ./gradlew checkCompatibilityMatrix testCompatibilityScripts   # the generated matrix, and the scripts' own tests
-./gradlew testPublicationScript      # the tests of publication/bundle.py, see "Releasing"
 ./gradlew writeSbom checkLicenses checkUnusedDependencies     # what the modules bring to their users, see "Dependencies"
 ```
 
@@ -93,12 +92,14 @@ GRADLE_USER_HOME=$tmp/gradle KONAN_DATA_DIR=$tmp/konan ./gradlew --no-daemon \
 rm -rf "$tmp"
 ```
 
-`publication/consumer` reads POMs that no other build reads. Its sums come from the same file: run
-`python3 publication/bundle.py --throwaway-key -- --write-verification-metadata sha256` with an empty Gradle home too, and take
-over what it adds to the copy in `build/publication/consumer/gradle/`, except the trust in our own group.
+The publication needs sums of its own: those of the plugin that uploads to Maven Central and of what it brings, and of the POMs
+that `publication/consumer` reads and no other build does. Rehearse it as "The upload to Maven Central" shows, with an empty
+Gradle home too and with `--write-verification-metadata sha256` on each of the three commands. Of the third run take over what it
+adds to the copy in `build/publication/consumer/gradle/`, except the trust in our own group.
 
-Take nothing over from the main file of that run: while it writes sums, Gradle also fetches what Kotlin's plugin has for publishing
-tasks we do not use, such as Bouncy Castle 1.84. No build needs it, and it has known vulnerabilities.
+Take nothing over that no build needs: while it writes sums, Gradle also fetches what Kotlin's plugin has for publishing
+tasks we do not use, such as Bouncy Castle 1.84, which has known vulnerabilities. Run the rehearsal once more with an empty
+Gradle home and without writing sums: what then fails the verification is needed, the rest goes.
 
 The command adds entries and keeps the old ones. To drop entries that are no longer used, empty `<components>` first (keep
 `<configuration>`), then run it. When a build fails the verification, Gradle writes what it found to
@@ -143,7 +144,8 @@ on pushes to `main` that change the library, and by hand. Not on pull requests.
 ### Workflows
 
 Actions are pinned by commit, with the version in a comment, the same pins in every workflow. A job gets `contents: read`
-and no secret; only CodeQL may write its results. `actionlint` and `zizmor` check them, in the hook and in CI.
+and no secret; only CodeQL may write its results. The exception is the job of `release.yml`, which reads the secrets of the
+environment `release` to upload to Maven Central, see "Releasing". `actionlint` and `zizmor` check them, in the hook and in CI.
 
 ## Modules
 
@@ -160,7 +162,7 @@ they fit together, and [docs/decisions/](docs/decisions/) says why. What a chang
 - `talos-kmp-writes` depends on the standard library alone, and stays an `implementation` dependency of the client.
 - `consumer-check` is not published. It proves with the compiler what a user of the library can and cannot do.
 - iOS is compiled and not published in 1.0: no iOS artifact in any publication. The root build adds the iOS targets to every
-  module, and leaves them out with `-Ptaloskmp.publication`, which only `publication/bundle.py` sets.
+  module, and leaves them out with `-Ptaloskmp.publication`, which only a publication sets.
 
 ## The public API
 
@@ -300,7 +302,8 @@ Trust:
 ## Releasing
 
 The maintainer makes every release by hand. A release is a signed tag, its notes and a GitHub release with them. From 1.0.0
-on the JVM artifacts also go to Maven Central. That is a part of its own, made from the tag, and can come later.
+on the JVM artifacts also go to Maven Central. 1.0.0 goes there by hand, with the `publication/bundle.py` of its tag. From 1.0.1
+on the tag starts the workflow `release.yml`, which uploads them, and the maintainer publishes them in the portal.
 
 ### The tag
 
@@ -309,18 +312,18 @@ on the JVM artifacts also go to Maven Central. That is a part of its own, made f
    generated". Finish the notes, and what `SECURITY.md`, the roadmap and the README say of the version. In the README that is
    "Status" and the three coordinates a reader copies: `grep -n 'io.github.johnnycube:talos-kmp-' README.md`.
 3. For an x.y.0 from 1.0.0 on take the baseline, as the last change: `python3 compatibility/api_baseline.py take 1.0.0`.
-   Run `./gradlew build detektCheck` and commit. From 1.0.0 on also rehearse the archive for Maven Central on that commit, with
-   `python3 publication/bundle.py --throwaway-key`: what does not pack can no longer be changed under the tag. Push, and
-   wait until CI and the workflow "Compatibility" are green on that commit. The second starts by itself only when the push changes the library, its build or the test setup; otherwise start it by hand.
-4. Make the signed tag, look at its signature, and push it:
+   Run `./gradlew build detektCheck` and commit. Push, and wait until CI and the workflow "Compatibility" are green on that
+   commit. CI rehearses the publication: what does not pass there can no longer be changed under the tag. "Compatibility"
+   starts by itself only when the push changes the library, its build or the test setup; otherwise start it by hand.
+4. Make the signed tag, look at its signature, and push it. The push starts the upload, see below.
 
    ```
-   git tag -s v1.0.0 -m "talos-kmp 1.0.0"
-   git tag -v v1.0.0
-   git push origin v1.0.0
+   git tag -s v1.0.1 -m "talos-kmp 1.0.1"
+   git tag -v v1.0.1
+   git push origin v1.0.1
    ```
 
-5. Publish the notes: `gh release create v1.0.0 --title "talos-kmp 1.0.0" --verify-tag --notes-file docs/releases/v1.0.0.md`.
+5. Publish the notes: `gh release create v1.0.1 --title "talos-kmp 1.0.1" --verify-tag --notes-file docs/releases/v1.0.1.md`.
 
 A tag never moves. A mistake is corrected by the next version.
 
@@ -328,18 +331,42 @@ What the tag says of Maven Central must be true before the upload and after it, 
 
 ### The upload to Maven Central
 
-It can come any time after the tag; until then the library is used as an included build (README, "Status"). The JVM artifacts go
-there as an archive uploaded by hand in the [portal](https://central.sonatype.com). Central's rules are
-[here](https://central.sonatype.org/publish/requirements/).
+The Gradle plugin `com.vanniktech.maven.publish` makes the publications and uploads them to the
+[Central Portal](https://central.sonatype.com) ([decision 0008](docs/decisions/0008-maven-central-by-workflow.md)). Central's
+rules are [here](https://central.sonatype.org/publish/requirements/). Its setup is in `build.gradle.kts` and
+`publication/publication.gradle.kts`, and only a build with `-Ptaloskmp.publication` has it.
 
-`python3 publication/bundle.py --throwaway-key` rehearses the archive with a key it makes and deletes; CI does so on every
-run. It checks the list of the artifacts, the POMs, the SBOM beside each JVM artifact, the checksums, the signatures and that
-nothing names iOS. Then `publication/consumer`, a build of its own, takes the artifacts by their coordinates, with Gradle's
-metadata and with the POMs alone, compiles `PublicApi.kt`, makes a call, and asks for each artifact at a higher version, which
-has to raise all of them. It uploads nothing.
+`.github/workflows/release.yml` runs when a tag `v*` is pushed, or by hand with the name of a tag. Its job runs in the GitHub
+environment `release` and waits until the maintainer approves it. Then it
+
+1. checks the tag: a release tag, signed with a key of `.github/allowed_signers`, on the commit it checked out, with the
+   version of the build. The baseline of each earlier release has to be what its tag has, and `api_baseline.py check
+   --release` has to pass;
+2. runs `./gradlew build detektCheck`, as CI does;
+3. rehearses the publication, as below, signed with the release key;
+4. uploads it with `./gradlew -Ptaloskmp.publication publishToMavenCentral`. Nothing is published yet: the deployment waits,
+   validated, in the portal.
+
+The rehearsal makes the publication into `build/publication/` and uploads nothing. CI runs it on every commit, signed with a
+key it makes for the run. The same by hand:
+
+```
+export GNUPGHOME=$(mktemp -d)
+gpg --batch --passphrase '' --quick-generate-key 'talos-kmp rehearsal <rehearsal@example.org>' rsa3072 sign 1d
+export ORG_GRADLE_PROJECT_signingInMemoryKey="$(gpg --armor --export-secret-keys rehearsal@example.org)"
+./gradlew -Ptaloskmp.publication checkPublication rehearsalConsumer
+./gradlew -Ptaloskmp.publication -Ptaloskmp.next publishAllPublicationsToRehearsalRepository
+./gradlew -p build/publication/consumer check
+```
+
+`checkPublication` checks the list of the artifacts, their checksums and signatures, the POMs, the constraints in the Gradle
+metadata, the SBOM beside each JVM artifact, the licences in the jars, and that nothing names iOS. The second command makes the
+same files as the next minor version. Then `publication/consumer`, a build of its own, takes the artifacts by their coordinates,
+with Gradle's metadata and with the POMs alone, compiles `PublicApi.kt`, makes a call, and asks for each artifact at that
+higher version, which has to raise all of them.
 
 A single missing constraint does not fail that last check, because the others still raise the module by another way. What finds it
-is `module_problems` in `bundle.py`, which wants every constraint in each library variant of the metadata.
+is `checkPublication`, which wants every constraint in each library variant of the metadata.
 
 Every artifact has the others as constraints (`publication.gradle.kts`). There is no BOM: Gradle needs none with the
 constraints, and for Maven, which ignores the constraints of a dependency, one version property does the same as importing one.
@@ -353,19 +380,31 @@ constraints, and for Maven, which ignores the constraints of a dependency, one v
 3. Keep a backup of the secret key, its passphrase and the revocation certificate away from the machine, and try to restore
    it. A lost key can be replaced by a new one; one that somebody else has must be revoked.
 4. Send the public key to a key server Central reads: `gpg --keyserver keyserver.ubuntu.com --send-keys FINGERPRINT`.
-   Before the key expires, extend it and send it again.
+   Before the key expires, extend it and send it again, and replace the secret `SIGNING_KEY` below.
+5. Make a user token in the portal: View Account, Generate User Token. Its user name and password are not those you sign in
+   with. Generate a new one when it expires or may be known.
+6. In the repository on GitHub, Settings, Environments, make the environment `release`. Required reviewers: yourself.
+   Deployment branches and tags: selected ones, with the tag rule `v*`. Add four environment secrets, and none to the
+   repository:
+
+   | Secret | Value |
+   | --- | --- |
+   | `MAVEN_CENTRAL_USERNAME` | the user name of the token |
+   | `MAVEN_CENTRAL_PASSWORD` | the password of the token |
+   | `SIGNING_KEY` | the secret key, as `gpg --armor --export-secret-keys FINGERPRINT` writes it, all of it |
+   | `SIGNING_KEY_PASSWORD` | its passphrase |
 
 **At each upload:**
 
-1. Check out the tag, so that its own script runs: `git checkout --detach v1.0.0`. Then
-   `python3 publication/bundle.py --key FINGERPRINT --release 1.0.0 --tag-key FILE`. FILE is the public SSH key that signs the
-   tags. It clones the tag, checks its signature, runs the full build there and only then makes
-   `build/publication/talos-kmp-1.0.0.zip`; an archive that ends in `-rehearsal` is not for upload.
-2. Upload it in the portal ("Publish Component"). When the portal has validated it, look at the list of the artifacts once
-   more and publish it, or drop it.
+1. Push the tag. In the run of "Release" approve the job (Review deployments) and wait until it is green.
+2. Open Deployments in the portal. When the deployment is validated, look at the list of the artifacts once more and publish
+   it, or drop it.
 3. When Central serves the version, build a project outside this repository against it: Gradle builds name
    `io.github.johnnycube:talos-kmp-client`, Maven builds `talos-kmp-client-jvm`. Then say on `main`, in the README and the roadmap,
    which version is there, and add a line to the notes of the GitHub release.
+
+When the job fails before the upload, nothing is in the portal. If the cause was not in the tag, such as a network failure, run
+"Release" again by hand with the tag; otherwise the next version corrects it. A deployment that was uploaded twice: drop one.
 
 **What cannot be undone:** a version on Central can never be changed, replaced or deleted. Until "Publish" is pressed an upload
 can be dropped.

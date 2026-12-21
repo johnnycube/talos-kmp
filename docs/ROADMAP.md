@@ -23,10 +23,11 @@ An app, [poctos](https://github.com/johnnycube/poctos), has used the API of 0.5.
 ## After 1.0
 
 - **Maven Central:** 1.0.0 follows there from its tag, with no date set: the JVM artifacts of `talos-kmp-config`,
-  `talos-kmp-writes`, `talos-kmp-client`, `talos-kmp-testing` and `talos-kmp-protocol`. `publication/bundle.py` makes and checks the
-  archive for the upload, with no iOS artifact and no metadata that names one, and takes the artifacts into a project of its
-  own, by Gradle's metadata and by the POMs; CI rehearses it with a throwaway key. See "The upload to Maven Central" in
-  `CONTRIBUTING.md`.
+  `talos-kmp-writes`, `talos-kmp-client`, `talos-kmp-testing` and `talos-kmp-protocol`. From 1.0.1 on the workflow
+  `release.yml` uploads each tag, and the maintainer publishes it in the portal
+  ([decision 0008](decisions/0008-maven-central-by-workflow.md)). CI rehearses the publication on every commit with a throwaway
+  key: no iOS artifact and no metadata that names one, and a project of its own takes the artifacts by Gradle's metadata and by
+  the POMs. See "The upload to Maven Central" in `CONTRIBUTING.md`.
 - **The rules for R8 in the jar of the client,** so that an Android app need not copy them from the README.
 - **Upgrade**, in the way Talos 1.18 wants it, first on a throwaway VM. Talos 1.18 removes `machine.MachineService/Upgrade`; its `LifecycleService` only installs an image, so the client pulls it, drains through
   Kubernetes and reboots, and nothing on that path checks etcd (`docs/COMPATIBILITY.md`, "The upgrade call"). The old

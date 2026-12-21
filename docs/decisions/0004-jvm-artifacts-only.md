@@ -10,7 +10,8 @@ iOS artifacts?
 ## Decision
 
 No. The targets stay in the build, so that the common code keeps compiling for them. A publication leaves them out, and
-`publication/bundle.py` fails when anything in it names iOS. Nothing at all is published before 1.0.
+`checkPublication` (`publication/bundle.py` up to 1.0.0) fails when anything in it names iOS. Nothing at all is published
+before 1.0.
 
 ## What follows
 
