@@ -632,6 +632,8 @@ What 1.0 needs is in [docs/ROADMAP.md](docs/ROADMAP.md). Which Talos versions ea
 [CONTRIBUTING.md](CONTRIBUTING.md) says how to build and test the library, how to send a change and which rules it follows.
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) shows on one page how it is put together.
 
+talos-kmp was developed with the help of AI: Anthropic's Claude Fable and Claude Opus.
+
 ## Security
 
 Report vulnerabilities privately, see [SECURITY.md](SECURITY.md).
